@@ -6,6 +6,7 @@ import { formatDateTime, formatLkr } from "@/lib/format";
 
 import { bookingModeLabels, bookingStatusLabels } from "../types";
 import type { BookingView } from "../views";
+import { canReschedule } from "../reschedule";
 import { BookingActions } from "./booking-actions";
 import {
   BookingProgress,
@@ -15,6 +16,7 @@ import {
   QuotationCard,
   TechnicianCard,
 } from "./booking-display";
+import { ReschedulePanel } from "./reschedule-panel";
 
 const roleNames = { customer: "the customer", technician: "the technician", admin: "Handy Ceylon", system: "Handy Ceylon" };
 
@@ -95,6 +97,19 @@ export async function BookingPanel({
         </div>
       </Panel>
 
+      {booking.reschedules.length > 0 || canReschedule(booking.mode, booking.status) ? (
+        <Panel
+          title="Visit time"
+          description={
+            booking.scheduledVisit
+              ? `Booked for ${formatVisitSlot(booking.scheduledVisit)}. Either side can ask to move it until the technician sets off; the other side approves.`
+              : "No visit time is booked yet. Either side can propose one; the other side approves."
+          }
+        >
+          <ReschedulePanel booking={booking} audience={audience} />
+        </Panel>
+      ) : null}
+
       {audience !== "technician" && booking.technician ? (
         <Panel title={audience === "admin" ? "Technician" : "Your technician"}>
           <TechnicianCard technician={booking.technician} />
@@ -151,7 +166,7 @@ export async function BookingPanel({
               <span className="mt-1.5 size-2 shrink-0 rounded-full bg-primary" aria-hidden="true" />
               <div>
                 <p className="font-medium text-foreground">
-                  {bookingStatusLabels[event.to]}{" "}
+                  {event.from === event.to ? "Visit time" : bookingStatusLabels[event.to]}{" "}
                   <span className="font-normal text-muted-foreground">by {roleNames[event.actorRole]}</span>
                 </p>
                 <p className="text-muted-foreground">{formatDateTime(new Date(event.at))}</p>

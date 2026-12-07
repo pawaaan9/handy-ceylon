@@ -52,6 +52,7 @@ beforeEach(async () => {
       status: "awaiting_customer_approval",
     });
     await setDoc(doc(db, "bookings/b1/statusHistory/e1"), { from: null, to: "technician_assigned" });
+    await setDoc(doc(db, "bookings/b1/reschedules/x1"), { requestedBy: "customer", requesterId: "alice", status: "pending" });
     await setDoc(doc(db, "quotations/q1"), {
       bookingId: "b1",
       customerId: "alice",
@@ -66,6 +67,24 @@ beforeEach(async () => {
 });
 
 const as = (uid: string, role = "customer") => env.authenticatedContext(uid, { role });
+
+describe("requests to move a visit", () => {
+  it("are readable by the booking's customer, technician and admins only", async () => {
+    await assertSucceeds(getDoc(doc(as("alice").firestore(), "bookings/b1/reschedules/x1")));
+    await assertSucceeds(getDoc(doc(as("tom", "technician").firestore(), "bookings/b1/reschedules/x1")));
+    await assertSucceeds(getDoc(doc(as("root", "admin").firestore(), "bookings/b1/reschedules/x1")));
+    await assertFails(getDoc(doc(as("bob").firestore(), "bookings/b1/reschedules/x1")));
+    await assertFails(getDoc(doc(as("tina", "technician").firestore(), "bookings/b1/reschedules/x1")));
+    await assertFails(getDoc(doc(env.unauthenticatedContext().firestore(), "bookings/b1/reschedules/x1")));
+  });
+
+  it("can't be created, approved or withdrawn by any client", async () => {
+    await assertFails(setDoc(doc(as("alice").firestore(), "bookings/b1/reschedules/x2"), { requestedBy: "customer", status: "pending" }));
+    await assertFails(updateDoc(doc(as("tom", "technician").firestore(), "bookings/b1/reschedules/x1"), { status: "approved" }));
+    await assertFails(updateDoc(doc(as("alice").firestore(), "bookings/b1/reschedules/x1"), { status: "withdrawn" }));
+    await assertFails(updateDoc(doc(as("root", "admin").firestore(), "bookings/b1/reschedules/x1"), { status: "approved" }));
+  });
+});
 
 describe("bookings", () => {
   it("are readable by their customer and technician only", async () => {

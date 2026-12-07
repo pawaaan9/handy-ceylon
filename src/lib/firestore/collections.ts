@@ -45,6 +45,8 @@ export const subcollections = {
   notificationItems: "items",
   /** technicians/{uid}/calendar/{date}_{timeSlot} */
   technicianCalendar: "calendar",
+  /** bookings/{bookingId}/reschedules/{rescheduleId} */
+  reschedules: "reschedules",
 } as const;
 
 /** Cloud Storage paths. Keep in sync with storage.rules. */

@@ -11,6 +11,8 @@ import { adminAuth, adminDb, adminStorage } from "@/lib/firebase/admin";
 import { collections, storagePaths } from "@/lib/firestore/collections";
 import type { CustomerDoc, TechnicianApplicationDoc, TechnicianDoc } from "@/lib/firestore/models";
 import { AuthError, UserFacingError } from "@/lib/errors";
+import { resolveCursor, scanPage } from "@/lib/firestore/paging";
+import { PAGE_SIZE, type Page, type PageRequest } from "@/lib/pagination";
 import { assertTransition } from "@/lib/state-machine";
 
 import {
@@ -271,16 +273,20 @@ export async function reviewApplication(
   }
 }
 
+/** Applications in one status, newest submission first, a page at a time. Admins only. */
 export async function listApplications(
+  admin: Pick<CurrentUser, "role">,
   status: TechnicianApplicationStatus,
-  limit = 50,
-): Promise<TechnicianApplicationView[]> {
-  const snap = await applicationsRef()
-    .where("applicationStatus", "==", status)
-    .orderBy("submittedAt", "desc")
-    .limit(limit)
-    .get();
-  return snap.docs.map((d) => toView(d.data() as TechnicianApplicationDoc));
+  page: PageRequest,
+  pageSize = PAGE_SIZE,
+): Promise<Page<TechnicianApplicationView>> {
+  if (admin.role !== "admin") throw new AuthError("Only administrators can review applications.", 403);
+  return scanPage({
+    query: applicationsRef().where("applicationStatus", "==", status).orderBy("submittedAt", "desc"),
+    after: await resolveCursor(applicationsRef(), page.after),
+    pageSize,
+    keep: (docs) => docs.map((d) => toView(d.data() as TechnicianApplicationDoc)),
+  });
 }
 
 export async function countApplicationsByStatus(): Promise<Record<TechnicianApplicationStatus, number>> {

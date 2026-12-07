@@ -1,0 +1,49 @@
+import Link from "next/link";
+
+import { formatDateTime } from "@/lib/format";
+import { cn } from "@/lib/utils";
+
+import type { NotificationView } from "../server/notify";
+
+/** A compact, read-only list of updates about one request or job. */
+export function NotificationFeed({
+  notifications,
+  allHref,
+  empty = "No updates yet.",
+}: {
+  notifications: NotificationView[];
+  allHref: string;
+  empty?: string;
+}) {
+  return (
+    <div className="space-y-3">
+      {notifications.length === 0 ? (
+        <p className="text-sm text-muted-foreground">{empty}</p>
+      ) : (
+        <ol className="space-y-3">
+          {notifications.map((n) => (
+            <li key={n.id} className="flex gap-3 text-sm">
+              <span
+                className={cn("mt-1.5 size-2 shrink-0 rounded-full", n.read ? "bg-muted-foreground/30" : "bg-urgent")}
+                aria-hidden="true"
+              />
+              <div className="min-w-0">
+                <p className={cn("text-foreground", !n.read && "font-semibold")}>
+                  {n.title}
+                  {!n.read ? <span className="sr-only"> (unread)</span> : null}
+                </p>
+                {n.body ? <p className="break-words text-muted-foreground">{n.body}</p> : null}
+                <time className="text-xs text-muted-foreground" dateTime={n.createdAt}>
+                  {formatDateTime(new Date(n.createdAt))}
+                </time>
+              </div>
+            </li>
+          ))}
+        </ol>
+      )}
+      <Link href={allHref} className="inline-block text-sm font-medium text-primary hover:underline">
+        All notifications
+      </Link>
+    </div>
+  );
+}

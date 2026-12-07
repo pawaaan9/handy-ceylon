@@ -18,6 +18,8 @@ import type {
   ServiceRequestPrivateDoc,
 } from "@/lib/firestore/models";
 import { UserFacingError } from "@/lib/errors";
+import { resolveCursor, scanPage } from "@/lib/firestore/paging";
+import { PAGE_SIZE, type Page, type PageRequest } from "@/lib/pagination";
 import { assertTransition, canTransition } from "@/lib/state-machine";
 
 import {
@@ -229,6 +231,21 @@ export async function listCustomerRequests(uid: string, limit = 50): Promise<Req
   return snap.docs.map((d) => toSummary(d.id, d.data() as ServiceRequestDoc));
 }
 
+/** One page of the customer's requests, newest first. A cursor from another customer's request is ignored. */
+export async function listCustomerRequestsPage(
+  uid: string,
+  page: PageRequest,
+  pageSize = PAGE_SIZE,
+): Promise<Page<RequestSummaryView>> {
+  const cursor = await resolveCursor(requestsRef(), page.after);
+  return scanPage({
+    query: requestsRef().where("customerId", "==", uid).orderBy("createdAt", "desc"),
+    after: cursor && cursor.get("customerId") === uid ? cursor : null,
+    pageSize,
+    keep: (docs) => docs.map((d) => toSummary(d.id, d.data() as ServiceRequestDoc)),
+  });
+}
+
 /**
  * Closes an open request whose deadline has passed (status → expired, with an
  * audit event). Safe to call repeatedly; returns true if it expired it now.
@@ -273,19 +290,20 @@ async function attachmentLinks(attachments: RequestAttachment[]) {
   );
 }
 
-export type RequestViewer = { uid: string; role: "customer" | "technician" };
+export type RequestViewer = { uid: string; role: "customer" | "technician" | "admin" };
 
 /**
- * The full request, for its customer or its currently assigned technician.
- * Returns null for anyone else, so other users can't tell it exists.
+ * The full request, for its customer, its currently assigned technician or an
+ * administrator. Returns null for anyone else, so other users can't tell it exists.
  */
 export async function getRequestForViewer(viewer: RequestViewer, requestId: string): Promise<RequestDetailView | null> {
   let snap = await requestsRef().doc(requestId).get();
   if (!snap.exists) return null;
   const allowed =
-    viewer.role === "customer"
+    viewer.role === "admin" ||
+    (viewer.role === "customer"
       ? snap.get("customerId") === viewer.uid
-      : snap.get("selectedTechnicianId") === viewer.uid;
+      : snap.get("selectedTechnicianId") === viewer.uid);
   if (!allowed) return null;
   if (snap.get("status") === "open" && isPastDeadline(snap.get("expiresAt"))) {
     await expireRequestIfDue(requestId);

@@ -41,7 +41,10 @@ async function Content({ params }: PageProps<"/admin/jobs/[bookingId]">) {
         </p>
         <h1 className="mt-1 text-2xl font-bold break-words text-foreground sm:text-3xl">{booking.title}</h1>
         <p className="mt-1.5 text-muted-foreground">
-          {booking.city}, {booking.district} · Job {booking.id}
+          {booking.city}, {booking.district} · Job {booking.id} ·{" "}
+          <Link href={`/admin/requests/${booking.requestId}`} className="font-medium text-primary hover:underline">
+            View the request
+          </Link>
         </p>
       </div>
       <BookingPanel booking={booking} audience="admin" viewerUid={user.uid} />

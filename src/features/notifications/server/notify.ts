@@ -1,10 +1,12 @@
 import "server-only";
 
-import { FieldValue, type Timestamp, type Transaction } from "firebase-admin/firestore";
+import { FieldValue, type DocumentSnapshot, type Timestamp, type Transaction } from "firebase-admin/firestore";
 
 import { adminDb } from "@/lib/firebase/admin";
 import { collections, subcollections } from "@/lib/firestore/collections";
 import type { NotificationDoc } from "@/lib/firestore/models";
+import { resolveCursor, scanPage } from "@/lib/firestore/paging";
+import type { Page, PageRequest } from "@/lib/pagination";
 import { UserFacingError } from "@/lib/errors";
 
 /**
@@ -13,9 +15,11 @@ import { UserFacingError } from "@/lib/errors";
  * notification exists exactly when its event happened. The owner may only
  * flip `read` (through markNotificationsRead or Security Rules).
  */
-export type NotificationInput = Pick<NotificationDoc, "type" | "title" | "body" | "link">;
+export type NotificationInput = Pick<NotificationDoc, "type" | "title" | "body" | "link"> & {
+  requestId?: string | null;
+};
 
-export type NotificationView = NotificationInput & { id: string; read: boolean; createdAt: string };
+export type NotificationView = Omit<NotificationInput, "requestId"> & { id: string; read: boolean; createdAt: string };
 
 const items = (uid: string) =>
   adminDb().collection(collections.notifications).doc(uid).collection(subcollections.notificationItems);
@@ -23,7 +27,11 @@ const items = (uid: string) =>
 /** Queue a notification as part of a transaction (call after all the transaction's reads). */
 export function notify(tx: Transaction, uid: string, input: NotificationInput): void {
   tx.create(items(uid).doc(), {
-    ...input,
+    type: input.type,
+    title: input.title,
+    body: input.body,
+    link: input.link,
+    requestId: input.requestId ?? null,
     read: false,
     createdAt: FieldValue.serverTimestamp(),
   } satisfies Record<keyof NotificationDoc, unknown>);
@@ -31,23 +39,44 @@ export function notify(tx: Transaction, uid: string, input: NotificationInput): 
 
 /** Outside a transaction (e.g. after an Auth change). */
 export async function notifyNow(uid: string, input: NotificationInput): Promise<void> {
-  await items(uid).add({ ...input, read: false, createdAt: FieldValue.serverTimestamp() });
+  await items(uid).add({ ...input, requestId: input.requestId ?? null, read: false, createdAt: FieldValue.serverTimestamp() });
+}
+
+function toView(d: DocumentSnapshot): NotificationView {
+  const n = d.data() as NotificationDoc;
+  return {
+    id: d.id,
+    type: n.type,
+    title: n.title,
+    body: n.body,
+    link: n.link,
+    read: n.read === true,
+    createdAt: ((n.createdAt as Timestamp | null)?.toDate() ?? new Date(0)).toISOString(),
+  };
 }
 
 export async function listNotifications(uid: string, limit = 50): Promise<NotificationView[]> {
   const snap = await items(uid).orderBy("createdAt", "desc").limit(limit).get();
-  return snap.docs.map((d) => {
-    const n = d.data() as NotificationDoc;
-    return {
-      id: d.id,
-      type: n.type,
-      title: n.title,
-      body: n.body,
-      link: n.link,
-      read: n.read === true,
-      createdAt: ((n.createdAt as Timestamp | null)?.toDate() ?? new Date(0)).toISOString(),
-    };
+  return snap.docs.map(toView);
+}
+
+/** One page of the user's notifications, newest first. */
+export async function listNotificationsPage(uid: string, page: PageRequest): Promise<Page<NotificationView>> {
+  return scanPage({
+    query: items(uid).orderBy("createdAt", "desc"),
+    after: await resolveCursor(items(uid), page.after),
+    keep: (docs) => docs.map(toView),
   });
+}
+
+/** The user's own notifications about one request (and its booking), newest first. */
+export async function listRequestNotifications(uid: string, requestId: string, limit = 10): Promise<NotificationView[]> {
+  // Equality only (no composite index); a request has few notifications per person.
+  const snap = await items(uid).where("requestId", "==", requestId).limit(100).get();
+  return snap.docs
+    .map(toView)
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+    .slice(0, limit);
 }
 
 export async function countUnreadNotifications(uid: string): Promise<number> {

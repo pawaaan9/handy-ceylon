@@ -231,6 +231,43 @@ export const submitVisitOfferSchema = z
   });
 export type SubmitVisitOfferInput = z.output<typeof submitVisitOfferSchema>;
 
+// ── Rescheduling a booked visit ─────────────────────────────────────────────
+
+const rescheduleId = docId("Invalid reschedule request");
+
+export const requestRescheduleSchema = z
+  .object({
+    bookingId: bookingIdSchema,
+    to: visitSlotSchema,
+    reason: z
+      .string()
+      .trim()
+      .min(5, "Tell the other party why (at least 5 characters)")
+      .max(300, "Keep it under 300 characters"),
+  })
+  .superRefine((v, ctx) => {
+    const today = colomboToday();
+    if (v.to.date < today || v.to.date > addDays(today, MAX_VISIT_DAYS_AHEAD)) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["to", "date"],
+        message: `Choose a date within the next ${MAX_VISIT_DAYS_AHEAD} days`,
+      });
+    }
+  });
+export type RequestRescheduleFormValues = z.input<typeof requestRescheduleSchema>;
+export type RequestRescheduleInput = z.output<typeof requestRescheduleSchema>;
+
+export const respondRescheduleSchema = z.object({
+  bookingId: bookingIdSchema,
+  rescheduleId,
+  decision: z.enum(["approve", "decline"]),
+  note: optionalText(300, "Keep the note under 300 characters"),
+});
+export type RespondRescheduleInput = z.output<typeof respondRescheduleSchema>;
+
+export const withdrawRescheduleSchema = z.object({ bookingId: bookingIdSchema, rescheduleId });
+
 export const selectVisitOfferSchema = z.object({
   requestId,
   technicianId: uid,

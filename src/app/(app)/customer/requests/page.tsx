@@ -4,35 +4,40 @@ import Link from "next/link";
 import { Suspense } from "react";
 
 import { PageHeader, PageSkeleton } from "@/components/app-shell/page-header";
+import { Pager } from "@/components/app-shell/states";
 import { FormAlert } from "@/components/forms/form-alert";
 import { Button } from "@/components/ui/button";
 import { requireRole } from "@/features/auth/server/dal";
 import { BookingStatusBadge } from "@/features/bookings/components/booking-display";
 import { RequestStatusBadge } from "@/features/requests/components/request-status-badge";
 import { formatSchedule } from "@/features/requests/format";
-import { listCustomerRequests } from "@/features/requests/server/repository";
+import { listCustomerRequestsPage } from "@/features/requests/server/repository";
 import { requestTypeLabel } from "@/features/requests/types";
 import { formatDate } from "@/lib/format";
+import { parsePageRequest } from "@/lib/pagination";
 
 export const metadata: Metadata = { title: "My requests" };
 
-export default function RequestsPage() {
+export default function RequestsPage(props: PageProps<"/customer/requests">) {
   return (
     <Suspense fallback={<PageSkeleton />}>
-      <RequestsPageContent />
+      <RequestsPageContent {...props} />
     </Suspense>
   );
 }
 
-async function RequestsPageContent() {
+async function RequestsPageContent({ searchParams }: PageProps<"/customer/requests">) {
   const user = await requireRole(["customer"], { from: "/customer/requests" });
-  let requests;
+  const params = await searchParams;
+  const page = parsePageRequest(params);
+  let result;
   try {
-    requests = await listCustomerRequests(user.uid);
+    result = await listCustomerRequestsPage(user.uid, page);
   } catch (error) {
     console.error("[requests] failed to list", error);
-    requests = null;
+    result = null;
   }
+  const requests = result?.items ?? null;
 
   const newButton = (
     <Button asChild size="xl">
@@ -48,7 +53,7 @@ async function RequestsPageContent() {
       <PageHeader
         title="My requests"
         description="Every job you've asked for, newest first."
-        actions={requests && requests.length > 0 ? newButton : undefined}
+        actions={requests && (requests.length > 0 || page.after) ? newButton : undefined}
       />
 
       {requests === null ? (
@@ -106,6 +111,7 @@ async function RequestsPageContent() {
           ))}
         </ul>
       )}
+      {result ? <Pager basePath="/customer/requests" params={params} page={page} result={result} noun="requests" /> : null}
     </div>
   );
 }

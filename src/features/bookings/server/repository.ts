@@ -17,6 +17,8 @@ import type {
 } from "@/lib/firestore/models";
 import { AuthError, UserFacingError } from "@/lib/errors";
 import { formatLkr } from "@/lib/format";
+import { resolveCursor, scanPage } from "@/lib/firestore/paging";
+import { PAGE_SIZE, type Page, type PageRequest } from "@/lib/pagination";
 
 import { notify } from "@/features/notifications/server/notify";
 
@@ -27,7 +29,9 @@ import {
   technicianEligibility,
   technicianReadiness,
 } from "../eligibility";
+import { matchesQueueFilters, type QueueFilters } from "../queue";
 import { computeQuotationTotals, quotationDifferences } from "../quotation";
+import { MAX_RESCHEDULE_REQUESTS, canReschedule } from "../reschedule";
 import {
   MAX_QUOTATION_VERSIONS,
   ON_SITE_QUOTE_VALID_DAYS,
@@ -47,13 +51,16 @@ import {
   serviceRequestTransitions,
   type CancellationOutcome,
 } from "../state-machine";
-import { bookingStatusLabels, type BookingStatus, type ServiceRequestStatus } from "../types";
+import { bookingStatusLabels, finishedBookingStatuses, type BookingStatus, type ServiceRequestStatus } from "../types";
 import type { AvailableRequestView, BookingSummaryView, BookingView, MyResponse, QuotationView } from "../views";
 import {
   BOOKING_NOT_FOUND,
   REQUEST_GONE,
   assertBookingStep,
+  assertTechnicianActive,
+  closePendingReschedule,
   conversationIdFor,
+  customerLinks,
   createBooking,
   iso,
   paymentWrites,
@@ -65,6 +72,7 @@ import {
   writeConversation,
   type Actor,
 } from "./shared";
+import { listReschedules } from "./reschedule";
 
 export type { Actor } from "./shared";
 
@@ -94,16 +102,6 @@ const activeUrgentJobs = (technicianUid: string) =>
     .where("status", "in", [...URGENT_DISPATCH_STATUSES])
     .limit(1);
 
-/**
- * Sensitive technician operations (job steps, quotations) re-read the
- * profile on the server: a suspension takes effect immediately.
- */
-async function assertTechnicianActive(tx: Transaction, technicianUid: string): Promise<void> {
-  const snap = await tx.get(refs.technician(technicianUid));
-  if (!snap.exists) throw new AuthError("Your technician profile could not be found.", 403);
-  const ready = accountReadiness(snap.data() as TechnicianDoc);
-  if (!ready.eligible) throw new UserFacingError(ready.reason);
-}
 
 // ── Technician: find, accept and decline requests ──────────────────────────
 
@@ -159,6 +157,13 @@ export async function acceptUrgentRequest(
     // Writing the profile makes this technician's concurrent acceptances
     // conflict, so the busy check above can't be raced.
     tx.update(techSnap.ref, { lastUrgentAcceptedAt: now });
+    notify(tx, request.customerId, {
+      type: "booking_status",
+      title: "A technician accepted your request",
+      body: `${(techSnap.data() as TechnicianDoc).displayName} can arrive in about ${input.etaMinutes} minutes. Confirm the visit to go ahead.`,
+      link: customerLinks.booking(newBookingRef.id),
+      requestId: reqRef.id,
+    });
     tx.update(reqRef, {
       status: "assigned",
       selectedTechnicianId: technicianUid,
@@ -254,14 +259,21 @@ export type AvailableRequests = {
 };
 
 /**
- * Open requests this technician could respond to: in their categories and
- * districts, not expired, not their own and not declined. Urgent requests
- * they already answered drop out; quote requests stay, marked with their
- * response. Shown even while offline (accepting re-checks inside the transaction).
+ * Open requests this technician could respond to: in their categories (and
+ * specific services) and districts, not expired, not their own and not
+ * declined. Urgent requests they already answered drop out; quote requests
+ * stay, marked with their response. Shown even while offline (accepting
+ * re-checks inside the transaction). Filters only ever narrow this set.
  */
-export async function listAvailableRequests(technicianUid: string): Promise<AvailableRequests> {
+export async function browseAvailableRequests(
+  technicianUid: string,
+  filters: QueueFilters,
+  page: PageRequest,
+  pageSize = PAGE_SIZE,
+): Promise<{ technician: AvailableRequests["technician"]; page: Page<AvailableRequestView> }> {
+  const empty: Page<AvailableRequestView> = { items: [], nextAfter: null, partial: false };
   const techSnap = await refs.technician(technicianUid).get();
-  if (!techSnap.exists) return { technician: null, requests: [] };
+  if (!techSnap.exists) return { technician: null, page: empty };
   const tech = techSnap.data() as TechnicianDoc;
   const quoting = accountReadiness(tech);
   // Only approved, active technicians see customer requests at all.
@@ -274,7 +286,7 @@ export async function listAvailableRequests(technicianUid: string): Promise<Avai
         blockedReason: quoting.reason,
         baseVisitFeeLkr: tech.baseVisitFeeLkr ?? null,
       },
-      requests: [],
+      page: empty,
     };
   }
   const urgent = technicianReadiness(tech);
@@ -286,40 +298,43 @@ export async function listAvailableRequests(technicianUid: string): Promise<Avai
     blockedReason: !urgent.eligible ? urgent.reason : busy ? BUSY_WITH_URGENT_JOB : null,
     baseVisitFeeLkr: tech.baseVisitFeeLkr ?? null,
   };
-  const districts = (tech.serviceDistricts ?? []).slice(0, 30);
-  if (districts.length === 0 || (tech.categoryIds ?? []).length === 0) return { technician, requests: [] };
+  const covered = (tech.serviceDistricts ?? []).slice(0, 30);
+  const districts = filters.district ? covered.filter((d) => d === filters.district) : covered;
+  if (districts.length === 0 || (tech.categoryIds ?? []).length === 0) return { technician, page: empty };
 
-  const snap = await db()
-    .collection(collections.serviceRequests)
-    .where("status", "==", "open")
-    .where("district", "in", districts)
-    .orderBy("createdAt", "desc")
-    .limit(100)
-    .get();
-  const candidates = snap.docs.filter((d) => {
-    const r = d.data() as ServiceRequestDoc;
-    return serviceCoverage(tech, r).eligible && r.customerId !== technicianUid && !isPastDeadline(r.expiresAt);
-  });
-  if (candidates.length === 0) return { technician, requests: [] };
-
-  const [offers, quotes] = await Promise.all([
-    db().getAll(...candidates.map((d) => refs.offer(d.id, technicianUid))),
+  const requests = db().collection(collections.serviceRequests);
+  const [after, quotes] = await Promise.all([
+    resolveCursor(requests, page.after),
     refs.quotations().where("technicianId", "==", technicianUid).where("status", "==", "submitted").get(),
   ]);
-  const offerStatus = new Map(offers.filter((s) => s.exists).map((s) => [s.ref.parent.parent!.id, s.get("status") as string]));
   const quoted = new Set(quotes.docs.map((d) => d.get("requestId") as string));
 
-  return {
-    technician,
-    requests: candidates.flatMap((d) => {
-      const r = d.data() as ServiceRequestDoc;
-      const offered = offerStatus.get(d.id);
-      if (offered === "declined" || offered === "withdrawn") return [];
-      if (r.mode === "urgent" && offered) return [];
-      const myResponse: MyResponse =
-        offered === "pending" ? "offer_pending" : quoted.has(d.id) ? "quote_submitted" : null;
-      return [
-        {
+  const result = await scanPage<AvailableRequestView>({
+    query: requests.where("status", "==", "open").where("district", "in", districts).orderBy("createdAt", "desc"),
+    after,
+    pageSize,
+    batchSize: Math.max(pageSize + 1, 40),
+    keep: async (docs) => {
+      const candidates = docs.map((d) => {
+        const r = d.data() as ServiceRequestDoc;
+        const ok =
+          serviceCoverage(tech, r).eligible &&
+          r.customerId !== technicianUid &&
+          !isPastDeadline(r.expiresAt) &&
+          matchesQueueFilters(r, filters);
+        return ok ? r : null;
+      });
+      const toCheck = docs.filter((_, i) => candidates[i]);
+      const offers = toCheck.length ? await db().getAll(...toCheck.map((d) => refs.offer(d.id, technicianUid))) : [];
+      const offerStatus = new Map(offers.filter((o) => o.exists).map((o) => [o.ref.parent.parent!.id, o.get("status") as string]));
+      return docs.map((d, i) => {
+        const r = candidates[i];
+        if (!r) return null;
+        const offered = offerStatus.get(d.id);
+        if (offered === "declined" || offered === "withdrawn") return null;
+        if (r.mode === "urgent" && offered) return null;
+        const myResponse: MyResponse = offered === "pending" ? "offer_pending" : quoted.has(d.id) ? "quote_submitted" : null;
+        return {
           id: d.id,
           mode: r.mode,
           title: r.title,
@@ -334,10 +349,22 @@ export async function listAvailableRequests(technicianUid: string): Promise<Avai
           myResponse,
           createdAt: iso(r.createdAt)!,
           expiresAt: iso(r.expiresAt)!,
-        },
-      ];
-    }),
-  };
+        };
+      });
+    },
+  });
+  return { technician, page: result };
+}
+
+/** The first requests in the technician's queue, unfiltered (dashboard summary). */
+export async function listAvailableRequests(technicianUid: string, limit = 100): Promise<AvailableRequests> {
+  const { technician, page } = await browseAvailableRequests(
+    technicianUid,
+    { mode: null, categoryId: null, serviceId: null, district: null, urgency: null, timing: null },
+    { after: null, trail: [] },
+    limit,
+  );
+  return { technician, requests: page.items };
 }
 
 /**
@@ -413,9 +440,28 @@ export async function runBookingStep(actor: Actor, bookingId: string, step: Book
       tx.update(refs.technician(booking.technicianId), { completedJobs: FieldValue.increment(1) });
       paymentWrites.completed(tx, bookingId);
     }
+    // A pending visit-time change no longer applies once the technician sets off.
+    closePendingReschedule(tx, bookingId, booking, def.to);
     recordBookingEvent(tx, bookingId, booking.status, def.to, actor);
+    const update = stepNotifications[step];
+    notify(tx, actor.role === "customer" ? booking.technicianId : booking.customerId, {
+      type: "booking_status",
+      title: update.title,
+      body: booking.summary.title,
+      link: actor.role === "customer" ? `/technician/jobs/${bookingId}` : customerLinks.booking(bookingId),
+      requestId: booking.requestId,
+    });
   });
 }
+
+/** What the other party is told after each step. */
+const stepNotifications: Record<BookingStep, { title: string }> = {
+  confirm_visit: { title: "The customer confirmed the visit" },
+  start_travel: { title: "Your technician is on the way" },
+  arrive: { title: "Your technician has arrived" },
+  start_work: { title: "Work has started" },
+  complete_work: { title: "Your job is marked completed" },
+};
 
 // ── Quotations on a booking (on-site quotes and price-change revisions) ─────
 
@@ -514,6 +560,13 @@ export async function submitQuotation(
         ? `Revised quotation v${version}: ${formatLkr(totals.totalLkr)} (was ${formatLkr(acceptedQuote.totalLkr)}) — ${input.revisionReason}`
         : `Quotation v${version}: ${formatLkr(totals.totalLkr)}`,
     );
+    notify(tx, booking.customerId, {
+      type: "quotation_received",
+      title: acceptedQuote ? "A price change needs your approval" : "Your quotation is ready to approve",
+      body: `${booking.summary.title}: ${formatLkr(totals.totalLkr)}`,
+      link: customerLinks.booking(input.bookingId),
+      requestId: booking.requestId,
+    });
     return { id, created: true };
   });
 }
@@ -674,12 +727,23 @@ function writeCancellation(tx: Transaction, c: CancellationWrite) {
   paymentWrites.cancelled(tx, c.bookingId, outcome.inspectionFeeDue ? booking.inspectionFeeLkr : 0);
   // Free the technician's booked visit slot, if this booking holds it.
   if (c.calendarEntry?.exists && c.calendarEntry.get("bookingId") === c.bookingId) tx.delete(c.calendarEntry.ref);
+  closePendingReschedule(tx, c.bookingId, booking, "cancelled");
   if (actor.role !== "technician") {
     notify(tx, booking.technicianId, {
       type: "booking_status",
       title: `Job cancelled by the ${actor.role === "admin" ? "Handy Ceylon team" : "customer"}`,
       body: `${booking.summary.title}: ${c.reason}`,
       link: `/technician/jobs/${c.bookingId}`,
+      requestId: booking.requestId,
+    });
+  }
+  if (actor.role !== "customer") {
+    notify(tx, booking.customerId, {
+      type: "booking_status",
+      title: `Job cancelled by ${actor.role === "admin" ? "the Handy Ceylon team" : "the technician"}`,
+      body: `${booking.summary.title}: ${c.reason}${outcome.reopensRequest ? " Your request is open again for other technicians." : ""}`,
+      link: customerLinks.request(booking.requestId),
+      requestId: booking.requestId,
     });
   }
   if (c.currentQuotation?.get("status") === "submitted") {
@@ -836,6 +900,37 @@ export async function listTechnicianBookings(technicianUid: string, limit = 50):
   return snap.docs.map((d) => toSummary(d.id, d.data() as BookingDoc));
 }
 
+export const bookingGroups = ["all", "active", "completed", "cancelled"] as const;
+export type BookingGroup = (typeof bookingGroups)[number];
+
+const inGroup = (status: BookingStatus, group: BookingGroup) =>
+  group === "all" ||
+  (group === "active" ? !finishedBookingStatuses.includes(status) : status === group);
+
+/** One page of a customer's or technician's own bookings, most recently updated first. */
+export async function listBookingsPage(
+  party: { role: "customer" | "technician"; uid: string },
+  group: BookingGroup,
+  page: PageRequest,
+  pageSize = PAGE_SIZE,
+): Promise<Page<BookingSummaryView>> {
+  const field = party.role === "customer" ? "customerId" : "technicianId";
+  const after = await resolveCursor(refs.bookings(), page.after);
+  // Never page into someone else's records, whatever cursor is passed.
+  const cursor = after && after.get(field) === party.uid ? after : null;
+  return scanPage({
+    query: refs.bookings().where(field, "==", party.uid).orderBy("updatedAt", "desc"),
+    after: cursor,
+    pageSize,
+    batchSize: group === "all" ? undefined : 60,
+    keep: (docs) =>
+      docs.map((d) => {
+        const b = d.data() as BookingDoc;
+        return inGroup(b.status, group) ? toSummary(d.id, b) : null;
+      }),
+  });
+}
+
 /** The booking for one of its participants (or an admin); null for anyone else. */
 export async function getBookingView(viewer: Actor, bookingId: string): Promise<BookingView | null> {
   const snap = await refs.booking(bookingId).get();
@@ -847,12 +942,15 @@ export async function getBookingView(viewer: Actor, bookingId: string): Promise<
     (viewer.role === "technician" && booking.technicianId === viewer.uid);
   if (!allowed) return null;
 
-  const [quotationSnap, historySnap, techSnap, paymentSnap] = await Promise.all([
+  const [quotationSnap, historySnap, techSnap, paymentSnap, reschedules] = await Promise.all([
     refs.quotations().where("bookingId", "==", bookingId).get(),
     refs.bookingHistory(bookingId).orderBy("at", "asc").get(),
     refs.technician(booking.technicianId).get(),
     refs.payment(bookingId).get(),
+    listReschedules(bookingId),
   ]);
+  const pendingReschedule = reschedules.find((r) => r.id === booking.pendingRescheduleId && r.status === "pending");
+  const party = viewer.role === "admin" ? null : viewer.role;
   const quotations = quotationSnap.docs
     .map((d) => toQuotationView(d.id, d.data() as QuotationDoc))
     .sort((a, b) => b.version - a.version);
@@ -902,6 +1000,7 @@ export async function getBookingView(viewer: Actor, bookingId: string): Promise<
       const e = d.data() as BookingStatusEventDoc;
       return { from: e.from, to: e.to, actorRole: e.actorRole, note: e.note, at: iso(e.at)! };
     }),
+    reschedules,
     allowed: {
       steps: bookingSteps.filter((step) => {
         const def = stepDefinitions[step];
@@ -916,6 +1015,13 @@ export async function getBookingView(viewer: Actor, bookingId: string): Promise<
           ? current.id
           : null,
       cancel: can("cancelled") ? cancellationOutcome(booking.status, role, booking.inspectionFeeLkr) : null,
+      requestReschedule:
+        party !== null &&
+        canReschedule(booking.mode, booking.status) &&
+        !pendingReschedule &&
+        reschedules.length < MAX_RESCHEDULE_REQUESTS,
+      respondRescheduleId: party && pendingReschedule && pendingReschedule.requestedBy !== party ? pendingReschedule.id : null,
+      withdrawRescheduleId: party && pendingReschedule?.requestedBy === party ? pendingReschedule.id : null,
     },
   };
 }

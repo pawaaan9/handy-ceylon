@@ -2,6 +2,7 @@ import type { UserRole } from "@/features/auth/roles";
 import type { PreferredSchedule, Urgency } from "@/features/requests/types";
 import type { PaymentDoc, QuotationDoc } from "@/lib/firestore/models";
 
+import type { RescheduleStatus } from "./reschedule";
 import type { BookingStep, VisitSlot } from "./schemas";
 import type { CancellationOutcome } from "./state-machine";
 import type { BookingMode, BookingStatus, OfferStatus, QuotationStatus } from "./types";
@@ -110,6 +111,19 @@ export type TechnicianRequestView = AvailableRequestView & {
   bookingId: string | null; // set if this technician got the job
 };
 
+/** A request to move a booked visit, and its outcome. */
+export type RescheduleView = {
+  id: string;
+  requestedBy: "customer" | "technician";
+  from: VisitSlot | null;
+  to: VisitSlot;
+  reason: string;
+  status: RescheduleStatus;
+  responseNote: string | null;
+  createdAt: string;
+  decidedAt: string | null;
+};
+
 export type BookingSummaryView = {
   id: string;
   requestId: string;
@@ -151,6 +165,8 @@ export type BookingView = BookingSummaryView & {
   technician: TechnicianPublicView | null;
   quotations: QuotationView[]; // newest first
   history: { from: BookingStatus | null; to: BookingStatus; actorRole: UserRole | "system"; note: string | null; at: string }[];
+  /** Requests to move the visit, newest first. */
+  reschedules: RescheduleView[];
   /** What the viewer may do next, decided on the server from the state machine. */
   allowed: {
     steps: BookingStep[];
@@ -159,5 +175,11 @@ export type BookingView = BookingSummaryView & {
     quotationIsPriceChange: boolean;
     decideQuotationId: string | null;
     cancel: CancellationOutcome | null;
+    /** May ask to move the visit (no request pending, the job hasn't moved on). */
+    requestReschedule: boolean;
+    /** The other party's pending request this viewer can approve or decline. */
+    respondRescheduleId: string | null;
+    /** The viewer's own pending request, which they can withdraw. */
+    withdrawRescheduleId: string | null;
   };
 };

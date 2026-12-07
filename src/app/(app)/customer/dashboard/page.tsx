@@ -1,4 +1,4 @@
-import { ArrowRight, CalendarClock, FileText, HardHat, MapPin, UserRound, Wrench, Zap } from "lucide-react";
+import { ArrowRight, Briefcase, CalendarClock, FileText, HardHat, MapPin, UserRound, Users, Wrench, Zap } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -66,6 +66,23 @@ async function CustomerDashboardPageContent() {
       />
 
       {!user.emailVerified ? <VerificationBanner email={user.email} /> : null}
+
+      <div className="grid gap-4 sm:grid-cols-2">
+        <ActionTile
+          href="/customer/bookings"
+          icon={Briefcase}
+          tone="leaf"
+          title="My bookings"
+          description="Jobs in progress, visit times, quotations and history."
+        />
+        <ActionTile
+          href="/customer/technicians"
+          icon={Users}
+          tone="sand"
+          title="Find technicians"
+          description="Compare verified technicians by service, area and reviews."
+        />
+      </div>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <ActionTile

@@ -40,7 +40,7 @@ async function navBadges(user: CurrentUser | null): Promise<Partial<Record<NavBa
       const counts = await countApplicationsByStatus();
       return { pendingApplications: counts.pending + counts.under_review };
     }
-    if (user?.role === "technician") {
+    if (user?.role === "technician" || user?.role === "customer") {
       return { unreadNotifications: await countUnreadNotifications(user.uid) };
     }
   } catch {

@@ -1,30 +1,25 @@
 import "server-only";
 
-import { AggregateField, type Timestamp } from "firebase-admin/firestore";
+import { AggregateField, type QueryDocumentSnapshot, type Timestamp } from "firebase-admin/firestore";
 
-import type { BookingMode, BookingStatus, ServiceRequestStatus } from "@/features/bookings/types";
 import { finishedBookingStatuses, bookingStatuses } from "@/features/bookings/types";
-import type { Urgency } from "@/features/requests/types";
 import { adminDb } from "@/lib/firebase/admin";
 import { collections } from "@/lib/firestore/collections";
-import type {
-  BookingDoc,
-  CustomerDoc,
-  PaymentDoc,
-  ServiceCategoryDoc,
-  ServiceDoc,
-  ServiceRequestDoc,
-  TechnicianDoc,
-} from "@/lib/firestore/models";
+import type { CustomerDoc, PaymentDoc, ServiceCategoryDoc, ServiceDoc, TechnicianDoc } from "@/lib/firestore/models";
+import { resolveCursor, scanPage } from "@/lib/firestore/paging";
+import { PAGE_SIZE, type Page, type PageRequest } from "@/lib/pagination";
+
+import { assertAdmin, type AdminActor } from "./actor";
 
 /**
- * Read-only views for the admin panel. Callers must already have checked the
- * admin role (pages use requireRole(["admin"])). Lists are capped; the panel
- * is for oversight, not bulk export.
+ * Read-only views for the admin panel. Pages use requireRole(["admin"]); the
+ * paginated lists also check the actor themselves. Lists are paginated, the
+ * panel is for oversight, not bulk export.
  */
 const db = () => adminDb();
 const iso = (t: unknown) => (t as Timestamp | null | undefined)?.toDate().toISOString() ?? null;
-const LIMIT = 300;
+const count = async (query: FirebaseFirestore.Query) => (await query.count().get()).data().count;
+
 
 async function namesFor(collection: string, uids: string[]): Promise<Map<string, string>> {
   const unique = [...new Set(uids.filter(Boolean))];
@@ -38,7 +33,6 @@ async function namesFor(collection: string, uids: string[]): Promise<Map<string,
 const activeBookingStatuses = bookingStatuses.filter((s) => !finishedBookingStatuses.includes(s));
 
 export async function getAdminOverview() {
-  const count = async (query: FirebaseFirestore.Query) => (await query.count().get()).data().count;
   const [customers, technicians, techniciansOnline, openRequests, activeJobs, completedJobs, due] = await Promise.all([
     count(db().collection(collections.customers)),
     count(db().collection(collections.technicians)),
@@ -84,30 +78,61 @@ export type AdminTechnicianRow = {
   approvedAt: string | null;
 };
 
-export async function listTechnicians(): Promise<AdminTechnicianRow[]> {
-  const snap = await db().collection(collections.technicians).limit(LIMIT).get();
-  return snap.docs
-    .map((d) => {
-      const t = d.data() as TechnicianDoc;
-      return {
-        uid: d.id,
-        displayName: t.displayName,
-        email: t.email ?? null,
-        phoneNumber: t.phoneNumber ?? null,
-        city: t.city,
-        district: t.district,
-        categoryIds: t.categoryIds ?? [],
-        serviceDistricts: t.serviceDistricts ?? [],
-        availability: t.availability ?? "offline",
-        verificationStatus: t.verificationStatus,
-        accountStatus: t.accountStatus,
-        ratingAverage: t.ratingAverage ?? 0,
-        ratingCount: t.ratingCount ?? 0,
-        completedJobs: t.completedJobs ?? 0,
-        approvedAt: iso(t.approvedAt),
-      };
-    })
-    .sort((a, b) => a.displayName.localeCompare(b.displayName));
+export const technicianFilters = ["all", "online", "offline", "suspended"] as const;
+export type TechnicianFilter = (typeof technicianFilters)[number];
+
+const isActiveTechnician = (t: TechnicianDoc) => t.verificationStatus === "approved" && t.accountStatus === "active";
+
+function matchesTechnicianFilter(t: TechnicianDoc, filter: TechnicianFilter): boolean {
+  if (filter === "all") return true;
+  if (filter === "suspended") return !isActiveTechnician(t);
+  return (t.availability ?? "offline") === filter;
+}
+
+/** Technicians alphabetically, a page at a time. */
+export async function listTechniciansPage(
+  actor: AdminActor,
+  filter: TechnicianFilter,
+  page: PageRequest,
+  pageSize = PAGE_SIZE,
+): Promise<Page<AdminTechnicianRow>> {
+  assertAdmin(actor);
+  const ref = db().collection(collections.technicians);
+  return scanPage({
+    query: ref.orderBy("displayName"),
+    after: await resolveCursor(ref, page.after),
+    pageSize,
+    keep: (docs: QueryDocumentSnapshot[]) =>
+      docs.map((d) => {
+        const t = d.data() as TechnicianDoc;
+        if (!matchesTechnicianFilter(t, filter)) return null;
+        return {
+          uid: d.id,
+          displayName: t.displayName,
+          email: t.email ?? null,
+          phoneNumber: t.phoneNumber ?? null,
+          city: t.city,
+          district: t.district,
+          categoryIds: t.categoryIds ?? [],
+          serviceDistricts: t.serviceDistricts ?? [],
+          availability: t.availability ?? "offline",
+          verificationStatus: t.verificationStatus,
+          accountStatus: t.accountStatus,
+          ratingAverage: t.ratingAverage ?? 0,
+          ratingCount: t.ratingCount ?? 0,
+          completedJobs: t.completedJobs ?? 0,
+          approvedAt: iso(t.approvedAt),
+        };
+      }),
+  });
+}
+
+/** Totals for the technician tabs (suspension is not counted: it spans two fields). */
+export async function countTechnicians(actor: AdminActor): Promise<Partial<Record<TechnicianFilter, number>>> {
+  assertAdmin(actor);
+  const ref = db().collection(collections.technicians);
+  const [all, online] = await Promise.all([count(ref), count(ref.where("availability", "==", "online"))]);
+  return { all, online, offline: all - online };
 }
 
 export type AdminCustomerRow = {
@@ -120,104 +145,48 @@ export type AdminCustomerRow = {
   createdAt: string | null;
 };
 
-export async function listCustomers(): Promise<AdminCustomerRow[]> {
-  const snap = await db().collection(collections.customers).limit(LIMIT).get();
-  return snap.docs
-    .map((d) => {
-      const c = d.data() as CustomerDoc;
-      return {
-        uid: d.id,
-        displayName: c.displayName,
-        email: c.email ?? null,
-        phoneNumber: c.phoneNumber ?? null,
-        accountStatus: c.accountStatus,
-        hasDefaultAddress: Boolean(c.defaultAddressId),
-        createdAt: iso(c.createdAt),
-      };
-    })
-    .sort((a, b) => (b.createdAt ?? "").localeCompare(a.createdAt ?? ""));
+export const customerFilters = ["all", "active", "inactive"] as const;
+export type CustomerFilter = (typeof customerFilters)[number];
+
+/** Customers, newest sign-ups first, a page at a time. */
+export async function listCustomersPage(
+  actor: AdminActor,
+  filter: CustomerFilter,
+  page: PageRequest,
+  pageSize = PAGE_SIZE,
+): Promise<Page<AdminCustomerRow>> {
+  assertAdmin(actor);
+  const ref = db().collection(collections.customers);
+  return scanPage({
+    query: ref.orderBy("createdAt", "desc"),
+    after: await resolveCursor(ref, page.after),
+    pageSize,
+    keep: (docs: QueryDocumentSnapshot[]) =>
+      docs.map((d) => {
+        const c = d.data() as CustomerDoc;
+        const active = c.accountStatus === "active";
+        if (filter !== "all" && active !== (filter === "active")) return null;
+        return {
+          uid: d.id,
+          displayName: c.displayName,
+          email: c.email ?? null,
+          phoneNumber: c.phoneNumber ?? null,
+          accountStatus: c.accountStatus,
+          hasDefaultAddress: Boolean(c.defaultAddressId),
+          createdAt: iso(c.createdAt),
+        };
+      }),
+  });
 }
 
-// ── Operations ──────────────────────────────────────────────────────────────
-
-export type AdminRequestRow = {
-  id: string;
-  mode: BookingMode;
-  status: ServiceRequestStatus;
-  bookingStatus: BookingStatus | null;
-  bookingId: string | null;
-  title: string;
-  serviceName: string;
-  city: string;
-  district: string;
-  urgency: Urgency;
-  customerName: string;
-  offerCount: number;
-  quotationCount: number;
-  createdAt: string | null;
-  expiresAt: string | null;
-};
-
-export async function listRequests(): Promise<AdminRequestRow[]> {
-  const snap = await db().collection(collections.serviceRequests).orderBy("createdAt", "desc").limit(LIMIT).get();
-  const requests = snap.docs.map((d) => ({ id: d.id, r: d.data() as ServiceRequestDoc }));
-  const names = await namesFor(collections.customers, requests.map(({ r }) => r.customerId));
-  return requests.map(({ id, r }) => ({
-    id,
-    mode: r.mode,
-    status: r.status,
-    bookingStatus: r.bookingStatus ?? null,
-    bookingId: r.bookingId ?? null,
-    title: r.title,
-    serviceName: r.catalogue.serviceName,
-    city: r.city,
-    district: r.district,
-    urgency: r.urgency,
-    customerName: names.get(r.customerId) ?? "Unknown customer",
-    offerCount: r.offerCount ?? 0,
-    quotationCount: r.quotationCount ?? 0,
-    createdAt: iso(r.createdAt),
-    expiresAt: iso(r.expiresAt),
-  }));
+export async function countCustomers(actor: AdminActor): Promise<Record<CustomerFilter, number>> {
+  assertAdmin(actor);
+  const ref = db().collection(collections.customers);
+  const [all, active] = await Promise.all([count(ref), count(ref.where("accountStatus", "==", "active"))]);
+  return { all, active, inactive: all - active };
 }
 
-export type AdminJobRow = {
-  id: string;
-  mode: BookingMode;
-  status: BookingStatus;
-  title: string;
-  serviceName: string;
-  city: string;
-  district: string;
-  customerName: string;
-  technicianName: string;
-  agreedTotalLkr: number | null;
-  inspectionFeeLkr: number;
-  updatedAt: string | null;
-};
-
-export async function listJobs(): Promise<AdminJobRow[]> {
-  const snap = await db().collection(collections.bookings).orderBy("updatedAt", "desc").limit(LIMIT).get();
-  const jobs = snap.docs.map((d) => ({ id: d.id, b: d.data() as BookingDoc }));
-  const [customers, technicians] = await Promise.all([
-    namesFor(collections.customers, jobs.map(({ b }) => b.customerId)),
-    namesFor(collections.technicians, jobs.map(({ b }) => b.technicianId)),
-  ]);
-  return jobs.map(({ id, b }) => ({
-    id,
-    mode: b.mode,
-    status: b.status,
-    title: b.summary.title,
-    serviceName: b.summary.serviceName,
-    city: b.summary.city,
-    district: b.summary.district,
-    customerName: customers.get(b.customerId) ?? "Unknown customer",
-    technicianName: technicians.get(b.technicianId) ?? "Unknown technician",
-    agreedTotalLkr: b.agreedTotalLkr,
-    inspectionFeeLkr: b.inspectionFeeLkr,
-    updatedAt: iso(b.updatedAt),
-  }));
-}
+// ── Payments ────────────────────────────────────────────────────────────────
 
 export type AdminPaymentRow = Pick<PaymentDoc, "status" | "visitFeeLkr" | "repairChargesLkr" | "totalDueLkr"> & {
   bookingId: string;
@@ -226,23 +195,56 @@ export type AdminPaymentRow = Pick<PaymentDoc, "status" | "visitFeeLkr" | "repai
   updatedAt: string | null;
 };
 
-export async function listPayments(): Promise<AdminPaymentRow[]> {
-  const snap = await db().collection(collections.payments).orderBy("updatedAt", "desc").limit(LIMIT).get();
-  const payments = snap.docs.map((d) => d.data() as PaymentDoc);
-  const [customers, technicians] = await Promise.all([
-    namesFor(collections.customers, payments.map((p) => p.customerId)),
-    namesFor(collections.technicians, payments.map((p) => p.technicianId)),
-  ]);
-  return payments.map((p) => ({
-    bookingId: p.bookingId,
-    status: p.status,
-    visitFeeLkr: p.visitFeeLkr,
-    repairChargesLkr: p.repairChargesLkr,
-    totalDueLkr: p.totalDueLkr,
-    customerName: customers.get(p.customerId) ?? "Unknown customer",
-    technicianName: technicians.get(p.technicianId) ?? "Unknown technician",
-    updatedAt: iso(p.updatedAt),
-  }));
+export const paymentStatuses = ["due", "awaiting_completion", "void"] as const satisfies readonly PaymentDoc["status"][];
+
+/** Payment records, most recently updated first; the status filter runs in Firestore. */
+export async function listPaymentsPage(
+  actor: AdminActor,
+  status: PaymentDoc["status"] | null,
+  page: PageRequest,
+  pageSize = PAGE_SIZE,
+): Promise<Page<AdminPaymentRow>> {
+  assertAdmin(actor);
+  const ref = db().collection(collections.payments);
+  const query = (status ? ref.where("status", "==", status) : ref).orderBy("updatedAt", "desc");
+  return scanPage({
+    query,
+    after: await resolveCursor(ref, page.after),
+    pageSize,
+    keep: async (docs: QueryDocumentSnapshot[]) => {
+      const payments = docs.map((d) => d.data() as PaymentDoc);
+      const [customers, technicians] = await Promise.all([
+        namesFor(collections.customers, payments.map((p) => p.customerId)),
+        namesFor(collections.technicians, payments.map((p) => p.technicianId)),
+      ]);
+      return payments.map((p) => ({
+        bookingId: p.bookingId,
+        status: p.status,
+        visitFeeLkr: p.visitFeeLkr,
+        repairChargesLkr: p.repairChargesLkr,
+        totalDueLkr: p.totalDueLkr,
+        customerName: customers.get(p.customerId) ?? "Unknown customer",
+        technicianName: technicians.get(p.technicianId) ?? "Unknown technician",
+        updatedAt: iso(p.updatedAt),
+      }));
+    },
+  });
+}
+
+/** Count and total owed per payment status, across every record (not just one page). */
+export async function summarizePayments(
+  actor: AdminActor,
+): Promise<Record<PaymentDoc["status"], { count: number; totalLkr: number }>> {
+  assertAdmin(actor);
+  const ref = db().collection(collections.payments);
+  const results = await Promise.all(
+    paymentStatuses.map((s) =>
+      ref.where("status", "==", s).aggregate({ count: AggregateField.count(), total: AggregateField.sum("totalDueLkr") }).get(),
+    ),
+  );
+  return Object.fromEntries(
+    paymentStatuses.map((s, i) => [s, { count: results[i].data().count, totalLkr: results[i].data().total ?? 0 }]),
+  ) as Record<PaymentDoc["status"], { count: number; totalLkr: number }>;
 }
 
 // ── Catalogue (including inactive entries, which the public site hides) ─────

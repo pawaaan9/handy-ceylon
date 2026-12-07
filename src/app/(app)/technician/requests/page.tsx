@@ -3,17 +3,24 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 
+import { FilterChips } from "@/components/app-shell/filter-chips";
 import { PageHeader, PageSkeleton, Panel } from "@/components/app-shell/page-header";
+import { EmptyState, Pager } from "@/components/app-shell/states";
 import { FormAlert } from "@/components/forms/form-alert";
 import { Button } from "@/components/ui/button";
 import { requireRole } from "@/features/auth/server/dal";
 import { AvailabilityToggle, RequestResponseForm } from "@/features/bookings/components/technician-request-actions";
-import { listAvailableRequests } from "@/features/bookings/server/repository";
-import { bookingModeLabels, bookingModes, type BookingMode } from "@/features/bookings/types";
+import { QueueFilterForm } from "@/features/bookings/components/queue-filters";
+import { parseQueueFilters } from "@/features/bookings/queue";
+import { browseAvailableRequests } from "@/features/bookings/server/repository";
+import { bookingModeLabels, bookingModes } from "@/features/bookings/types";
+import { getCatalogue } from "@/features/catalogue/server/queries";
 import type { AvailableRequestView } from "@/features/bookings/views";
 import { formatSchedule } from "@/features/requests/format";
 import { urgencyOptions } from "@/features/requests/types";
+import { getTechnicianProfileView } from "@/features/technicians/server/workspace";
 import { formatDateTime } from "@/lib/format";
+import { parsePageRequest } from "@/lib/pagination";
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Job requests" };
@@ -26,29 +33,49 @@ export default function TechnicianRequestsPage(props: PageProps<"/technician/req
   );
 }
 
-const filters: { value: BookingMode | "all"; label: string }[] = [
+const typeOptions = [
   { value: "all", label: "All" },
   ...bookingModes.map((m) => ({ value: m, label: bookingModeLabels[m] })),
 ];
 
 async function TechnicianRequestsContent({ searchParams }: PageProps<"/technician/requests">) {
   const user = await requireRole(["technician"], { from: "/technician/requests" });
-  const { type } = await searchParams;
-  const filter = filters.find((f) => f.value === type)?.value ?? "all";
+  const params = await searchParams;
+  const [profile, catalogue] = await Promise.all([
+    getTechnicianProfileView(user.uid).catch(() => null),
+    getCatalogue(),
+  ]);
+  const services = catalogue.status === "ok" ? catalogue.catalogue.services : [];
+  const myCategoryIds = profile?.categoryIds ?? [];
+  // The services this technician offers: their chosen ones, or every service in a category they didn't narrow.
+  const myServices = services.filter(
+    (svc) =>
+      myCategoryIds.includes(svc.categoryId) &&
+      ((profile?.servicesByCategory[svc.categoryId] ?? []).length === 0 ||
+        profile!.servicesByCategory[svc.categoryId].includes(svc.id)),
+  );
+  const filters = parseQueueFilters(params, {
+    categoryIds: myCategoryIds,
+    serviceIds: myServices.map((svc) => svc.id),
+    districts: profile?.serviceDistricts ?? [],
+  });
+  const page = parsePageRequest(params);
   let result;
   try {
-    result = await listAvailableRequests(user.uid);
+    result = await browseAvailableRequests(user.uid, filters, page);
   } catch (error) {
     console.error("[technician] failed to list requests", error);
     result = null;
   }
-  const requests = result?.requests.filter((r) => filter === "all" || r.mode === filter) ?? [];
+  const categoryName = (id: string) =>
+    (catalogue.status === "ok" ? catalogue.catalogue.categories.find((c) => c.id === id)?.name : null) ?? id;
+  const filtered = Object.values(filters).some(Boolean);
 
   return (
     <div className="mx-auto max-w-4xl space-y-6">
       <PageHeader
         title="Job requests"
-        description="Requests in your service categories and districts. Accept urgent jobs, offer visits, or quote online."
+        description="Requests in your service categories and districts, newest first. Accept urgent jobs, offer visits, or quote online."
       />
 
       {result === null ? (
@@ -74,35 +101,35 @@ async function TechnicianRequestsContent({ searchParams }: PageProps<"/technicia
             </p>
           </Panel>
 
-          <nav aria-label="Filter by booking type" className="flex flex-wrap gap-2">
-            {filters.map((f) => (
-              <Link
-                key={f.value}
-                href={f.value === "all" ? "/technician/requests" : `/technician/requests?type=${f.value}`}
-                aria-current={filter === f.value ? "page" : undefined}
-                className={cn(
-                  "rounded-full border px-3.5 py-1.5 text-sm font-medium transition-colors",
-                  filter === f.value ? "border-primary bg-primary text-primary-foreground" : "bg-card text-foreground hover:border-primary/40",
-                )}
-              >
-                {f.label}
-              </Link>
-            ))}
-          </nav>
+          <FilterChips
+            label="Filter by booking type"
+            basePath="/technician/requests"
+            params={params}
+            param="type"
+            current={filters.mode ?? "all"}
+            options={typeOptions}
+          />
+          <QueueFilterForm
+            action="/technician/requests"
+            filters={filters}
+            categories={myCategoryIds.map((id) => ({ id, name: categoryName(id) }))}
+            services={myServices.map((svc) => ({ id: svc.id, name: svc.name, categoryId: svc.categoryId }))}
+            districts={profile?.serviceDistricts ?? []}
+          />
 
-          {requests.length === 0 ? (
-            <div className="flex flex-col items-center rounded-xl border border-dashed bg-card px-6 py-16 text-center">
-              <span className="flex size-12 items-center justify-center rounded-full bg-brand-soft text-primary">
-                <Inbox className="size-6" aria-hidden="true" />
-              </span>
-              <h2 className="mt-4 text-lg font-semibold text-foreground">No requests right now</h2>
-              <p className="mt-1 max-w-sm text-sm text-muted-foreground">
-                New requests in your categories and districts appear here. Refresh to check again.
-              </p>
-            </div>
+          {result.page.items.length === 0 ? (
+            <EmptyState icon={Inbox} title={filtered ? "No requests match these filters" : "No requests right now"}>
+              {result.page.partial ? (
+                <p>None in the most recent requests. Use “Keep looking” below to search further back.</p>
+              ) : filtered ? (
+                <p>Try fewer filters, or clear them to see everything you cover.</p>
+              ) : (
+                <p>New requests in your categories and districts appear here. Refresh to check again.</p>
+              )}
+            </EmptyState>
           ) : (
             <ul className="space-y-4">
-              {requests.map((r) => (
+              {result.page.items.map((r) => (
                 <li key={r.id}>
                   <RequestCard
                     request={r}
@@ -113,6 +140,7 @@ async function TechnicianRequestsContent({ searchParams }: PageProps<"/technicia
               ))}
             </ul>
           )}
+          <Pager basePath="/technician/requests" params={params} page={page} result={result.page} noun="requests" />
         </>
       )}
     </div>

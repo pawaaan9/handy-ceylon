@@ -10,8 +10,8 @@ Firestore, Storage · Firebase Admin SDK.
 
 **Status:** foundation, landing page, authentication & user management, service catalogue, saved
 addresses, customer service requests (Phase 4), **Get Help Now** (Phase 5), **Get a Quote** —
-Technician Visit and Quote Online (Phase 6) — and the **technician workspace and profiles** (Phase 7)
-are complete. No payment gateway yet: every booking
+Technician Visit and Quote Online (Phase 6) — the **technician workspace and profiles** (Phase 7) and
+**technician discovery and booking management** (Phase 8) are complete. No payment gateway yet: every booking
 keeps a `payments` record of what's owed, settled directly between customer and technician until
 Phase 9.
 
@@ -48,6 +48,17 @@ Phase 9.
   site details and media. Selecting one creates a confirmed booking. Price changes on site need a
   reasoned revision with itemized differences and the customer's approval.
 - **Messages** between the customer and each responding technician, about scope and timing.
+- **Find technicians** (`/customer/technicians`): verified technicians filtered by service, district
+  served, home district, online status and working day, with services, experience, service area and
+  real reviews; a public **profile page**; and a side-by-side **comparison** of up to three, marking who
+  covers the customer's service, district and date.
+- **Bookings** for customers (`/customer/bookings`) and technicians (`/technician/jobs`): every job
+  with its full lifecycle, quotation and status history, cancellation, and **requests to move the
+  visit** that the other party approves or declines. The request page tracks the booking method,
+  status history, responses, the booked visit and **updates** (notifications) for that request.
+- **Technician work queue** filters by type, category, service, district, urgency and timing.
+- **Admin oversight** of requests and jobs with search, filters, status history and every response.
+- Every list is **paginated**, with empty, loading and error states.
 - **Service requests**: a multi-step form (service → address → details → photos/videos → review) for
   **Get Help Now**, **Get a Quote › Technician Visit** and **Get a Quote › Quote Online**, with draft
   saving, upload progress, duplicate-safe submission, a request list, a detail page and cancellation.
@@ -162,11 +173,11 @@ sign-in shows the emulator's test account picker.
 | `serviceCategories/{slug}`, `services/{id}` | Catalogue (active flags, subcategories) |
 | `phoneIndex/{E.164}` | One account per mobile number |
 | `serviceRequests/{id}` (+ `/private/details`, `/history/{id}`, `/offers/{technicianId}`) | Customer service requests — see below |
-| `bookings/{id}` (+ `/statusHistory/{id}`) | One technician's job for one request — see Get Help Now |
+| `bookings/{id}` (+ `/statusHistory/{id}`, `/reschedules/{id}`) | One technician's job for one request — see Get Help Now; requests to move the visit — see Discovery and booking management |
 | `quotations/{id}` | Itemized quotations: on-site, online and revisions (versioned, never edited once decided) |
 | `payments/{bookingId}` | What's owed per job — visit fee, repair charges, total, status; collection comes in Phase 9 |
 | `conversations/{requestId}_{technicianId}` (+ `/messages/{id}`) | Customer ↔ technician threads |
-| `notifications/{uid}/items/{id}` | In-app notifications for any role (`type`, `title`, `body`, `link`, `read`, `createdAt`) |
+| `notifications/{uid}/items/{id}` | In-app notifications for any role (`type`, `title`, `body`, `link`, `requestId`, `read`, `createdAt`) |
 
 Security Rules: `firestore.rules` and `storage.rules`. Full field-level types: `src/lib/firestore/models.ts`.
 
@@ -358,6 +369,58 @@ not selected, quotation approved / revision requested / rejected / expired, job 
 customer or an admin, application decisions, suspension and reinstatement. Only the owner can read
 them or mark them read.
 
+### Discovery and booking management
+
+**Routes.** Customers: `/customer/technicians` (directory), `/customer/technicians/{uid}` (profile),
+`/customer/technicians/compare?id=…&id=…`, `/customer/bookings`, `/customer/bookings/{id}`,
+`/customer/notifications`, and the request page `/customer/requests/{id}`. Technicians:
+`/technician/requests` (work queue), `/technician/jobs` and `/technician/jobs/{id}`. Admins:
+`/admin/requests`, `/admin/requests/{id}`, `/admin/jobs`, `/admin/jobs/{id}`.
+
+**Directory.** Only technicians whose profile is `approved` and whose account is `active` are listed;
+a suspension removes them immediately. Customers see the public fields only — name, photo, biography,
+experience, home town and district, languages, skills, services, districts served, travel radius,
+usual visit fee, qualifications, certifications, working days and hours, the online switch, ratings
+and completed jobs. Phone, email, documents and admin fields are never included
+(`src/features/technicians/server/directory.ts`). Nothing is estimated: "online" is the technician's
+own switch, "works on this date" comes from their working days and days off (no schedule means not
+shown as available), ratings come from `reviews` left after completed bookings ("No reviews yet"
+until then), and the actual price is always the one in an offer or quotation. Customers still book
+by sending a request; the directory and comparison help them choose among the technicians who reply.
+
+**Work queue.** `/technician/requests` lists open requests the technician is eligible for (see
+Request eligibility), newest first, filtered by type, category, service, district, urgency and timing.
+Filters can only narrow what they cover — a district or category outside their profile is ignored.
+
+**Requests to move a visit** (`bookings/{id}/reschedules/{id}`: `requestedBy`, `requesterId`, `from`,
+`to`, `reason`, `status`, `responseNote`, `decidedBy`, `decidedAt`). Either party may ask, with a
+reason, while the visit is booked but the technician hasn't set off: a Technician Visit at
+`visit_scheduled`, or a Quote Online job at `confirmed`. Get Help Now jobs run on an arrival estimate
+and are cancelled instead. Only one request can be pending (`booking.pendingRescheduleId`), at most
+five per booking, and only the other party can approve or decline; the requester can withdraw.
+Approval moves `scheduledVisit` and the technician's calendar slot in one transaction — the new slot
+document is created with a conflict check, so two jobs can never take the same technician slot. A
+pending request closes automatically (`closed`) when the job moves on or is cancelled. Statuses:
+`pending` → `approved` · `declined` · `withdrawn` · `closed`. Admins can see these but not act on them.
+
+**Customer updates.** Customers now get notifications too, written in the same transaction as the
+event and tagged with `requestId` so the request page shows the ones for that job: acceptance, visit
+offers, quotations and price changes, each job step, cancellations by the technician or an admin, and
+requests to move the visit.
+
+**Admin oversight.** Requests and jobs are paginated with status tabs (counted with aggregation
+queries), filters by type, district and category, and a search. A search that is an exact request or
+job id opens that record; otherwise every word must appear in the title, service, area, or customer
+or technician name. The admin request page shows the private address, the customer's contact details,
+the status history, every visit offer (in any state) and every quotation version. Admin queries check
+the caller's role themselves (`src/features/admin/server/actor.ts`), not just the page.
+
+**Pagination.** Lists use cursor pagination (`?after=…&trail=…`, `src/lib/pagination.ts`), 20 per page.
+Filters Firestore can't express are applied while scanning a bounded number of records; when the scan
+stops early, the list says so and offers "Keep looking" instead of implying there are no more.
+Composite indexes for these queries are in `firestore.indexes.json` (`firebase deploy --only
+firestore:indexes`); the emulator doesn't need them.
+
 ## Security model
 
 - The server decides roles from the role collections; the browser's claims are only used by Security Rules.
@@ -370,6 +433,9 @@ them or mark them read.
   profile and calendar; only admins read everyone's.
 - Open requests are readable in the browser only by technicians whose stored profile is approved,
   active and covers the request (Rules read `technicians/{uid}`, not just the token claim).
+- Requests to move a visit (`bookings/{id}/reschedules`) are readable by the booking's two parties
+  and admins only, and written only by the server. The directory exposes a fixed set of public
+  profile fields to customers; it never reads private documents or contact details.
 - Technician documents live at `technicianDocuments/{uid}/…` in Storage: uploads only into the
   uploader's own folder (PDF or image, ≤ 10 MB, verified email); readable by the owner and admins
   through short-lived signed links.

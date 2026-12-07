@@ -14,6 +14,7 @@ import { collections, subcollections } from "@/lib/firestore/collections";
 import type {
   BookingDoc,
   BookingStatusEventDoc,
+  RescheduleDoc,
   ConversationDoc,
   PaymentDoc,
   QuotationDoc,
@@ -21,8 +22,10 @@ import type {
   ServiceRequestEventDoc,
   TechnicianDoc,
 } from "@/lib/firestore/models";
-import { UserFacingError } from "@/lib/errors";
+import { AuthError, UserFacingError } from "@/lib/errors";
 
+import { accountReadiness } from "../eligibility";
+import { canReschedule } from "../reschedule";
 import type { VisitSlot } from "../schemas";
 import { bookingTransitions, canTransition } from "../state-machine";
 import { bookingStatusLabels, type BookingStatus, type ServiceRequestStatus } from "../types";
@@ -48,6 +51,8 @@ export const refs = {
   bookings: () => db().collection(collections.bookings),
   booking: (id: string) => refs.bookings().doc(id),
   bookingHistory: (id: string) => refs.booking(id).collection(subcollections.statusHistory),
+  reschedules: (bookingId: string) => refs.booking(bookingId).collection(subcollections.reschedules),
+  reschedule: (bookingId: string, id: string) => refs.reschedules(bookingId).doc(id),
   quotations: () => db().collection(collections.quotations),
   quotation: (id: string) => refs.quotations().doc(id),
   payment: (bookingId: string) => db().collection(collections.payments).doc(bookingId),
@@ -55,6 +60,44 @@ export const refs = {
 };
 
 export const BOOKING_NOT_FOUND = "This job could not be found.";
+
+/**
+ * Sensitive technician operations (job steps, quotations) re-read the
+ * profile on the server: a suspension takes effect immediately.
+ */
+export async function assertTechnicianActive(tx: Transaction, technicianUid: string): Promise<void> {
+  const snap = await tx.get(refs.technician(technicianUid));
+  if (!snap.exists) throw new AuthError("Your technician profile could not be found.", 403);
+  const ready = accountReadiness(snap.data() as TechnicianDoc);
+  if (!ready.eligible) throw new UserFacingError(ready.reason);
+}
+
+/** Where notifications send customers. */
+export const customerLinks = {
+  request: (requestId: string) => `/customer/requests/${requestId}`,
+  booking: (bookingId: string) => `/customer/bookings/${bookingId}`,
+};
+
+/**
+ * Closes a reschedule request left pending when the booking moves to a
+ * status where the visit can no longer be moved (travel started, cancelled…).
+ * Write-only: call after the transaction's reads.
+ */
+export function closePendingReschedule(
+  tx: Transaction,
+  bookingId: string,
+  booking: Pick<BookingDoc, "mode" | "pendingRescheduleId">,
+  nextStatus: BookingStatus,
+) {
+  if (!booking.pendingRescheduleId || canReschedule(booking.mode, nextStatus)) return;
+  const now = FieldValue.serverTimestamp();
+  tx.update(refs.reschedule(bookingId, booking.pendingRescheduleId), {
+    status: "closed",
+    responseNote: "The job moved on before a decision was made.",
+    decidedAt: now,
+  } satisfies Partial<Record<keyof RescheduleDoc, unknown>>);
+  tx.update(refs.booking(bookingId), { pendingRescheduleId: null });
+}
 export const REQUEST_GONE = "This request is no longer available.";
 
 export const iso = (t: unknown) => (t as Timestamp | null | undefined)?.toDate().toISOString() ?? null;
@@ -197,6 +240,7 @@ export function createBooking(
     completedAt: null,
     cancellation: null,
     conversationId: params.conversationId,
+    pendingRescheduleId: null,
     createdAt: now,
     updatedAt: now,
   } satisfies Record<keyof BookingDoc, unknown>);

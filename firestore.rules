@@ -180,6 +180,12 @@ service cloud.firestore {
         allow read: if isAdmin() || isBookingParticipant(bookingId);
         allow write: if false;
       }
+
+      // Requests to move the visit and their outcomes; written by the server.
+      match /reschedules/{rescheduleId} {
+        allow read: if isAdmin() || isBookingParticipant(bookingId);
+        allow write: if false;
+      }
     }
 
     match /conversations/{conversationId} {

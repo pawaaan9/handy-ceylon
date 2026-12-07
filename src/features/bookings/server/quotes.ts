@@ -34,6 +34,7 @@ import {
   REQUEST_GONE,
   conversationIdFor,
   createBooking,
+  customerLinks,
   iso,
   loadTechnicianViews,
   recordBookingEvent,
@@ -114,7 +115,16 @@ export async function submitVisitOffer(technicianUid: string, input: SubmitVisit
       createdAt: existing?.createdAt ?? now,
       updatedAt: now,
     } satisfies Record<keyof OfferDoc, unknown>);
-    if (!existing) tx.update(reqSnap.ref, { offerCount: FieldValue.increment(1), updatedAt: now });
+    if (!existing) {
+      tx.update(reqSnap.ref, { offerCount: FieldValue.increment(1), updatedAt: now });
+      notify(tx, request!.customerId, {
+        type: "request_offer",
+        title: "New visit offer",
+        body: `${tech.displayName} offered to visit for ${input.inspectionFeeLkr > 0 ? formatLkr(input.inspectionFeeLkr) : "free"}: ${request!.title}`,
+        link: customerLinks.request(input.requestId),
+        requestId: input.requestId,
+      });
+    }
     writeConversation(tx, conversationSnap, {
       requestId: input.requestId,
       customerId: request!.customerId,
@@ -325,6 +335,13 @@ export async function submitRemoteQuotation(
       supersededAt: null,
     } satisfies Record<keyof QuotationDoc, unknown>);
     if (!pending) tx.update(reqSnap.ref, { quotationCount: FieldValue.increment(1), updatedAt: now });
+    notify(tx, request!.customerId, {
+      type: "quotation_received",
+      title: pending ? "A technician updated their quotation" : "New quotation",
+      body: `${(techSnap.data() as TechnicianDoc).displayName} quoted ${formatLkr(totals.totalLkr)}: ${request!.title}`,
+      link: customerLinks.request(input.requestId),
+      requestId: input.requestId,
+    });
     writeConversation(tx, conversationSnap, {
       requestId: input.requestId,
       customerId: request!.customerId,

@@ -1,14 +1,20 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
+import { FilterChips } from "@/components/app-shell/filter-chips";
 import { PageHeader, PageSkeleton } from "@/components/app-shell/page-header";
-import { AdminTable, FilterTabs, Pill, Stack } from "@/features/admin/components/admin-ui";
-import { listRequests } from "@/features/admin/server/queries";
+import { Pager, SectionError } from "@/components/app-shell/states";
+import { AdminSearchForm } from "@/features/admin/components/admin-filters";
+import { AdminTable, Pill, Stack } from "@/features/admin/components/admin-ui";
+import { hasNarrowingFilters, parseAdminRequestFilters } from "@/features/admin/filters";
+import { countAdminRequests, listAdminRequests } from "@/features/admin/server/operations";
 import { requireRole } from "@/features/auth/server/dal";
 import { BookingStatusBadge } from "@/features/bookings/components/booking-display";
 import { bookingModeLabels, serviceRequestStatuses } from "@/features/bookings/types";
+import { getCatalogue } from "@/features/catalogue/server/queries";
 import { requestStatusLabels, urgencyOptions } from "@/features/requests/types";
 import { formatDateTime } from "@/lib/format";
+import { parsePageRequest } from "@/lib/pagination";
 
 export const metadata: Metadata = { title: "Service requests" };
 
@@ -20,64 +26,96 @@ export default function AdminRequestsPage(props: PageProps<"/admin/requests">) {
   );
 }
 
-const filters = ["all", ...serviceRequestStatuses] as const;
 const tones = { open: "orange", assigned: "blue", cancelled: "grey", expired: "grey" } as const;
 
 async function Content({ searchParams }: PageProps<"/admin/requests">) {
-  await requireRole(["admin"], { from: "/admin/requests" });
-  const { status } = await searchParams;
-  const filter = filters.find((f) => f === status) ?? "all";
-  const requests = await listRequests();
-  const rows = requests.filter((r) => filter === "all" || r.status === filter);
+  const user = await requireRole(["admin"], { from: "/admin/requests" });
+  const params = await searchParams;
+  const filters = parseAdminRequestFilters(params);
+  const page = parsePageRequest(params);
+  const [result, counts, catalogue] = await Promise.all([
+    listAdminRequests(user, filters, page).catch((error) => {
+      console.error("[admin] request list failed", error);
+      return null;
+    }),
+    countAdminRequests(user).catch(() => null),
+    getCatalogue(),
+  ]);
+  const categories = catalogue.status === "ok" ? catalogue.catalogue.categories : [];
+  const narrowed = hasNarrowingFilters(filters);
 
   return (
     <div className="space-y-6">
       <PageHeader
         title="Service requests"
-        description="Every request customers have submitted, newest first. Requests with a technician link to their job."
+        description="Every request customers have submitted, newest first. Open one for its full history, responses and job."
       />
-      <FilterTabs
+      <FilterChips
         label="Filter requests by status"
         basePath="/admin/requests"
-        current={filter}
-        options={filters.map((f) => ({
-          value: f,
-          label: f === "all" ? "All" : requestStatusLabels[f],
-          count: f === "all" ? requests.length : requests.filter((r) => r.status === f).length,
+        params={params}
+        param="status"
+        current={filters.status ?? "all"}
+        options={(["all", ...serviceRequestStatuses] as const).map((s) => ({
+          value: s,
+          label: s === "all" ? "All" : requestStatusLabels[s],
+          count: counts?.[s],
         }))}
       />
-      <AdminTable
-        caption="Service requests"
-        columns={[
-          { label: "Request" },
-          { label: "Type" },
-          { label: "Customer" },
-          { label: "Area" },
-          { label: "Responses" },
-          { label: "Status" },
-          { label: "Submitted" },
-        ]}
-        rows={rows.map((r) => ({
-          key: r.id,
-          href: r.bookingId ? `/admin/jobs/${r.bookingId}` : undefined,
-          cells: [
-            <Stack key="t" main={r.title} sub={`${r.serviceName} · ${urgencyOptions[r.urgency].label}`} />,
-            bookingModeLabels[r.mode],
-            r.customerName,
-            `${r.city}, ${r.district}`,
-            <span key="o" className="tabular-nums">
-              {r.mode === "quote_online" ? `${r.quotationCount} quotes` : `${r.offerCount} offers`}
-            </span>,
-            r.bookingStatus ? (
-              <BookingStatusBadge key="s" status={r.bookingStatus} />
-            ) : (
-              <Pill key="s" tone={tones[r.status]}>{requestStatusLabels[r.status]}</Pill>
-            ),
-            r.createdAt ? formatDateTime(new Date(r.createdAt)) : "—",
-          ],
-        }))}
-        empty={{ title: "No requests here", description: "Customer requests appear as soon as they're submitted." }}
+      <AdminSearchForm
+        action="/admin/requests"
+        status={filters.status}
+        values={{ q: filters.rawQ, mode: filters.mode, district: filters.district, categoryId: filters.categoryId }}
+        categories={categories}
+        placeholder="Request id, title, service, area or customer"
       />
+      {result === null ? (
+        <SectionError>We couldn&apos;t load requests. Refresh the page to try again.</SectionError>
+      ) : (
+        <>
+          <AdminTable
+            caption="Service requests"
+            columns={[
+              { label: "Request" },
+              { label: "Type" },
+              { label: "Customer" },
+              { label: "Area" },
+              { label: "Responses" },
+              { label: "Status" },
+              { label: "Submitted" },
+            ]}
+            rows={result.items.map((r) => ({
+              key: r.id,
+              href: `/admin/requests/${r.id}`,
+              cells: [
+                <Stack key="t" main={r.title} sub={`${r.serviceName} · ${urgencyOptions[r.urgency].label}`} />,
+                bookingModeLabels[r.mode],
+                r.customerName,
+                `${r.city}, ${r.district}`,
+                <span key="o" className="tabular-nums">
+                  {r.mode === "quote_online" ? `${r.quotationCount} quotes` : `${r.offerCount} offers`}
+                </span>,
+                r.bookingStatus ? (
+                  <BookingStatusBadge key="s" status={r.bookingStatus} />
+                ) : (
+                  <Pill key="s" tone={tones[r.status]}>
+                    {requestStatusLabels[r.status]}
+                  </Pill>
+                ),
+                r.createdAt ? formatDateTime(new Date(r.createdAt)) : "—",
+              ],
+            }))}
+            empty={
+              result.partial
+                ? { title: "No matches in this stretch", description: "Use “Keep looking” below to search older requests." }
+                : narrowed
+                  ? { title: "No requests match", description: "Try different words or fewer filters." }
+                  : { title: "No requests here", description: "Customer requests appear as soon as they're submitted." }
+            }
+          />
+          <Pager basePath="/admin/requests" params={params} page={page} result={result} noun="requests" />
+        </>
+      )}
     </div>
   );
 }

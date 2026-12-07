@@ -12,11 +12,14 @@ import {
   decideQuotationSchema,
   quotationIdOnlySchema,
   requestIdOnlySchema,
+  requestRescheduleSchema,
+  respondRescheduleSchema,
   selectVisitOfferSchema,
   setAvailabilitySchema,
   submitQuotationSchema,
   submitRemoteQuotationSchema,
   submitVisitOfferSchema,
+  withdrawRescheduleSchema,
 } from "../schemas";
 import type { CancellationOutcome } from "../state-machine";
 import {
@@ -37,6 +40,7 @@ import {
   withdrawRemoteQuotation,
   withdrawVisitOffer,
 } from "./quotes";
+import { requestReschedule, respondToReschedule, withdrawReschedule } from "./reschedule";
 
 /*
  * The acting user and their role always come from the session. Inputs are
@@ -47,6 +51,7 @@ import {
 function refresh() {
   revalidatePath("/customer", "layout");
   revalidatePath("/technician", "layout");
+  revalidatePath("/admin", "layout");
 }
 
 async function currentActor(): Promise<Actor> {
@@ -171,5 +176,35 @@ export async function selectRemoteQuotationAction(values: unknown): Promise<Acti
     const { bookingId } = await selectRemoteQuotation(user.uid, quotationIdOnlySchema.parse(values).quotationId);
     refresh();
     return { bookingId };
+  });
+}
+
+// ── Moving a booked visit ───────────────────────────────────────────────────
+
+export async function requestRescheduleAction(values: unknown): Promise<ActionResult> {
+  return runAction(async () => {
+    const user = await requireActionUser(["customer", "technician"]);
+    await requestReschedule({ uid: user.uid, role: user.role as "customer" | "technician" }, requestRescheduleSchema.parse(values));
+    refresh();
+    return undefined;
+  });
+}
+
+export async function respondRescheduleAction(values: unknown): Promise<ActionResult> {
+  return runAction(async () => {
+    const user = await requireActionUser(["customer", "technician"]);
+    await respondToReschedule({ uid: user.uid, role: user.role as "customer" | "technician" }, respondRescheduleSchema.parse(values));
+    refresh();
+    return undefined;
+  });
+}
+
+export async function withdrawRescheduleAction(values: unknown): Promise<ActionResult> {
+  return runAction(async () => {
+    const user = await requireActionUser(["customer", "technician"]);
+    const { bookingId, rescheduleId } = withdrawRescheduleSchema.parse(values);
+    await withdrawReschedule({ uid: user.uid, role: user.role as "customer" | "technician" }, bookingId, rescheduleId);
+    refresh();
+    return undefined;
   });
 }

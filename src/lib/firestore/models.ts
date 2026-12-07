@@ -10,6 +10,7 @@ import type {
 } from "@/features/bookings/types";
 import type { sriLankaDistricts } from "@/features/bookings/schemas";
 import type { QuotationDifferences } from "@/features/bookings/quotation";
+import type { RescheduleStatus } from "@/features/bookings/reschedule";
 import type { VisitSlot } from "@/features/bookings/schemas";
 import type {
   AttachmentKind,
@@ -409,8 +410,28 @@ export type BookingDoc = {
     at: Timestamp;
   } | null;
   conversationId: string | null; // conversations/{requestId}_{technicianId}
+  /** The reschedule request awaiting the other party, if any (bookings/{id}/reschedules/{id}). */
+  pendingRescheduleId?: string | null;
   createdAt: Timestamp;
   updatedAt: Timestamp;
+};
+
+/**
+ * bookings/{bookingId}/reschedules/{rescheduleId} — a request by one party to
+ * move the visit, and the other party's decision. Kept as history. [server]
+ */
+export type RescheduleDoc = {
+  requestedBy: "customer" | "technician";
+  requesterId: string;
+  /** The visit time when it was asked (null if none had been set yet). */
+  from: VisitSlot | null;
+  to: VisitSlot;
+  reason: string;
+  status: RescheduleStatus;
+  responseNote: string | null;
+  decidedBy: string | null;
+  decidedAt: Timestamp | null;
+  createdAt: Timestamp;
 };
 
 /** bookings/{bookingId}/statusHistory/{eventId} — append-only audit log. */
@@ -456,6 +477,8 @@ export type NotificationDoc = {
   title: string;
   body: string;
   link: string | null;
+  /** The request it's about, so request and booking pages can show related updates. */
+  requestId?: string | null;
   read: boolean; // [owner] the only client-writable field
   createdAt: Timestamp;
 };

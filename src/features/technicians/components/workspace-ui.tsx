@@ -1,4 +1,4 @@
-import { BadgeCheck, CircleAlert, CircleCheck, CircleDashed, ShieldAlert, type LucideIcon } from "lucide-react";
+import { BadgeCheck, CircleCheck, CircleDashed, ShieldAlert } from "lucide-react";
 import Link from "next/link";
 
 import { cn } from "@/lib/utils";
@@ -118,31 +118,5 @@ export function CompletionCard({ percent, items }: { percent: number; items: Com
   );
 }
 
-export function EmptyState({
-  icon: Icon,
-  title,
-  children,
-  className,
-}: {
-  icon: LucideIcon;
-  title: string;
-  children?: React.ReactNode;
-  className?: string;
-}) {
-  return (
-    <div className={cn("flex flex-col items-center rounded-xl border border-dashed bg-sand/40 px-5 py-8 text-center", className)}>
-      <Icon className="size-7 text-primary" aria-hidden="true" />
-      <p className="mt-2 font-semibold text-foreground">{title}</p>
-      {children ? <div className="mt-1 max-w-sm text-sm text-muted-foreground">{children}</div> : null}
-    </div>
-  );
-}
-
-export function SectionError({ children = "This section couldn't load. Refresh to try again." }: { children?: React.ReactNode }) {
-  return (
-    <p role="alert" className="flex items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2.5 text-sm text-destructive">
-      <CircleAlert className="size-4 shrink-0" aria-hidden="true" />
-      {children}
-    </p>
-  );
-}
+/** Shared with the rest of the app. */
+export { EmptyState, SectionError } from "@/components/app-shell/states";

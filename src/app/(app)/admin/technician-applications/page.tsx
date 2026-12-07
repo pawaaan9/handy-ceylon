@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 
 import { PageHeader, PageSkeleton } from "@/components/app-shell/page-header";
+import { Pager } from "@/components/app-shell/states";
 import { requireRole } from "@/features/auth/server/dal";
 import { ApplicationStatusBadge } from "@/features/technicians/components/application-status-card";
 import { listApplications } from "@/features/technicians/server/applications";
@@ -14,6 +15,7 @@ import {
 } from "@/features/technicians/types";
 import { getCategoryNamer } from "@/features/catalogue/server/queries";
 import { formatDate } from "@/lib/format";
+import { parsePageRequest } from "@/lib/pagination";
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Technician applications" };
@@ -27,14 +29,17 @@ export default function ApplicationsPage(props: PageProps<"/admin/technician-app
 }
 
 async function ApplicationsPageContent({ searchParams }: PageProps<"/admin/technician-applications">) {
-  await requireRole(["admin"], { from: "/admin/technician-applications" });
-  const { status: rawStatus } = await searchParams;
+  const user = await requireRole(["admin"], { from: "/admin/technician-applications" });
+  const params = await searchParams;
+  const rawStatus = params.status;
   const status: TechnicianApplicationStatus = technicianApplicationStatuses.includes(
     rawStatus as TechnicianApplicationStatus,
   )
     ? (rawStatus as TechnicianApplicationStatus)
     : "pending";
-  const [applications, categoryName] = await Promise.all([listApplications(status), getCategoryNamer()]);
+  const page = parsePageRequest(params);
+  const [result, categoryName] = await Promise.all([listApplications(user, status, page), getCategoryNamer()]);
+  const applications = result.items;
 
   return (
     <div className="space-y-6">
@@ -90,6 +95,7 @@ async function ApplicationsPageContent({ searchParams }: PageProps<"/admin/techn
           ))}
         </ul>
       )}
+      <Pager basePath="/admin/technician-applications" params={params} page={page} result={result} noun="applications" />
     </div>
   );
 }

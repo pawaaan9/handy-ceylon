@@ -21,11 +21,20 @@ export type NavItem = { href: string; label: string; icon: NavIcon; section?: st
 
 export const navByRole: Record<UserRole, NavItem[]> = {
   customer: [
-    { href: "/customer/dashboard", label: "Dashboard", icon: "dashboard" },
-    { href: "/customer/requests", label: "Requests", icon: "requests" },
-    { href: "/services", label: "Services", icon: "services" },
-    { href: "/customer/addresses", label: "Addresses", icon: "addresses" },
-    { href: "/customer/profile", label: "Profile", icon: "profile" },
+    { href: "/customer/dashboard", label: "Dashboard", icon: "dashboard", section: "Home services" },
+    { href: "/customer/requests", label: "Requests", icon: "requests", section: "Home services" },
+    { href: "/customer/bookings", label: "Bookings", icon: "jobs", section: "Home services" },
+    { href: "/customer/technicians", label: "Find technicians", icon: "technicians", section: "Home services" },
+    { href: "/services", label: "Services", icon: "services", section: "Home services" },
+    {
+      href: "/customer/notifications",
+      label: "Notifications",
+      icon: "notifications",
+      section: "Account",
+      badge: "unreadNotifications",
+    },
+    { href: "/customer/addresses", label: "Addresses", icon: "addresses", section: "Account" },
+    { href: "/customer/profile", label: "Profile", icon: "profile", section: "Account" },
   ],
   technician: [
     { href: "/technician/dashboard", label: "Dashboard", icon: "dashboard", section: "Work" },

@@ -1,4 +1,4 @@
-import { ArrowLeft, Film, MapPin, Phone, Radio, UserRound } from "lucide-react";
+import { ArrowLeft, ArrowRight, Film, MapPin, Phone, Radio, Users, UserRound } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -13,6 +13,8 @@ import { RemoteQuotationsComparison, VisitOffersComparison } from "@/features/bo
 import { countAvailableTechnicians, getBookingView } from "@/features/bookings/server/repository";
 import { listRemoteQuotations, listVisitOffers } from "@/features/bookings/server/quotes";
 import { listMessages } from "@/features/messages/server/repository";
+import { NotificationFeed } from "@/features/notifications/components/notification-feed";
+import { listRequestNotifications } from "@/features/notifications/server/notify";
 import { CancelRequestButton } from "@/features/requests/components/cancel-request-button";
 import { RequestStatusBadge } from "@/features/requests/components/request-status-badge";
 import { formatBytes, formatSchedule } from "@/features/requests/format";
@@ -54,7 +56,7 @@ async function RequestPageContent({ params, searchParams }: PageProps<"/customer
   if (!request) notFound();
   const message = typeof status === "string" ? messages[status] : undefined;
   const waiting = request.status === "open";
-  const [booking, availableNow, offers, quotations] = await Promise.all([
+  const [booking, availableNow, offers, quotations, updates] = await Promise.all([
     request.bookingId ? getBookingView({ uid: user.uid, role: "customer" }, request.bookingId) : null,
     waiting
       ? countAvailableTechnicians(request.categoryId, request.district, {
@@ -67,7 +69,14 @@ async function RequestPageContent({ params, searchParams }: PageProps<"/customer
       : null,
     waiting && request.mode === "quote_visit" ? listVisitOffers(user.uid, request.id) : null,
     waiting && request.mode === "quote_online" ? listRemoteQuotations(user.uid, request.id) : null,
+    listRequestNotifications(user.uid, request.id).catch(() => null),
   ]);
+  const directoryHref = `/customer/technicians?${new URLSearchParams({
+    category: request.categoryId,
+    service: request.serviceId,
+    area: request.district,
+    ...(request.mode === "urgent" ? { availability: "online" } : {}),
+  })}`;
   // Threads with each responding technician, for the comparison screens.
   const conversationIds = [...(offers ?? []), ...(quotations ?? [])]
     .map((r) => r.conversationId)
@@ -132,6 +141,10 @@ async function RequestPageContent({ params, searchParams }: PageProps<"/customer
               <p className="text-muted-foreground">
                 Open until {formatDateTime(new Date(request.expiresAt))}. This page updates when you refresh it.
               </p>
+              <Link href={directoryHref} className="inline-flex items-center gap-1.5 pt-1 font-medium text-primary hover:underline">
+                <Users className="size-4" aria-hidden="true" />
+                See and compare the technicians who cover this service
+              </Link>
             </div>
           </div>
         </Panel>
@@ -163,7 +176,18 @@ async function RequestPageContent({ params, searchParams }: PageProps<"/customer
         </section>
       ) : null}
 
-      {booking ? <BookingPanel booking={booking} audience="customer" viewerUid={user.uid} /> : null}
+      {booking ? (
+        <>
+          <Link
+            href={`/customer/bookings/${booking.id}`}
+            className="flex items-center justify-between gap-3 rounded-xl border border-primary/30 bg-brand-soft px-4 py-3 text-sm font-medium text-primary hover:underline"
+          >
+            Open the booking page for this job
+            <ArrowRight className="size-4 shrink-0" aria-hidden="true" />
+          </Link>
+          <BookingPanel booking={booking} audience="customer" viewerUid={user.uid} />
+        </>
+      ) : null}
 
       <div className="grid gap-5 lg:grid-cols-[1.5fr_1fr]">
         <div className="space-y-5">
@@ -258,6 +282,18 @@ async function RequestPageContent({ params, searchParams }: PageProps<"/customer
               <p className="text-sm text-muted-foreground">
                 {request.city}, {request.district}
               </p>
+            )}
+          </Panel>
+
+          <Panel title="Updates">
+            {updates === null ? (
+              <p className="text-sm text-muted-foreground">Updates couldn&apos;t load. Refresh to try again.</p>
+            ) : (
+              <NotificationFeed
+                notifications={updates}
+                allHref="/customer/notifications"
+                empty="You'll see offers, quotations and job updates for this request here."
+              />
             )}
           </Panel>
 
