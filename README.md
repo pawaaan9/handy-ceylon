@@ -171,7 +171,7 @@ Security Rules: `firestore.rules` and `storage.rules`. Full field-level types: `
   and a per-submission key, so double-clicks and retries resolve to the same request.
 - **Address snapshot:** the chosen address is copied into `private/details`, so later edits to (or
   deletion of) the saved address never change the request.
-- **Money** is stored as integer LKR cents (`LkrCents`) on offers, quotations and bookings, never as floats.
+- **Money** is stored as whole LKR integers (`Lkr`) on offers, quotations, bookings and payments, never as floats or cents.
 - **Attachments** (up to 6: photos ≤ 10 MB; up to 2 videos ≤ 50 MB / 60 s) upload to the customer's
   draft folder `requestMedia/{uid}/{submissionKey}/`. On submission the server re-reads each file's
   real type and size, then copies it to the server-owned `serviceRequests/{id}/media/` and deletes the draft.
