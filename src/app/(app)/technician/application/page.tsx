@@ -78,6 +78,23 @@ async function TechnicianApplicationPageContent() {
         </FormAlert>
       ) : null}
 
+      {status === "info_requested" ? (
+        <FormAlert tone="info" title="We need a little more from you">
+          <p className="whitespace-pre-line">
+            {application.requestedInformation ?? "Please add the documents our team asked for."}
+          </p>
+          <p className="mt-2">
+            Your application is paused until you resubmit it. Upload the documents (or update your details) and send
+            it back for review.
+          </p>
+          <div className="mt-3">
+            <Button asChild size="lg">
+              <Link href={technicianRoutes.register}>Add documents and resubmit</Link>
+            </Button>
+          </div>
+        </FormAlert>
+      ) : null}
+
       {status === "pending" || status === "under_review" ? (
         <FormAlert tone="info" title="We're reviewing your application">
           You&apos;ll keep using Handy Ceylon as a customer while we check your details. We&apos;ll update this page

@@ -18,7 +18,15 @@ import type {
 import { AuthError, UserFacingError } from "@/lib/errors";
 import { formatLkr } from "@/lib/format";
 
-import { accountReadiness, isPastDeadline, technicianEligibility, technicianReadiness } from "../eligibility";
+import { notify } from "@/features/notifications/server/notify";
+
+import {
+  accountReadiness,
+  isPastDeadline,
+  serviceCoverage,
+  technicianEligibility,
+  technicianReadiness,
+} from "../eligibility";
 import { computeQuotationTotals, quotationDifferences } from "../quotation";
 import {
   MAX_QUOTATION_VERSIONS,
@@ -69,6 +77,34 @@ export type { Actor } from "./shared";
 const db = () => adminDb();
 const DAY_MS = 24 * 60 * 60 * 1000;
 
+/** An urgent job the technician is already travelling to or inspecting: one at a time. */
+export const URGENT_DISPATCH_STATUSES: readonly BookingStatus[] = [
+  "technician_assigned",
+  "visit_scheduled",
+  "en_route",
+  "inspecting",
+];
+export const BUSY_WITH_URGENT_JOB = "You're already on an urgent job. Finish the inspection or cancel it before accepting another.";
+
+const activeUrgentJobs = (technicianUid: string) =>
+  refs
+    .bookings()
+    .where("technicianId", "==", technicianUid)
+    .where("mode", "==", "urgent")
+    .where("status", "in", [...URGENT_DISPATCH_STATUSES])
+    .limit(1);
+
+/**
+ * Sensitive technician operations (job steps, quotations) re-read the
+ * profile on the server: a suspension takes effect immediately.
+ */
+async function assertTechnicianActive(tx: Transaction, technicianUid: string): Promise<void> {
+  const snap = await tx.get(refs.technician(technicianUid));
+  if (!snap.exists) throw new AuthError("Your technician profile could not be found.", 403);
+  const ready = accountReadiness(snap.data() as TechnicianDoc);
+  if (!ready.eligible) throw new UserFacingError(ready.reason);
+}
+
 // ── Technician: find, accept and decline requests ──────────────────────────
 
 /**
@@ -115,9 +151,14 @@ export async function acceptUrgentRequest(
     if (!techSnap.exists) throw new AuthError("Your technician profile could not be found.", 403);
     const eligibility = technicianEligibility(technicianUid, techSnap.data() as TechnicianDoc, request);
     if (!eligibility.eligible) throw new UserFacingError(eligibility.reason);
+    // Existing assignments: one urgent dispatch at a time.
+    if (!(await tx.get(activeUrgentJobs(technicianUid))).empty) throw new UserFacingError(BUSY_WITH_URGENT_JOB);
     assertTransition(serviceRequestTransitions, "open", "assigned", "technician", "urgent");
 
     const now = FieldValue.serverTimestamp();
+    // Writing the profile makes this technician's concurrent acceptances
+    // conflict, so the busy check above can't be raced.
+    tx.update(techSnap.ref, { lastUrgentAcceptedAt: now });
     tx.update(reqRef, {
       status: "assigned",
       selectedTechnicianId: technicianUid,
@@ -206,6 +247,8 @@ export type AvailableRequests = {
     canAcceptUrgent: boolean;
     canQuote: boolean;
     blockedReason: string | null;
+    /** Usual visit / inspection fee from the profile, to pre-fill responses. */
+    baseVisitFeeLkr: number | null;
   } | null;
   requests: AvailableRequestView[];
 };
@@ -220,13 +263,28 @@ export async function listAvailableRequests(technicianUid: string): Promise<Avai
   const techSnap = await refs.technician(technicianUid).get();
   if (!techSnap.exists) return { technician: null, requests: [] };
   const tech = techSnap.data() as TechnicianDoc;
-  const urgent = technicianReadiness(tech);
   const quoting = accountReadiness(tech);
+  // Only approved, active technicians see customer requests at all.
+  if (!quoting.eligible) {
+    return {
+      technician: {
+        availability: tech.availability,
+        canAcceptUrgent: false,
+        canQuote: false,
+        blockedReason: quoting.reason,
+        baseVisitFeeLkr: tech.baseVisitFeeLkr ?? null,
+      },
+      requests: [],
+    };
+  }
+  const urgent = technicianReadiness(tech);
+  const busy = urgent.eligible && !(await activeUrgentJobs(technicianUid).get()).empty;
   const technician = {
     availability: tech.availability,
-    canAcceptUrgent: urgent.eligible,
-    canQuote: quoting.eligible,
-    blockedReason: urgent.eligible ? null : urgent.reason,
+    canAcceptUrgent: urgent.eligible && !busy,
+    canQuote: true,
+    blockedReason: !urgent.eligible ? urgent.reason : busy ? BUSY_WITH_URGENT_JOB : null,
+    baseVisitFeeLkr: tech.baseVisitFeeLkr ?? null,
   };
   const districts = (tech.serviceDistricts ?? []).slice(0, 30);
   if (districts.length === 0 || (tech.categoryIds ?? []).length === 0) return { technician, requests: [] };
@@ -240,7 +298,7 @@ export async function listAvailableRequests(technicianUid: string): Promise<Avai
     .get();
   const candidates = snap.docs.filter((d) => {
     const r = d.data() as ServiceRequestDoc;
-    return tech.categoryIds.includes(r.categoryId) && r.customerId !== technicianUid && !isPastDeadline(r.expiresAt);
+    return serviceCoverage(tech, r).eligible && r.customerId !== technicianUid && !isPastDeadline(r.expiresAt);
   });
   if (candidates.length === 0) return { technician, requests: [] };
 
@@ -290,7 +348,7 @@ export async function listAvailableRequests(technicianUid: string): Promise<Avai
 export async function countAvailableTechnicians(
   categoryId: string,
   district: string,
-  { requireOnline = true }: { requireOnline?: boolean } = {},
+  { requireOnline = true, serviceId }: { requireOnline?: boolean; serviceId?: string } = {},
 ): Promise<number> {
   let query = db()
     .collection(collections.technicians)
@@ -298,9 +356,14 @@ export async function countAvailableTechnicians(
     .where("categoryIds", "array-contains", categoryId);
   if (requireOnline) query = query.where("availability", "==", "online");
   const snap = await query.get();
-  return snap.docs.filter(
-    (d) => d.get("accountStatus") === "active" && ((d.get("serviceDistricts") ?? []) as string[]).includes(district),
-  ).length;
+  return snap.docs.filter((d) => {
+    const t = d.data() as TechnicianDoc;
+    return (
+      t.accountStatus === "active" &&
+      (t.serviceDistricts ?? []).includes(district as TechnicianDoc["district"]) &&
+      serviceCoverage(t, { categoryId, serviceId }).eligible
+    );
+  }).length;
 }
 
 export async function setAvailability(technicianUid: string, availability: TechnicianDoc["availability"]) {
@@ -337,6 +400,7 @@ export async function runBookingStep(actor: Actor, bookingId: string, step: Book
     if (actor.role !== def.role) throw new UserFacingError("Only the other party can do that step.");
     if (booking.status === def.to) return;
     assertBookingStep(booking, def.to, actor.role);
+    if (actor.role === "technician") await assertTechnicianActive(tx, actor.uid);
     // Defence in depth: paid work always rests on an accepted quotation.
     if (def.to === "work_in_progress" && !booking.acceptedQuotationId) {
       throw new UserFacingError("Work can start only after the customer approves a quotation.");
@@ -379,6 +443,7 @@ export async function submitQuotation(
     if (!booking || booking.technicianId !== technicianUid) throw new UserFacingError(BOOKING_NOT_FOUND);
     if (existing.exists) return { id, created: false };
     assertBookingStep(booking, "awaiting_customer_approval", "technician");
+    await assertTechnicianActive(tx, technicianUid);
     if (booking.quotationCount >= MAX_QUOTATION_VERSIONS) {
       throw new UserFacingError(
         `You've sent ${MAX_QUOTATION_VERSIONS} quotations for this job. Cancel the job if you can't agree a price.`,
@@ -482,6 +547,12 @@ export async function decideQuotation(customerUid: string, input: DecideQuotatio
       tx.update(bSnap.ref, { status: "quote_rejected", updatedAt: now });
       tx.update(reqSnap.ref, { bookingStatus: "quote_rejected", updatedAt: now });
       recordBookingEvent(tx, quotation.bookingId, booking.status, "quote_rejected", null, "Quotation expired before approval");
+      notify(tx, booking.technicianId, {
+        type: "quotation_decided",
+        title: "Your quotation expired before approval",
+        body: `Send a revised quotation for ${booking.summary.title}.`,
+        link: `/technician/jobs/${quotation.bookingId}`,
+      });
       return { expired: true };
     }
 
@@ -489,13 +560,16 @@ export async function decideQuotation(customerUid: string, input: DecideQuotatio
       assertTransition(quotationTransitions, "submitted", "rejected", "customer");
       assertBookingStep(booking, "cancelled", "customer");
       const outcome = cancellationOutcome(booking.status, "customer", booking.inspectionFeeLkr);
+      const calendarEntry = await readCalendarEntry(tx, booking);
       tx.update(qSnap.ref, { status: "rejected", decisionReason: input.reason, decidedAt: now });
+      // writeCancellation tells the technician the job closed.
       writeCancellation(tx, {
         bookingId: quotation.bookingId,
         booking,
         request: reqSnap.data() as ServiceRequestDoc | undefined,
         currentQuotation: null, // decided above
         restore: [],
+        calendarEntry,
         actor,
         reason: `Quotation rejected: ${input.reason}`,
         outcome,
@@ -533,6 +607,14 @@ export async function decideQuotation(customerUid: string, input: DecideQuotatio
       ...(approve ? { acceptedQuotationId: input.quotationId } : {}),
     });
     if (approve) paymentWrites.accepted(tx, quotation.bookingId, input.quotationId, quotation);
+    notify(tx, booking.technicianId, {
+      type: "quotation_decided",
+      title: approve
+        ? `Quotation approved: ${formatLkr(quotation.totalLkr)}`
+        : "The customer asked for a revised quotation",
+      body: approve ? `${booking.summary.title} is confirmed. You can start work.` : (input.reason ?? ""),
+      link: `/technician/jobs/${quotation.bookingId}`,
+    });
     recordBookingEvent(
       tx,
       quotation.bookingId,
@@ -560,10 +642,18 @@ type CancellationWrite = {
   currentQuotation: DocumentSnapshot | null;
   /** Pre-read not_selected offers/quotations to restore when the request reopens. */
   restore: DocumentSnapshot[];
+  /** Pre-read calendar slot of a booked visit (see readCalendarEntry). */
+  calendarEntry: DocumentSnapshot | null;
   actor: Actor;
   reason: string;
   outcome: CancellationOutcome;
 };
+
+/** The technician's calendar slot for a booked visit, read before any write. */
+function readCalendarEntry(tx: Transaction, booking: BookingDoc): Promise<DocumentSnapshot | null> {
+  if (!booking.scheduledVisit) return Promise.resolve(null);
+  return tx.get(refs.calendarSlot(booking.technicianId, booking.scheduledVisit));
+}
 
 /** All cancellation writes; every read must have happened before this is called. */
 function writeCancellation(tx: Transaction, c: CancellationWrite) {
@@ -582,6 +672,16 @@ function writeCancellation(tx: Transaction, c: CancellationWrite) {
     updatedAt: now,
   });
   paymentWrites.cancelled(tx, c.bookingId, outcome.inspectionFeeDue ? booking.inspectionFeeLkr : 0);
+  // Free the technician's booked visit slot, if this booking holds it.
+  if (c.calendarEntry?.exists && c.calendarEntry.get("bookingId") === c.bookingId) tx.delete(c.calendarEntry.ref);
+  if (actor.role !== "technician") {
+    notify(tx, booking.technicianId, {
+      type: "booking_status",
+      title: `Job cancelled by the ${actor.role === "admin" ? "Handy Ceylon team" : "customer"}`,
+      body: `${booking.summary.title}: ${c.reason}`,
+      link: `/technician/jobs/${c.bookingId}`,
+    });
+  }
   if (c.currentQuotation?.get("status") === "submitted") {
     assertTransition(quotationTransitions, "submitted", "withdrawn", actor.role);
     tx.update(c.currentQuotation.ref, { status: "withdrawn", decidedAt: now });
@@ -652,19 +752,21 @@ export async function cancelBooking(actor: Actor, input: CancelBookingInput): Pr
       );
     }
     const outcome = cancellationOutcome(booking.status, actor.role, booking.inspectionFeeLkr);
-    const [reqSnap, quotationSnap, restoreOffers, restoreQuotes] = await Promise.all([
+    const [reqSnap, quotationSnap, restoreOffers, restoreQuotes, calendarEntry] = await Promise.all([
       tx.get(refs.request(booking.requestId)),
       booking.currentQuotationId ? tx.get(refs.quotation(booking.currentQuotationId)) : Promise.resolve(null),
       outcome.reopensRequest ? tx.get(refs.offers(booking.requestId).where("status", "==", "not_selected")) : null,
       outcome.reopensRequest
         ? tx.get(refs.quotations().where("requestId", "==", booking.requestId).where("status", "==", "not_selected"))
         : null,
+      readCalendarEntry(tx, booking),
     ]);
     writeCancellation(tx, {
       bookingId: input.bookingId,
       booking,
       request: reqSnap.data() as ServiceRequestDoc | undefined,
       currentQuotation: quotationSnap,
+      calendarEntry,
       restore: [...(restoreOffers?.docs ?? []), ...(restoreQuotes?.docs ?? [])],
       actor,
       reason: input.reason,

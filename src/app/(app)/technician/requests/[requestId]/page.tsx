@@ -134,6 +134,7 @@ async function TechnicianRequestContent({ params }: PageProps<"/technician/reque
               ) : canRespond ? (
                 <div className="space-y-4">
                   <VisitOfferForm
+                    suggestedFeeLkr={request.suggestedVisitFeeLkr}
                     requestId={request.id}
                     existing={
                       request.myOffer

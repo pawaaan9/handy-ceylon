@@ -9,8 +9,9 @@ Tailwind CSS 4 · shadcn/ui (Radix) · Lucide · Zod · React Hook Form · Fireb
 Firestore, Storage · Firebase Admin SDK.
 
 **Status:** foundation, landing page, authentication & user management, service catalogue, saved
-addresses, customer service requests (Phase 4), **Get Help Now** (Phase 5) and **Get a Quote** —
-Technician Visit and Quote Online (Phase 6) — are complete. No payment gateway yet: every booking
+addresses, customer service requests (Phase 4), **Get Help Now** (Phase 5), **Get a Quote** —
+Technician Visit and Quote Online (Phase 6) — and the **technician workspace and profiles** (Phase 7)
+are complete. No payment gateway yet: every booking
 keeps a `payments` record of what's owed, settled directly between customer and technician until
 Phase 9.
 
@@ -21,7 +22,18 @@ Phase 9.
 - Email verification, forgot/reset password (custom `/auth/action` handler), remember-me sessions,
   linking an email to a mobile-only account.
 - **Separate role collections**: `customers`, `technicians`, `admins`.
-- **Technician applications** with document uploads; admins approve/reject; approval creates the technician account.
+- **Technician applications** with document uploads; admins approve, reject or **request more documents**
+  (the applicant edits and resubmits); approval creates the technician account. Admins can **suspend**
+  and **reinstate** technicians, with a reason the technician sees.
+- **Technician workspace** (`/technician/*`, approved technicians only): a dashboard of incoming
+  requests, assigned jobs and upcoming visits, offers awaiting customers, quotations awaiting a
+  decision and recent decisions, active and completed jobs; a two-week **calendar** with working days,
+  hours and days off; **profile and services**; **notifications**; and **account settings**.
+- **Technician profiles**: name, photo, mobile, district and town, biography, years of experience,
+  languages, skills, categories and specific services, service districts, optional travel radius and
+  usual visit fee, qualifications, certifications, private documents, working days and hours, a
+  completion checklist and a clear verification status. Ratings and job counts start at zero and only
+  ever come from real jobs.
 - **Service catalogue** in Firestore with search, category filters, subcategories and active/inactive control.
 - **Saved addresses** with a default address, full validation and ownership enforced on the server.
 - **Get Help Now**: online technicians covering the category and district see urgent requests and accept
@@ -107,7 +119,8 @@ Never prefix Admin credentials with `NEXT_PUBLIC_` or commit `.env.local` / serv
 7. Seed the catalogue: `npm run seed:catalogue`.
 8. Create the first administrator — see below.
 9. Deploying `firestore.indexes.json` creates the composite indexes the technician request list,
-   technician counts and quotation comparisons need (`serviceRequests`, `technicians`, `quotations`).
+   technician counts, quotation comparisons and technician dashboard need (`serviceRequests`,
+   `technicians`, `quotations`, `bookings`, and a collection-group index on `offers`).
    Wait until they finish building in **Firestore → Indexes** before testing in production.
 10. *Recommended:* in **Google Cloud Console → Cloud Storage → your bucket → Lifecycle**, add a rule
    to delete objects with the prefix `requestMedia/` older than 7 days. This removes uploads from
@@ -143,7 +156,7 @@ sign-in shows the emulator's test account picker.
 | Collection | Contents |
 |---|---|
 | `customers/{uid}` (+ `/addresses/{id}`) | Customer accounts and saved addresses |
-| `technicians/{uid}` | Approved technician accounts and profiles |
+| `technicians/{uid}` (+ `/calendar/{date}_{timeSlot}`) | Approved technician accounts and profiles; booked visit slots — see Technician workspace |
 | `admins/{uid}` | Administrator accounts |
 | `technicianApplications/{uid}` | Applications and review decisions |
 | `serviceCategories/{slug}`, `services/{id}` | Catalogue (active flags, subcategories) |
@@ -153,7 +166,7 @@ sign-in shows the emulator's test account picker.
 | `quotations/{id}` | Itemized quotations: on-site, online and revisions (versioned, never edited once decided) |
 | `payments/{bookingId}` | What's owed per job — visit fee, repair charges, total, status; collection comes in Phase 9 |
 | `conversations/{requestId}_{technicianId}` (+ `/messages/{id}`) | Customer ↔ technician threads |
-| `notifications/{uid}/items/{id}` | Notifications for any role |
+| `notifications/{uid}/items/{id}` | In-app notifications for any role (`type`, `title`, `body`, `link`, `read`, `createdAt`) |
 
 Security Rules: `firestore.rules` and `storage.rules`. Full field-level types: `src/lib/firestore/models.ts`.
 
@@ -161,7 +174,7 @@ Security Rules: `firestore.rules` and `storage.rules`. Full field-level types: `
 
 | Path | Fields | Who can read |
 |---|---|---|
-| `serviceRequests/{id}` | `customerId`, `mode` (`urgent` · `quote_visit` · `quote_online`), `status` (`open` · `assigned` · `cancelled` · `expired`), `categoryId`, `serviceId`, `catalogue` (category/service/subcategory names at submission), `addressId`, `city`, `district`, `title`, `description`, `urgency`, `preferredSchedule` (`asap` · `flexible` · `scheduled` + date & time slot, Asia/Colombo), `measurements`, `attachments[]`, `selectedTechnicianId`, `acceptedQuotationId`, `bookingId`, `offerCount`, `quotationCount`, `cancellation`, `expiresAt`, `createdAt`, `updatedAt` | Owner, admins, the assigned technician; technicians while `open` |
+| `serviceRequests/{id}` | `customerId`, `mode` (`urgent` · `quote_visit` · `quote_online`), `status` (`open` · `assigned` · `cancelled` · `expired`), `categoryId`, `serviceId`, `catalogue` (category/service/subcategory names at submission), `addressId`, `city`, `district`, `title`, `description`, `urgency`, `preferredSchedule` (`asap` · `flexible` · `scheduled` + date & time slot, Asia/Colombo), `measurements`, `attachments[]`, `selectedTechnicianId`, `acceptedQuotationId`, `bookingId`, `offerCount`, `quotationCount`, `cancellation`, `expiresAt`, `createdAt`, `updatedAt` | Owner, admins, the assigned technician; while `open`, approved and active technicians covering its category and district |
 | `…/private/details` | `address` (full snapshot of the saved address), `accessInstructions` | Owner, admins, assigned technician |
 | `…/history/{eventId}` | Append-only audit log: `from`, `to`, `actorId`, `actorRole`, `note`, `at` | Owner, admins, assigned technician |
 
@@ -218,8 +231,13 @@ The request mirrors the booking's status in `bookingStatus` for lists. Transitio
 - **One winner:** accepting runs in a Firestore transaction that re-reads the request. Concurrent
   acceptances serialise; only the first sees `open`, the rest are told another technician accepted.
 - **Real availability:** a technician can accept only if their stored profile is `approved`, `active`,
-  `availability: "online"` and covers the request's category and district — checked inside the
-  transaction. Customers are shown the actual count of such technicians online, never an estimate.
+  `availability: "online"` and covers the request's category (and specific service, if they narrowed
+  it) and district — checked inside the transaction. Customers are shown the actual count of such
+  technicians online, never an estimate.
+- **One urgent job at a time:** a technician already assigned, travelling to or inspecting an urgent
+  job can't accept another until it reaches a quotation or is cancelled. The check runs in the
+  acceptance transaction, which also writes the technician's profile, so two simultaneous
+  acceptances by the same technician can't both succeed.
 - **No unapproved work:** `work_in_progress` is reachable only from `confirmed`, which only the
   customer can set by approving a quotation.
 - **Money:** whole LKR integers (`Lkr`). The inspection fee is set when accepting and shown before the
@@ -240,13 +258,18 @@ and district can respond; unlike Get Help Now, they don't need to be online.
 
 **Technician Visit (`quote_visit`)**
 
-1. Technicians send an offer: a **visit fee** (visit and inspection only, whole LKR, 0 = free) and up
-   to 3 visit times within 30 days. They can update it while pending, or withdraw it.
+1. Technicians send an offer: a **visit fee** (visit and inspection only, whole LKR, 0 = free;
+   pre-filled from their usual fee) and up to 3 visit times within 30 days. Each time must fall on a
+   working day, overlap their working hours, avoid their days off and not clash with a visit already
+   booked. They can update the offer while pending, or withdraw it.
 2. The customer compares offers (cheapest first) with each technician's profile, verification, rating,
    fee and times, messages them if needed, picks a time and confirms.
 3. Selection runs in one transaction: the request must still be open, the offer still pending and the
-   technician still eligible. It creates the booking at `visit_scheduled` (the visit and fee are
-   confirmed), marks every other offer `not_selected`, and creates the payment record.
+   technician still eligible and free at that time. It reserves the slot in
+   `technicians/{uid}/calendar/{date}_{timeSlot}` — two customers picking the same technician and
+   time at once conflict on that document, so only one booking succeeds — creates the booking at
+   `visit_scheduled` (the visit and fee are confirmed), marks every other offer `not_selected`, and
+   creates the payment record. Cancelling the booking frees the slot.
 4. Then as Get Help Now: travel → inspect → itemized final quotation → approve / request revision /
    reject → `confirmed` → work. Paid work can't start before approval.
 
@@ -286,12 +309,70 @@ cancellation depending on whether a visit fee is owed), updated in the same tran
 **Withdrawal before arrival.** If the chosen technician withdraws before arriving, the request reopens
 and the other technicians' `not_selected` offers or unexpired quotations become selectable again.
 
+### Technician workspace
+
+**Routes** (role `technician` only — checked in `src/proxy.ts` and again by every page and Server Action):
+`/technician/dashboard`, `/technician/requests`, `/technician/jobs`, `/technician/calendar`,
+`/technician/profile`, `/technician/notifications`, `/technician/settings`. Applicants keep the
+customer role and use `/technician/register` and `/technician/application`.
+
+**Account states**
+
+| State | Stored as | Can do |
+|---|---|---|
+| Applicant — pending, under review, documents requested, not approved | `technicianApplications/{uid}.applicationStatus`; no `technicians/{uid}` | See their application; edit and resubmit when documents are requested or after rejection. No requests, jobs or workspace. |
+| Approved | `technicians/{uid}.verificationStatus: "approved"`, `accountStatus: "active"` | Everything below |
+| Suspended by an admin | `verificationStatus: "suspended"`, `suspension {reason, at, by}` | Read their profile, settings and notifications, edit their profile, and cancel jobs they hold. Can't see requests, go online, accept, offer, quote or move a job forward. |
+
+Application decisions follow `src/features/technicians/types.ts`: `pending` → `under_review` ·
+`info_requested` · `approved` · `rejected`; `info_requested` / `rejected` → `pending` when the
+applicant resubmits. Only admins decide, never on their own application. A suspended login account
+(`accountStatus: "suspended"`) can't sign in at all.
+
+**Profile fields** (`technicians/{uid}`, all written by Server Actions only)
+
+- *Technician-editable, per section:* `displayName`, `phoneNumber` (unique via `phoneIndex`), photo;
+  `bio`, `yearsOfExperience`, `district`, `city`, `languages`, `skills`; `categoryIds`,
+  `servicesByCategory` (specific services per category — none listed means the whole category),
+  `serviceDistricts`, `travelRadiusKm`, `baseVisitFeeLkr`; `qualifications`, `certifications[]`
+  (name, issuer, year), `documentPaths` (private, max 10); `workingDays`, `workingHours {start, end}`,
+  `unavailableDates` (days off).
+- *Admin only:* `verificationStatus`, `suspension`, `approvedAt`, `approvedBy`.
+- *Server only:* `availability`, `ratingAverage`, `ratingCount`, `completedJobs`, `lastUrgentAcceptedAt`.
+
+The **completion indicator** is an eight-item checklist (photo, mobile, biography, experience and
+town, languages, services and districts, working hours, credentials), each linking to where it's fixed.
+
+**Request eligibility.** A technician sees and can respond to a request only if their account is
+approved and active, their categories (and specific services) and districts cover it, and it isn't
+their own, expired or declined. Get Help Now also needs them online and not on another urgent job;
+visit times must fit their schedule and calendar. Every one of these is re-checked on the server
+inside the transaction that acts on it, and suspension takes effect on the technician's next action.
+Before assignment a technician sees the area, description and site details — plus the photos and
+videos of a Get a Quote request, through short-lived links signed only for active accounts — but
+never the customer's name, phone, address or access instructions (Security Rules deny
+`private/details`; Get Help Now media is for the assigned technician only).
+
+**Notifications** are written in the same transaction as their event: offer or quotation selected or
+not selected, quotation approved / revision requested / rejected / expired, job cancelled by the
+customer or an admin, application decisions, suspension and reinstatement. Only the owner can read
+them or mark them read.
+
 ## Security model
 
 - The server decides roles from the role collections; the browser's claims are only used by Security Rules.
 - All account, address, application, catalogue, request, booking and quotation writes go through Server Actions using the Admin SDK,
   with Zod validation, session-derived user ids and state-machine checks. Rules deny direct client writes.
 - Verified email/phone values always come from Firebase Auth, never from form input.
+- Technician profiles can't be written from the browser at all: each profile section has its own
+  Server Action that accepts only that section's fields, so a technician can never change their
+  verification status, role, ratings or job counts. Rules let a technician read only their own
+  profile and calendar; only admins read everyone's.
+- Open requests are readable in the browser only by technicians whose stored profile is approved,
+  active and covers the request (Rules read `technicians/{uid}`, not just the token claim).
+- Technician documents live at `technicianDocuments/{uid}/…` in Storage: uploads only into the
+  uploader's own folder (PDF or image, ≤ 10 MB, verified email); readable by the owner and admins
+  through short-lived signed links.
 
 ## Design
 

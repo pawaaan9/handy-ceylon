@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 
 import { SESSION_COOKIE_NAME } from "@/features/auth/constants";
+import { technicianRoutes, technicianWorkspacePaths } from "@/features/auth/redirects";
 
 /**
  * Optimistic check only: no cookie → straight to login, saving a render.
@@ -9,10 +10,8 @@ import { SESSION_COOKIE_NAME } from "@/features/auth/constants";
  */
 const protectedPrefixes = [
   "/customer",
-  "/technician/dashboard",
-  "/technician/application",
-  "/technician/requests",
-  "/technician/jobs",
+  ...technicianWorkspacePaths,
+  technicianRoutes.application,
   "/admin",
   "/verify-email",
   "/complete-profile",

@@ -55,6 +55,15 @@ async function TechnicianRequestsContent({ searchParams }: PageProps<"/technicia
         <FormAlert tone="error">We couldn&apos;t load requests. Refresh the page to try again.</FormAlert>
       ) : result.technician === null ? (
         <FormAlert tone="error">Your technician profile could not be found. Contact Handy Ceylon support.</FormAlert>
+      ) : !result.technician.canQuote ? (
+        <FormAlert tone="error" title="Requests are unavailable">
+          <p>{result.technician.blockedReason}</p>
+          <p className="mt-2">
+            <Link href="/technician/settings" className="font-medium text-primary hover:underline">
+              See your account status
+            </Link>
+          </p>
+        </FormAlert>
       ) : (
         <>
           <Panel>
@@ -95,7 +104,11 @@ async function TechnicianRequestsContent({ searchParams }: PageProps<"/technicia
             <ul className="space-y-4">
               {requests.map((r) => (
                 <li key={r.id}>
-                  <RequestCard request={r} canAcceptUrgent={result.technician!.canAcceptUrgent} />
+                  <RequestCard
+                    request={r}
+                    canAcceptUrgent={result.technician!.canAcceptUrgent}
+                    suggestedFeeLkr={result.technician!.baseVisitFeeLkr}
+                  />
                 </li>
               ))}
             </ul>
@@ -108,7 +121,15 @@ async function TechnicianRequestsContent({ searchParams }: PageProps<"/technicia
 
 const responseLabels = { offer_pending: "Offer sent", quote_submitted: "Quotation sent" } as const;
 
-function RequestCard({ request: r, canAcceptUrgent }: { request: AvailableRequestView; canAcceptUrgent: boolean }) {
+function RequestCard({
+  request: r,
+  canAcceptUrgent,
+  suggestedFeeLkr,
+}: {
+  request: AvailableRequestView;
+  canAcceptUrgent: boolean;
+  suggestedFeeLkr: number | null;
+}) {
   return (
     <article className="rounded-xl border bg-card p-5" aria-labelledby={`req-${r.id}`}>
       <div className="flex flex-wrap items-start justify-between gap-2">
@@ -160,7 +181,7 @@ function RequestCard({ request: r, canAcceptUrgent }: { request: AvailableReques
         <>
           <p className="mt-2 text-xs text-muted-foreground">The exact address and contact details are shared once you accept.</p>
           <div className="mt-4">
-            <RequestResponseForm requestId={r.id} canAccept={canAcceptUrgent} />
+            <RequestResponseForm requestId={r.id} canAccept={canAcceptUrgent} suggestedFeeLkr={suggestedFeeLkr} />
           </div>
         </>
       ) : (

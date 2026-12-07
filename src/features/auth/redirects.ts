@@ -22,12 +22,25 @@ export const technicianRoutes = {
   application: "/technician/application",
 } as const;
 
+/**
+ * The technician workspace: only approved technicians (role "technician")
+ * may open these. Applicants keep the customer role and use
+ * technicianRoutes, which are open to any signed-in account.
+ */
+export const technicianWorkspacePaths = [
+  "/technician/dashboard",
+  "/technician/requests",
+  "/technician/jobs",
+  "/technician/calendar",
+  "/technician/profile",
+  "/technician/notifications",
+  "/technician/settings",
+] as const;
+
 /** Which roles may open each protected area. Pages enforce this on the server. */
 export const areaAccess: readonly { prefix: string; roles: readonly UserRole[] }[] = [
   { prefix: "/customer", roles: ["customer"] },
-  { prefix: "/technician/dashboard", roles: ["technician"] },
-  { prefix: "/technician/requests", roles: ["technician"] },
-  { prefix: "/technician/jobs", roles: ["technician"] },
+  ...technicianWorkspacePaths.map((prefix) => ({ prefix, roles: ["technician"] as const })),
   { prefix: "/admin", roles: ["admin"] },
 ];
 

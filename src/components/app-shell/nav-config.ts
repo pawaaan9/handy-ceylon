@@ -11,8 +11,11 @@ export type NavIcon =
   | "technicians"
   | "customers"
   | "payments"
-  | "catalogue";
-export type NavBadge = "pendingApplications";
+  | "catalogue"
+  | "calendar"
+  | "notifications"
+  | "settings";
+export type NavBadge = "pendingApplications" | "unreadNotifications";
 /** `section` groups items under a heading; `badge` shows a live count next to the label. */
 export type NavItem = { href: string; label: string; icon: NavIcon; section?: string; badge?: NavBadge };
 
@@ -25,10 +28,19 @@ export const navByRole: Record<UserRole, NavItem[]> = {
     { href: "/customer/profile", label: "Profile", icon: "profile" },
   ],
   technician: [
-    { href: "/technician/dashboard", label: "Dashboard", icon: "dashboard" },
-    { href: "/technician/requests", label: "Job requests", icon: "requests" },
-    { href: "/technician/jobs", label: "My jobs", icon: "jobs" },
-    { href: "/services", label: "Services", icon: "services" },
+    { href: "/technician/dashboard", label: "Dashboard", icon: "dashboard", section: "Work" },
+    { href: "/technician/requests", label: "Job requests", icon: "requests", section: "Work" },
+    { href: "/technician/jobs", label: "My jobs", icon: "jobs", section: "Work" },
+    { href: "/technician/calendar", label: "Calendar", icon: "calendar", section: "Work" },
+    { href: "/technician/profile", label: "Profile and services", icon: "profile", section: "Account" },
+    {
+      href: "/technician/notifications",
+      label: "Notifications",
+      icon: "notifications",
+      section: "Account",
+      badge: "unreadNotifications",
+    },
+    { href: "/technician/settings", label: "Settings", icon: "settings", section: "Account" },
   ],
   // Everything an administrator needs, inside the admin panel — no links out to the public site.
   admin: [

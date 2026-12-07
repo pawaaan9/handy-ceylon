@@ -3,12 +3,22 @@ import "server-only";
 import { FieldValue, Timestamp } from "firebase-admin/firestore";
 
 import { adminDb, adminStorage } from "@/lib/firebase/admin";
-import type { OfferDoc, QuotationDoc, ServiceRequestDoc, TechnicianDoc } from "@/lib/firestore/models";
+import type {
+  OfferDoc,
+  QuotationDoc,
+  ServiceRequestDoc,
+  TechnicianCalendarDoc,
+  TechnicianDoc,
+} from "@/lib/firestore/models";
 import { AuthError, UserFacingError } from "@/lib/errors";
 import { colomboToday } from "@/lib/dates";
 import { formatLkr } from "@/lib/format";
 
-import { isPastDeadline, technicianEligibility } from "../eligibility";
+import { notify } from "@/features/notifications/server/notify";
+import { timeSlotLabels } from "@/features/requests/types";
+import { visitSlotConflict } from "@/features/technicians/availability";
+
+import { accountReadiness, isPastDeadline, technicianEligibility } from "../eligibility";
 import { computeQuotationTotals } from "../quotation";
 import {
   MAX_QUOTATION_VERSIONS,
@@ -75,6 +85,19 @@ export async function submitVisitOffer(technicianUid: string, input: SubmitVisit
         existing.status === "withdrawn" || existing.status === "declined"
           ? "You've already passed on this request."
           : "Your offer can no longer be changed.",
+      );
+    }
+    // Availability: working days and hours, days off, and visits already booked.
+    const tech = techSnap.data() as TechnicianDoc;
+    const conflict = input.proposedVisits.map((slot) => visitSlotConflict(tech, slot)).find(Boolean);
+    if (conflict) throw new UserFacingError(conflict, "proposedVisits");
+    const booked = (await tx.getAll(...input.proposedVisits.map((slot) => refs.calendarSlot(technicianUid, slot)))).find(
+      (s) => s.exists,
+    );
+    if (booked) {
+      throw new UserFacingError(
+        `You already have a visit booked on ${booked.get("date")} (${timeSlotLabels[booked.get("timeSlot") as keyof typeof timeSlotLabels].toLowerCase()}). Choose another time.`,
+        "proposedVisits",
       );
     }
     const now = FieldValue.serverTimestamp();
@@ -157,6 +180,18 @@ export async function selectVisitOffer(
     const tech = techSnap.data() as TechnicianDoc | undefined;
     const eligibility = tech ? technicianEligibility(input.technicianId, tech, request) : null;
     if (!eligibility?.eligible) throw new UserFacingError("This technician can't take jobs right now. Choose another offer.");
+    if (visitSlotConflict(tech!, visit)) {
+      throw new UserFacingError("The technician is no longer available at that time. Choose another time or offer.", "visitIndex");
+    }
+    // The slot document is created below; a concurrent booking of the same
+    // technician and slot conflicts on it, so only one can succeed.
+    const slotSnap = await tx.get(refs.calendarSlot(input.technicianId, visit));
+    if (slotSnap.exists) {
+      throw new UserFacingError(
+        "The technician has since been booked at that time. Choose another of their times or another offer.",
+        "visitIndex",
+      );
+    }
     const others = await tx.get(refs.offers(input.requestId).where("status", "==", "pending"));
 
     assertTransition(serviceRequestTransitions, "open", "assigned", "customer", "quote_visit");
@@ -164,8 +199,28 @@ export async function selectVisitOffer(
     const now = FieldValue.serverTimestamp();
     tx.update(offerSnap.ref, { status: "selected", chosenVisit: visit, bookingId: bookingRef.id, updatedAt: now });
     for (const other of others.docs) {
-      if (other.id !== input.technicianId) tx.update(other.ref, { status: "not_selected", updatedAt: now });
+      if (other.id === input.technicianId) continue;
+      tx.update(other.ref, { status: "not_selected", updatedAt: now });
+      notify(tx, other.id, {
+        type: "request_offer",
+        title: "The customer chose another technician",
+        body: request.title,
+        link: `/technician/requests/${input.requestId}`,
+      });
     }
+    tx.create(slotSnap.ref, {
+      date: visit.date,
+      timeSlot: visit.timeSlot,
+      bookingId: bookingRef.id,
+      requestId: input.requestId,
+      createdAt: now,
+    } satisfies Record<keyof TechnicianCalendarDoc, unknown>);
+    notify(tx, input.technicianId, {
+      type: "booking_status",
+      title: "Your visit offer was selected",
+      body: `${request.title} — ${visit.date}, ${timeSlotLabels[visit.timeSlot].toLowerCase()}. Visit fee ${formatLkr(offer.inspectionFeeLkr ?? 0)}.`,
+      link: `/technician/jobs/${bookingRef.id}`,
+    });
     tx.update(reqRef, {
       status: "assigned",
       selectedTechnicianId: input.technicianId,
@@ -348,8 +403,21 @@ export async function selectRemoteQuotation(
     assertTransition(quotationTransitions, "submitted", "accepted", "customer");
     tx.update(qSnap.ref, { status: "accepted", bookingId: bookingRef.id, acceptedAt: now, decidedAt: now });
     for (const other of others.docs) {
-      if (other.id !== quotationId) tx.update(other.ref, { status: "not_selected", decidedAt: now });
+      if (other.id === quotationId) continue;
+      tx.update(other.ref, { status: "not_selected", decidedAt: now });
+      notify(tx, other.get("technicianId") as string, {
+        type: "quotation_decided",
+        title: "The customer chose another quotation",
+        body: request.title,
+        link: `/technician/requests/${quotation.requestId}`,
+      });
     }
+    notify(tx, quotation.technicianId, {
+      type: "quotation_decided",
+      title: `Quotation selected: ${formatLkr(quotation.totalLkr)}`,
+      body: `${request.title} is confirmed. Arrange the visit with the customer.`,
+      link: `/technician/jobs/${bookingRef.id}`,
+    });
     tx.update(reqSnap.ref, {
       status: "assigned",
       selectedTechnicianId: quotation.technicianId,
@@ -455,8 +523,11 @@ export async function getTechnicianRequestView(
   const open = request.status === "open" && !isPastDeadline(request.expiresAt);
   const offer = offerSnap.data() as OfferDoc | undefined;
   const bucket = adminStorage().bucket();
+  // Evidence links only for an active account (or the technician holding the job).
+  const canSeeMedia = accountReadiness(tech).eligible || request.selectedTechnicianId === technicianUid;
   const attachments = await Promise.all(
     request.attachments.map(async (a) => {
+      if (!canSeeMedia) return { name: a.name, kind: a.kind, url: null };
       try {
         const [url] = await bucket.file(a.storagePath).getSignedUrl({ action: "read", expires: Date.now() + 15 * 60 * 1000 });
         return { name: a.name, kind: a.kind, url };
@@ -490,6 +561,7 @@ export async function getTechnicianRequestView(
     siteConditions: request.siteConditions ?? null,
     attachments,
     blockedReason: !open ? "This request is no longer open." : eligibility.eligible ? null : eligibility.reason,
+    suggestedVisitFeeLkr: tech.baseVisitFeeLkr ?? null,
     myOffer: offer && offer.status !== "declined" ? toOfferView(offer, null) : null,
     myQuotations,
     conversationId: conversationIdFor(requestId, technicianUid),

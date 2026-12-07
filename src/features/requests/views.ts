@@ -24,6 +24,7 @@ export type RequestSummaryView = {
 
 export type RequestDetailView = RequestSummaryView & {
   categoryId: string;
+  serviceId: string;
   subcategoryName: string | null;
   description: string;
   measurements: string | null;

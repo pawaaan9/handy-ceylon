@@ -14,6 +14,7 @@ import { getCurrentUser, isEmailVerified } from "@/features/auth/server/dal";
 import { TechnicianApplicationForm } from "@/features/technicians/components/application-form";
 import type { TechnicianApplicationFormValues } from "@/features/technicians/schemas";
 import { getApplication } from "@/features/technicians/server/applications";
+import { resubmittableStatuses } from "@/features/technicians/types";
 import { getCatalogue } from "@/features/catalogue/server/queries";
 import { formatLocalMobile } from "@/lib/format";
 
@@ -88,7 +89,9 @@ async function TechnicianRegisterPageContent() {
   }
 
   const application = await getApplication(user.uid);
-  if (application && application.applicationStatus !== "rejected") redirect(technicianRoutes.application);
+  if (application && !resubmittableStatuses.includes(application.applicationStatus)) {
+    redirect(technicianRoutes.application);
+  }
 
   if (!user.email) {
     return (
@@ -165,7 +168,12 @@ async function TechnicianRegisterPageContent() {
         title={application ? "Update your application" : "Tell us about your work"}
         description="Our team reviews every application before technician tools unlock."
       />
-      {application?.rejectionReason ? (
+      {application?.applicationStatus === "info_requested" && application.requestedInformation ? (
+        <FormAlert tone="info" title="What our team asked you to add">
+          <p className="whitespace-pre-line">{application.requestedInformation}</p>
+          <p className="mt-2">Attach the documents below (or update your details), then resubmit.</p>
+        </FormAlert>
+      ) : application?.rejectionReason ? (
         <FormAlert tone="error" title="What to fix before resubmitting">
           {application.rejectionReason}
         </FormAlert>

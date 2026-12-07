@@ -8,11 +8,13 @@ import { PageHeader, Panel, PageSkeleton } from "@/components/app-shell/page-hea
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { ApplicationReviewForm } from "@/features/admin/components/application-review-form";
+import { TechnicianStatusForm } from "@/features/admin/components/technician-status-form";
 import { requireRole } from "@/features/auth/server/dal";
 import { getCategoryNamer } from "@/features/catalogue/server/queries";
 import { ApplicationStatusBadge } from "@/features/technicians/components/application-status-card";
 import { getApplication, getDocumentLinks } from "@/features/technicians/server/applications";
-import { applicationTransitions } from "@/features/technicians/types";
+import { getTechnicianProfileView, signDocumentLinks } from "@/features/technicians/server/workspace";
+import { applicationTransitions, verificationStatusLabels } from "@/features/technicians/types";
 import { formatDate, formatLocalMobile, initials } from "@/lib/format";
 import { nextStatuses } from "@/lib/state-machine";
 
@@ -34,10 +36,12 @@ async function ApplicationDetailPageContent({
   const application = await getApplication(uid);
   if (!application) notFound();
 
-  const [documents, categoryName] = await Promise.all([
+  const [documents, categoryName, technician] = await Promise.all([
     getDocumentLinks(application.qualificationDocumentPaths),
     getCategoryNamer(),
+    getTechnicianProfileView(uid),
   ]);
+  const profileDocuments = technician ? await signDocumentLinks(technician.documents.map((d) => d.path)) : [];
   const allowed = nextStatuses(applicationTransitions, application.applicationStatus, "admin");
 
   return (
@@ -65,6 +69,12 @@ async function ApplicationDetailPageContent({
         </div>
       </div>
 
+      {application.applicationStatus === "info_requested" && application.requestedInformation ? (
+        <Panel title="Documents requested" description="Waiting for the applicant to resubmit.">
+          <p className="text-sm whitespace-pre-line text-muted-foreground">{application.requestedInformation}</p>
+        </Panel>
+      ) : null}
+
       {allowed.length > 0 ? (
         <Panel title="Decision" description="Approval grants the technician role immediately.">
           <ApplicationReviewForm applicantUid={application.uid} allowed={allowed} />
@@ -72,6 +82,50 @@ async function ApplicationDetailPageContent({
       ) : application.applicationStatus === "rejected" && application.rejectionReason ? (
         <Panel title="Rejection reason">
           <p className="text-sm text-muted-foreground">{application.rejectionReason}</p>
+        </Panel>
+      ) : null}
+
+      {technician ? (
+        <Panel
+          title="Technician account"
+          description={`${verificationStatusLabels[technician.verificationStatus]} · profile ${technician.completion.percent}% complete · ${
+            technician.availability === "online" ? "online" : "offline"
+          }`}
+        >
+          <div className="space-y-4">
+            {technician.suspension ? (
+              <p className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-foreground">
+                <span className="font-semibold">Suspended{technician.suspension.at ? ` ${formatDate(technician.suspension.at)}` : ""}:</span>{" "}
+                {technician.suspension.reason}
+              </p>
+            ) : null}
+            <TechnicianStatusForm technicianUid={uid} status={technician.verificationStatus} />
+            {profileDocuments.length > 0 ? (
+              <div className="border-t pt-4">
+                <h3 className="text-sm font-semibold text-foreground">Documents added after approval</h3>
+                <ul className="mt-2 divide-y rounded-lg border">
+                  {profileDocuments.map((doc) => (
+                    <li key={doc.path} className="flex items-center gap-3 px-3 py-2.5 text-sm">
+                      <FileText className="size-4 shrink-0 text-primary" aria-hidden="true" />
+                      <span className="min-w-0 flex-1 truncate">{doc.name}</span>
+                      {doc.url ? (
+                        <a
+                          href={doc.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 font-medium text-primary hover:underline"
+                        >
+                          Open <ExternalLink className="size-3.5" aria-hidden="true" />
+                        </a>
+                      ) : (
+                        <span className="text-muted-foreground">Unavailable</span>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
+          </div>
         </Panel>
       ) : null}
 

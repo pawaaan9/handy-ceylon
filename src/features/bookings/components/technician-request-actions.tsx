@@ -71,11 +71,20 @@ export function AvailabilityToggle({ availability }: { availability: "online" | 
 const etaOptions = [15, 30, 45, 60, 90, 120, 180, 240];
 
 /** Accept (with inspection fee and arrival time) or decline one urgent request. */
-export function RequestResponseForm({ requestId, canAccept }: { requestId: string; canAccept: boolean }) {
+export function RequestResponseForm({
+  requestId,
+  canAccept,
+  suggestedFeeLkr = null,
+}: {
+  requestId: string;
+  canAccept: boolean;
+  /** The technician's usual visit fee from their profile. */
+  suggestedFeeLkr?: number | null;
+}) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [busy, setBusy] = useState<"accept" | "decline" | null>(null);
-  const [fee, setFee] = useState("0");
+  const [fee, setFee] = useState(String(suggestedFeeLkr ?? 0));
   const [eta, setEta] = useState("60");
   const [message, setMessage] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -177,13 +186,16 @@ const unreachable = { ok: false as const, error: "We couldn't reach Handy Ceylon
 export function VisitOfferForm({
   requestId,
   existing,
+  suggestedFeeLkr = null,
 }: {
   requestId: string;
   existing: { inspectionFeeLkr: number; proposedVisits: VisitSlot[]; message: string | null } | null;
+  /** The technician's usual visit fee from their profile. */
+  suggestedFeeLkr?: number | null;
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
-  const [fee, setFee] = useState(String(existing?.inspectionFeeLkr ?? "0"));
+  const [fee, setFee] = useState(String(existing?.inspectionFeeLkr ?? suggestedFeeLkr ?? 0));
   const [slots, setSlots] = useState<{ date: string; timeSlot: TimeSlot | "" }[]>(
     existing?.proposedVisits.length ? existing.proposedVisits : [{ date: "", timeSlot: "" }],
   );

@@ -5,8 +5,30 @@ import { revalidatePath } from "next/cache";
 import { requireActionUser } from "@/features/auth/server/dal";
 import { runAction, type ActionResult } from "@/lib/action-result";
 
-import { reviewApplicationSchema, technicianApplicationSchema } from "../schemas";
+import {
+  addTechnicianDocumentsSchema,
+  reinstateTechnicianSchema,
+  removeTechnicianDocumentSchema,
+  reviewApplicationSchema,
+  suspendTechnicianSchema,
+  technicianAboutSchema,
+  technicianApplicationSchema,
+  technicianContactSchema,
+  technicianCredentialsSchema,
+  technicianScheduleSchema,
+  technicianServicesSchema,
+} from "../schemas";
+import { reinstateTechnician, suspendTechnician } from "./account-control";
 import { reviewApplication, submitApplication } from "./applications";
+import {
+  addTechnicianDocuments,
+  removeTechnicianDocument,
+  updateTechnicianAbout,
+  updateTechnicianContact,
+  updateTechnicianCredentials,
+  updateTechnicianSchedule,
+  updateTechnicianServices,
+} from "./workspace";
 
 export async function submitTechnicianApplicationAction(values: unknown): Promise<ActionResult> {
   return runAction(async () => {
@@ -23,6 +45,67 @@ export async function reviewTechnicianApplicationAction(values: unknown): Promis
     const admin = await requireActionUser(["admin"]);
     const input = reviewApplicationSchema.parse(values);
     await reviewApplication(admin, input);
+    revalidatePath("/admin", "layout");
+    return undefined;
+  });
+}
+
+// ── Technician: own profile and schedule ────────────────────────────────────
+// The uid always comes from the session; schemas strip anything else
+// (verification status, role, ratings), so none of it can be submitted.
+
+function technicianAction(update: (uid: string) => Promise<void>): Promise<ActionResult> {
+  return runAction(async () => {
+    const user = await requireActionUser(["technician"]);
+    await update(user.uid);
+    revalidatePath("/technician", "layout");
+    return undefined;
+  });
+}
+
+export async function updateTechnicianContactAction(values: unknown): Promise<ActionResult> {
+  return technicianAction((uid) => updateTechnicianContact(uid, technicianContactSchema.parse(values)));
+}
+
+export async function updateTechnicianAboutAction(values: unknown): Promise<ActionResult> {
+  return technicianAction((uid) => updateTechnicianAbout(uid, technicianAboutSchema.parse(values)));
+}
+
+export async function updateTechnicianServicesAction(values: unknown): Promise<ActionResult> {
+  return technicianAction((uid) => updateTechnicianServices(uid, technicianServicesSchema.parse(values)));
+}
+
+export async function updateTechnicianCredentialsAction(values: unknown): Promise<ActionResult> {
+  return technicianAction((uid) => updateTechnicianCredentials(uid, technicianCredentialsSchema.parse(values)));
+}
+
+export async function updateTechnicianScheduleAction(values: unknown): Promise<ActionResult> {
+  return technicianAction((uid) => updateTechnicianSchedule(uid, technicianScheduleSchema.parse(values)));
+}
+
+export async function addTechnicianDocumentsAction(values: unknown): Promise<ActionResult> {
+  return technicianAction((uid) => addTechnicianDocuments(uid, addTechnicianDocumentsSchema.parse(values).paths));
+}
+
+export async function removeTechnicianDocumentAction(values: unknown): Promise<ActionResult> {
+  return technicianAction((uid) => removeTechnicianDocument(uid, removeTechnicianDocumentSchema.parse(values).path));
+}
+
+// ── Admin: technician account control ───────────────────────────────────────
+
+export async function suspendTechnicianAction(values: unknown): Promise<ActionResult> {
+  return runAction(async () => {
+    const admin = await requireActionUser(["admin"]);
+    await suspendTechnician(admin, suspendTechnicianSchema.parse(values));
+    revalidatePath("/admin", "layout");
+    return undefined;
+  });
+}
+
+export async function reinstateTechnicianAction(values: unknown): Promise<ActionResult> {
+  return runAction(async () => {
+    const admin = await requireActionUser(["admin"]);
+    await reinstateTechnician(admin, reinstateTechnicianSchema.parse(values).technicianUid);
     revalidatePath("/admin", "layout");
     return undefined;
   });

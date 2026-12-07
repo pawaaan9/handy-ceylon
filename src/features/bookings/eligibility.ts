@@ -5,16 +5,18 @@ export type EligibilityResult = { eligible: true } | { eligible: false; reason: 
 type TechnicianFacts = Pick<
   TechnicianDoc,
   "accountStatus" | "verificationStatus" | "availability" | "categoryIds" | "serviceDistricts"
->;
+> &
+  Partial<Pick<TechnicianDoc, "servicesByCategory">>;
 type RequestFacts = Pick<ServiceRequestDoc, "customerId" | "categoryId" | "district"> &
-  Partial<Pick<ServiceRequestDoc, "mode">>;
+  Partial<Pick<ServiceRequestDoc, "mode" | "serviceId">>;
 
 /**
  * Whether this technician may take or quote for this request, from stored
  * facts only: an approved, active account covering the request's service
- * category and district. Get Help Now also needs the technician marked
- * online — availability is never assumed. Quotes don't, because the
- * technician proposes their own visit times or timeline.
+ * category (and specific service, if they narrowed it) and district. Get
+ * Help Now also needs the technician marked online — availability is never
+ * assumed. Quotes don't, because the technician proposes their own visit
+ * times or timeline.
  */
 export function technicianEligibility(
   technicianUid: string,
@@ -26,19 +28,41 @@ export function technicianEligibility(
   if (request.customerId === technicianUid) {
     return { eligible: false, reason: "You can't accept your own request." };
   }
-  if (!tech.categoryIds.includes(request.categoryId)) {
-    return { eligible: false, reason: "This request isn't in one of your service categories." };
-  }
+  const coverage = serviceCoverage(tech, request);
+  if (!coverage.eligible) return coverage;
   if (!tech.serviceDistricts.includes(request.district)) {
     return { eligible: false, reason: "This request is outside the districts you cover." };
   }
   return { eligible: true };
 }
 
-/** An approved, active technician account (the minimum for quoting). */
-export function accountReadiness(tech: Pick<TechnicianFacts, "accountStatus" | "verificationStatus">): EligibilityResult {
+/** The request's category — and its specific service, when the technician narrowed that category. */
+export function serviceCoverage(
+  tech: Pick<TechnicianFacts, "categoryIds" | "servicesByCategory">,
+  request: Pick<RequestFacts, "categoryId" | "serviceId">,
+): EligibilityResult {
+  if (!tech.categoryIds.includes(request.categoryId)) {
+    return { eligible: false, reason: "This request isn't in one of your service categories." };
+  }
+  const chosen = tech.servicesByCategory?.[request.categoryId] ?? [];
+  if (chosen.length > 0 && request.serviceId && !chosen.includes(request.serviceId)) {
+    return { eligible: false, reason: "This request is for a service you don't offer." };
+  }
+  return { eligible: true };
+}
+
+/** An approved, active technician account (the minimum for seeing requests and quoting). */
+export function accountReadiness(
+  tech: Pick<TechnicianFacts, "accountStatus" | "verificationStatus">,
+): EligibilityResult {
   if (tech.accountStatus !== "active" || tech.verificationStatus !== "approved") {
-    return { eligible: false, reason: "Your technician account isn't active, so you can't take jobs right now." };
+    return {
+      eligible: false,
+      reason:
+        tech.verificationStatus === "suspended"
+          ? "Your technician account is suspended, so it isn't active for jobs. Contact Handy Ceylon support."
+          : "Your technician account isn't active, so you can't take jobs right now.",
+    };
   }
   return { eligible: true };
 }

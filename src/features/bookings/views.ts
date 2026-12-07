@@ -102,6 +102,8 @@ export type TechnicianRequestView = AvailableRequestView & {
   attachments: { name: string; kind: "image" | "video"; url: string | null }[];
   /** Why this technician can't respond now, or null if they can. */
   blockedReason: string | null;
+  /** The technician's usual visit fee from their profile, to pre-fill offers. */
+  suggestedVisitFeeLkr: number | null;
   myOffer: VisitOfferView | null;
   myQuotations: QuotationView[]; // newest first
   conversationId: string;

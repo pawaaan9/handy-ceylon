@@ -19,7 +19,15 @@ import {
   type ReviewApplicationInput,
   type TechnicianApplicationInput,
 } from "../schemas";
-import { applicationTransitions, type TechnicianApplicationStatus } from "../types";
+import { notify } from "@/features/notifications/server/notify";
+
+import {
+  applicationStatusLabels,
+  applicationTransitions,
+  resubmittableStatuses,
+  technicianApplicationStatuses,
+  type TechnicianApplicationStatus,
+} from "../types";
 
 /** Serialisable view for pages (Timestamps → ISO strings). */
 export type TechnicianApplicationView = Omit<
@@ -44,8 +52,8 @@ export async function getApplication(uid: string): Promise<TechnicianApplication
   return snap.exists ? toView(snap.data() as TechnicianApplicationDoc) : null;
 }
 
-/** Each document must be the applicant's own upload, of an allowed type and size. */
-async function verifyDocuments(uid: string, paths: string[]): Promise<string[]> {
+/** Each document must be the uploader's own file, of an allowed type and size. */
+export async function verifyDocuments(uid: string, paths: string[]): Promise<string[]> {
   const unique = [...new Set(paths)];
   const prefix = storagePaths.technicianDocumentPrefix(uid);
   const bucket = adminStorage().bucket();
@@ -106,7 +114,7 @@ export async function submitApplication(
     let submissionCount = 1;
     if (appSnap.exists) {
       const current = appSnap.get("applicationStatus") as TechnicianApplicationStatus;
-      if (current !== "rejected") {
+      if (!resubmittableStatuses.includes(current)) {
         throw new UserFacingError("You already have an application in progress.");
       }
       assertTransition(applicationTransitions, current, "pending", "applicant");
@@ -143,6 +151,7 @@ export async function submitApplication(
       reviewedAt: null,
       reviewedBy: null,
       rejectionReason: null,
+      requestedInformation: null,
       updatedAt: now,
     } satisfies Record<keyof TechnicianApplicationDoc, unknown>);
     tx.update(userRef, { displayName: input.fullName, phoneNumber: input.phoneNumber, updatedAt: now });
@@ -181,10 +190,24 @@ export async function reviewApplication(
       reviewedAt: now,
       reviewedBy: reviewer.uid,
       rejectionReason: input.decision === "rejected" ? input.rejectionReason ?? null : null,
+      requestedInformation: input.decision === "info_requested" ? input.requestedInformation ?? null : null,
       updatedAt: now,
     });
 
-    if (input.decision !== "approved") return;
+    if (input.decision !== "approved") {
+      if (input.decision !== "under_review") {
+        notify(tx, input.applicantUid, {
+          type: "account",
+          title:
+            input.decision === "info_requested"
+              ? "Your technician application needs more documents"
+              : `Technician application: ${applicationStatusLabels[input.decision].toLowerCase()}`,
+          body: (input.decision === "info_requested" ? input.requestedInformation : input.rejectionReason) ?? "",
+          link: "/technician/application",
+        });
+      }
+      return;
+    }
 
     if (!customerSnap.exists || customerSnap.get("accountStatus") !== "active") {
       throw new UserFacingError("The applicant's customer account is not active.");
@@ -205,13 +228,26 @@ export async function reviewApplication(
       photoPath: customer.photoPath ?? null,
       bio: app.professionalIntroduction,
       categoryIds: app.serviceCategoryIds,
+      servicesByCategory: {},
       serviceDistricts: app.serviceAreas,
       skills: app.skills,
       yearsOfExperience: app.yearsOfExperience,
       district: app.district,
       city: app.city,
+      // Copied from what the admin reviewed; the technician completes the rest.
+      qualifications: app.qualifications,
+      languages: [],
+      certifications: [],
+      documentPaths: [],
+      workingDays: [],
+      workingHours: null,
+      unavailableDates: [],
+      travelRadiusKm: null,
+      baseVisitFeeLkr: null,
       availability: "offline",
       verificationStatus: "approved",
+      suspension: null,
+      // No reviews or jobs yet: never pre-filled.
       ratingAverage: 0,
       ratingCount: 0,
       completedJobs: 0,
@@ -219,7 +255,13 @@ export async function reviewApplication(
       approvedBy: reviewer.uid,
       createdAt: now,
       updatedAt: now,
-    } satisfies Record<keyof Omit<TechnicianDoc, "baseLocation">, unknown>);
+    } satisfies Record<keyof Omit<TechnicianDoc, "baseLocation" | "lastUrgentAcceptedAt">, unknown>);
+    notify(tx, input.applicantUid, {
+      type: "account",
+      title: "You're approved as a Handy Ceylon technician",
+      body: "Complete your profile and set your working hours so customers can book you.",
+      link: "/technician/profile",
+    });
   });
 
   if (input.decision === "approved") {
@@ -242,9 +284,8 @@ export async function listApplications(
 }
 
 export async function countApplicationsByStatus(): Promise<Record<TechnicianApplicationStatus, number>> {
-  const statuses: TechnicianApplicationStatus[] = ["pending", "under_review", "approved", "rejected"];
   const counts = await Promise.all(
-    statuses.map(async (status) => {
+    technicianApplicationStatuses.map(async (status) => {
       const agg = await applicationsRef().where("applicationStatus", "==", status).count().get();
       return [status, agg.data().count] as const;
     }),

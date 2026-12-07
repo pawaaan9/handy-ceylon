@@ -45,6 +45,15 @@ beforeEach(async () => {
       status: "open",
       selectedTechnicianId: null,
       title: "Leaking sink",
+      categoryId: "plumbing",
+      district: "Kandy",
+    });
+    // Reading open requests needs an approved profile covering them (see technicians.rules.test.ts).
+    await setDoc(doc(db, "technicians/tom"), {
+      accountStatus: "active",
+      verificationStatus: "approved",
+      categoryIds: ["plumbing"],
+      serviceDistricts: ["Kandy"],
     });
     await setDoc(doc(db, "serviceRequests/r1/private/details"), { address: { street: "Temple Road" } });
     await setDoc(doc(db, "serviceRequests/r1/history/e1"), { from: null, to: "open" });

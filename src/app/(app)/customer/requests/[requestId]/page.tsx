@@ -59,6 +59,7 @@ async function RequestPageContent({ params, searchParams }: PageProps<"/customer
     waiting
       ? countAvailableTechnicians(request.categoryId, request.district, {
           requireOnline: request.mode === "urgent",
+          serviceId: request.serviceId,
         }).catch((error) => {
           console.error("[requests] availability count failed", error);
           return null;

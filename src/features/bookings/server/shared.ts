@@ -9,6 +9,7 @@ import {
 } from "firebase-admin/firestore";
 
 import { adminDb } from "@/lib/firebase/admin";
+import { calendarSlotId } from "@/features/technicians/availability";
 import { collections, subcollections } from "@/lib/firestore/collections";
 import type {
   BookingDoc,
@@ -41,6 +42,9 @@ export const refs = {
   offers: (requestId: string) => refs.request(requestId).collection(subcollections.offers),
   offer: (requestId: string, technicianId: string) => refs.offers(requestId).doc(technicianId),
   technician: (uid: string) => db().collection(collections.technicians).doc(uid),
+  /** One booked visit slot: technicians/{uid}/calendar/{date}_{timeSlot}. */
+  calendarSlot: (uid: string, slot: VisitSlot) =>
+    refs.technician(uid).collection(subcollections.technicianCalendar).doc(calendarSlotId(slot.date, slot.timeSlot)),
   bookings: () => db().collection(collections.bookings),
   booking: (id: string) => refs.bookings().doc(id),
   bookingHistory: (id: string) => refs.booking(id).collection(subcollections.statusHistory),

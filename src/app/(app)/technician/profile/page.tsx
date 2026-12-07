@@ -1,0 +1,166 @@
+import { BadgeCheck, MailWarning, Star } from "lucide-react";
+import type { Metadata } from "next";
+import Link from "next/link";
+import { Suspense } from "react";
+
+import { PageHeader, PageSkeleton, Panel } from "@/components/app-shell/page-header";
+import { FormAlert } from "@/components/forms/form-alert";
+import { authRoutes } from "@/features/auth/redirects";
+import { requireRole } from "@/features/auth/server/dal";
+import { getCatalogue } from "@/features/catalogue/server/queries";
+import { AboutForm, ContactForm, CredentialsForm, ServicesForm, type CategoryOption } from "@/features/technicians/components/profile-forms";
+import { ProfileDocuments } from "@/features/technicians/components/profile-documents";
+import { CompletionCard, VerificationBadge, VerificationPanel } from "@/features/technicians/components/workspace-ui";
+import { getTechnicianProfileView, signDocumentLinks } from "@/features/technicians/server/workspace";
+import { AvatarUploader } from "@/features/users/components/avatar-uploader";
+import { formatLocalMobile } from "@/lib/format";
+
+export const metadata: Metadata = { title: "Profile and services" };
+
+export default function TechnicianProfilePage() {
+  return (
+    <Suspense fallback={<PageSkeleton />}>
+      <TechnicianProfileContent />
+    </Suspense>
+  );
+}
+
+async function TechnicianProfileContent() {
+  const user = await requireRole(["technician"], { from: "/technician/profile" });
+  let profile;
+  try {
+    profile = await getTechnicianProfileView(user.uid);
+  } catch (error) {
+    console.error("[technician] profile failed to load", error);
+    return <FormAlert tone="error">We couldn&apos;t load your profile. Refresh the page to try again.</FormAlert>;
+  }
+  if (!profile) {
+    return (
+      <FormAlert tone="error" title="Technician profile not found">
+        Contact Handy Ceylon support.
+      </FormAlert>
+    );
+  }
+
+  const [catalogue, documents, applicationDocuments] = await Promise.all([
+    getCatalogue(),
+    signDocumentLinks(profile.documents.map((d) => d.path)),
+    signDocumentLinks(profile.applicationDocuments.map((d) => d.path)),
+  ]);
+  const categories: CategoryOption[] =
+    catalogue.status === "ok"
+      ? catalogue.catalogue.categories.map((c) => ({
+          id: c.id,
+          name: c.name,
+          services: catalogue.catalogue.services
+            .filter((s) => s.categoryId === c.id)
+            .map((s) => ({ id: s.id, name: s.name })),
+        }))
+      : [];
+  const activeCategoryIds = new Set(categories.map((c) => c.id));
+  const chosenServiceIds = Object.values(profile.servicesByCategory).flat();
+
+  return (
+    <div className="mx-auto max-w-4xl space-y-6">
+      <PageHeader
+        title="Profile and services"
+        description="What customers see when they compare technicians, and what decides which requests reach you."
+        actions={<VerificationBadge status={profile.verificationStatus} />}
+      />
+
+      <div className="grid gap-5 md:grid-cols-[1.4fr_1fr]">
+        <VerificationPanel status={profile.verificationStatus} approvedAt={profile.approvedAt} suspension={profile.suspension} />
+        <CompletionCard {...profile.completion} />
+      </div>
+
+      <section aria-label="Track record" className="flex flex-wrap gap-x-6 gap-y-2 rounded-2xl border bg-card px-5 py-4 text-sm">
+        <span className="inline-flex items-center gap-1.5 text-foreground">
+          <BadgeCheck className="size-4 text-primary" aria-hidden="true" />
+          {profile.completedJobs} completed job{profile.completedJobs === 1 ? "" : "s"} on Handy Ceylon
+        </span>
+        <span className="inline-flex items-center gap-1.5 text-foreground">
+          <Star className="size-4 text-clay" aria-hidden="true" />
+          {profile.ratingCount > 0
+            ? `${profile.ratingAverage.toFixed(1)} from ${profile.ratingCount} review${profile.ratingCount === 1 ? "" : "s"}`
+            : "No reviews yet — ratings come only from customers after completed jobs"}
+        </span>
+      </section>
+
+      <Panel title="Personal and contact details" description="Your photo and name are shown to customers.">
+        <div id="details" className="scroll-mt-24 space-y-6">
+          <AvatarUploader uid={user.uid} name={profile.displayName} photoURL={profile.photoURL} />
+          <div className="flex flex-col gap-2 border-t pt-5 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <p className="text-sm font-medium text-foreground">Email address</p>
+              <p className="text-sm break-all text-muted-foreground">{user.email ?? "No email"}</p>
+            </div>
+            {user.emailVerified ? (
+              <span className="inline-flex items-center gap-1 text-sm font-medium text-success">
+                <BadgeCheck className="size-4" aria-hidden="true" /> Verified
+              </span>
+            ) : (
+              <Link href={authRoutes.verifyEmail} className="inline-flex items-center gap-1.5 text-sm font-medium text-urgent hover:underline">
+                <MailWarning className="size-4" aria-hidden="true" /> Verify email
+              </Link>
+            )}
+          </div>
+          <ContactForm defaultValues={{ fullName: profile.displayName, phoneNumber: formatLocalMobile(profile.phoneNumber) }} />
+        </div>
+      </Panel>
+
+      <Panel title="About you" description="Biography, experience, home base and languages.">
+        <div id="about" className="scroll-mt-24">
+          <AboutForm
+            defaultValues={{
+              bio: profile.bio,
+              yearsOfExperience: profile.yearsOfExperience,
+              district: profile.district,
+              city: profile.city,
+              languages: profile.languages,
+              skills: profile.skills.join(", "),
+            }}
+          />
+        </div>
+      </Panel>
+
+      <Panel title="Services and service area" description="Requests are matched on these categories, services and districts.">
+        <div id="services" className="scroll-mt-24">
+          {categories.length === 0 ? (
+            <FormAlert tone="error">The service list couldn&apos;t load. Refresh the page to edit your services.</FormAlert>
+          ) : (
+            <ServicesForm
+              categories={categories}
+              defaultValues={{
+                // Categories switched off since are dropped; saving removes them.
+                categoryIds: profile.categoryIds.filter((id) => activeCategoryIds.has(id)),
+                serviceIds: chosenServiceIds,
+                serviceDistricts: profile.serviceDistricts,
+                travelRadiusKm: profile.travelRadiusKm ?? "",
+                baseVisitFeeLkr: profile.baseVisitFeeLkr ?? "",
+              }}
+            />
+          )}
+        </div>
+      </Panel>
+
+      <Panel title="Qualifications and certifications">
+        <div id="credentials" className="scroll-mt-24">
+          <CredentialsForm
+            defaultValues={{
+              qualifications: profile.qualifications ?? "",
+              certifications: profile.certifications.map((c) => ({
+                name: c.name,
+                issuer: c.issuer ?? "",
+                year: c.year ?? "",
+              })),
+            }}
+          />
+        </div>
+      </Panel>
+
+      <Panel title="Supporting documents">
+        <ProfileDocuments uid={user.uid} documents={documents} applicationDocuments={applicationDocuments} />
+      </Panel>
+    </div>
+  );
+}

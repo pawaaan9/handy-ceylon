@@ -303,6 +303,7 @@ export async function getRequestForViewer(viewer: RequestViewer, requestId: stri
   return {
     ...toSummary(snap.id, data),
     categoryId: data.categoryId,
+    serviceId: data.serviceId,
     subcategoryName: data.catalogue.subcategoryName,
     description: data.description,
     measurements: data.measurements,

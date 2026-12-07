@@ -17,7 +17,14 @@ import type {
   PreferredSchedule,
   Urgency,
 } from "@/features/requests/types";
-import type { TechnicianApplicationStatus } from "@/features/technicians/types";
+import type { TimeSlot } from "@/features/requests/types";
+import type {
+  Certification,
+  Language,
+  TechnicianApplicationStatus,
+  VerificationStatus,
+  Weekday,
+} from "@/features/technicians/types";
 
 /**
  * Firestore document shapes. Field-level write ownership is noted per field:
@@ -112,6 +119,8 @@ export type TechnicianApplicationDoc = {
   reviewedAt: Timestamp | null;
   reviewedBy: string | null; // admin uid
   rejectionReason: string | null;
+  /** What an administrator asked the applicant to add (status "info_requested"). */
+  requestedInformation?: string | null;
   updatedAt: Timestamp;
 };
 
@@ -120,24 +129,59 @@ export type TechnicianApplicationDoc = {
  * account and the professional profile; private (owner + admin). Public
  * technician details are served by the server with contact fields removed.
  * The approved person's customers/{uid} document is kept (addresses etc.).
+ *
+ * Every field is written by the server. [self] fields change only through the
+ * technician's own validated Server Actions; [admin] fields only through an
+ * administrator's. Optional fields were added in Phase 7 — older profiles
+ * read them as "not set".
  */
 export type TechnicianDoc = AccountBase & {
   phoneNumber: string;
-  bio: string; // [owner]
-  categoryIds: string[]; // [owner] → serviceCategories
-  serviceDistricts: District[]; // [owner]
-  skills: string[];
-  yearsOfExperience: number;
-  district: District;
-  city: string;
-  availability: "online" | "offline"; // [owner]
+  bio: string; // [self]
+  categoryIds: string[]; // [self] → serviceCategories (active ones only)
+  /** [self] Specific services per category; a category with no entry covers all of its services. */
+  servicesByCategory?: Record<string, string[]>;
+  serviceDistricts: District[]; // [self]
+  skills: string[]; // [self]
+  yearsOfExperience: number; // [self]
+  district: District; // [self] home base
+  city: string; // [self]
+  languages?: Language[]; // [self]
+  qualifications?: string | null; // [self]
+  certifications?: Certification[]; // [self] as stated by the technician, not verified
+  /** [self] Extra private documents (technicianDocuments/{uid}/…); application documents stay on the application. */
+  documentPaths?: string[];
+  /** [self] Days and hours the technician takes visits; unset = no restriction. */
+  workingDays?: Weekday[];
+  workingHours?: { start: string; end: string } | null; // "08:00"–"17:00", Asia/Colombo
+  unavailableDates?: string[]; // [self] YYYY-MM-DD days off
+  travelRadiusKm?: number | null; // [self] how far from home base they travel
+  baseVisitFeeLkr?: Lkr | null; // [self] usual visit / inspection fee, pre-filled in offers
+  availability: "online" | "offline"; // [self] online = taking urgent jobs now
   baseLocation?: GeoLocation; // [server] used for nearby matching
-  verificationStatus: "approved" | "suspended"; // [server]
+  verificationStatus: VerificationStatus; // [admin]
+  suspension?: { reason: string; at: Timestamp; by: string } | null; // [admin]
+  /** [server] Touched on every urgent acceptance so one technician's acceptances serialise. */
+  lastUrgentAcceptedAt?: Timestamp;
   ratingAverage: number; // [server] aggregated from reviews
   ratingCount: number; // [server]
   completedJobs: number; // [server]
   approvedAt: Timestamp;
   approvedBy: string; // admin uid
+};
+
+/**
+ * technicians/{uid}/calendar/{date}_{timeSlot} — one booked visit slot. [server]
+ * Created in the same transaction that books a Technician Visit, so two
+ * customers can never book the same technician into the same slot; deleted
+ * when that booking is cancelled.
+ */
+export type TechnicianCalendarDoc = {
+  date: string; // YYYY-MM-DD, Asia/Colombo
+  timeSlot: TimeSlot;
+  bookingId: string;
+  requestId: string;
+  createdAt: Timestamp;
 };
 
 /** serviceCategories/{slug} — public when active; managed by admins / seed script. */

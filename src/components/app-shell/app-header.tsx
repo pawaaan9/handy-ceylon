@@ -8,6 +8,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { routes } from "@/config/site";
 import { authRoutes, roleHomes } from "@/features/auth/redirects";
 import { getCurrentUser, type CurrentUser } from "@/features/auth/server/dal";
+import { countUnreadNotifications } from "@/features/notifications/server/notify";
 import { countApplicationsByStatus } from "@/features/technicians/server/applications";
 import { formatLocalMobile } from "@/lib/format";
 
@@ -32,15 +33,20 @@ function sidebarAccount(user: CurrentUser | null): SidebarAccountInfo | undefine
   };
 }
 
-/** Live counts shown beside menu items (admins only). Never blocks the menu if it fails. */
+/** Live counts shown beside menu items. Never blocks the menu if it fails. */
 async function navBadges(user: CurrentUser | null): Promise<Partial<Record<NavBadge, number>>> {
-  if (user?.role !== "admin") return {};
   try {
-    const counts = await countApplicationsByStatus();
-    return { pendingApplications: counts.pending + counts.under_review };
+    if (user?.role === "admin") {
+      const counts = await countApplicationsByStatus();
+      return { pendingApplications: counts.pending + counts.under_review };
+    }
+    if (user?.role === "technician") {
+      return { unreadNotifications: await countUnreadNotifications(user.uid) };
+    }
   } catch {
-    return {};
+    // Badges are a convenience.
   }
+  return {};
 }
 
 /** Navy sidebar (desktop). Reads the session, so it renders inside Suspense. */

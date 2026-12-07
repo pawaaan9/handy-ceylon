@@ -1,6 +1,8 @@
 "use client";
 
 import {
+  Bell,
+  CalendarDays,
   ClipboardCheck,
   ClipboardList,
   Hammer,
@@ -8,6 +10,7 @@ import {
   Layers,
   LayoutDashboard,
   MapPin,
+  Settings,
   UserRound,
   Users,
   Wallet,
@@ -32,6 +35,9 @@ const icons: Record<NavIcon, (props: { className?: string }) => React.ReactEleme
   customers: (p) => <Users {...p} aria-hidden="true" />,
   payments: (p) => <Wallet {...p} aria-hidden="true" />,
   catalogue: (p) => <Layers {...p} aria-hidden="true" />,
+  calendar: (p) => <CalendarDays {...p} aria-hidden="true" />,
+  notifications: (p) => <Bell {...p} aria-hidden="true" />,
+  settings: (p) => <Settings {...p} aria-hidden="true" />,
 };
 
 /** Vertical navigation, grouped by section; `tone="dark"` for the navy sidebar, `light` for the mobile sheet. */
@@ -98,7 +104,7 @@ export function AppNav({
                     {count ? (
                       <span className="rounded-full bg-urgent px-2 py-0.5 text-xs font-semibold text-urgent-foreground tabular-nums">
                         {count}
-                        <span className="sr-only"> waiting</span>
+                        <span className="sr-only">{item.badge === "unreadNotifications" ? " unread" : " waiting"}</span>
                       </span>
                     ) : null}
                   </Link>

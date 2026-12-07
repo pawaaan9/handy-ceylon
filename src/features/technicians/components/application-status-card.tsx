@@ -1,4 +1,4 @@
-import { CircleCheck, CircleDot, CircleX, Clock, Search } from "lucide-react";
+import { CircleCheck, CircleDot, CircleX, Clock, FilePlus2, Search } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 import { formatDate } from "@/lib/format";
@@ -14,11 +14,18 @@ const steps = [
 const tone: Record<TechnicianApplicationStatus, string> = {
   pending: "bg-muted text-foreground",
   under_review: "bg-brand-soft text-primary",
+  info_requested: "bg-urgent-soft text-urgent",
   approved: "bg-success/10 text-success",
   rejected: "bg-destructive/10 text-destructive",
 };
 
-const icons = { pending: Clock, under_review: Search, approved: CircleCheck, rejected: CircleX } as const;
+const icons = {
+  pending: Clock,
+  under_review: Search,
+  info_requested: FilePlus2,
+  approved: CircleCheck,
+  rejected: CircleX,
+} as const;
 
 export function ApplicationStatusBadge({ status }: { status: TechnicianApplicationStatus }) {
   const Icon = icons[status];
@@ -46,11 +53,18 @@ export function ApplicationTimeline({
   };
   const detail = {
     submitted: formatDate(submittedAt),
-    review: status === "pending" ? "Waiting for a reviewer" : "Documents and details checked",
+    review:
+      status === "pending"
+        ? "Waiting for a reviewer"
+        : status === "info_requested"
+          ? `More documents requested${reviewedAt ? ` · ${formatDate(reviewedAt)}` : ""}`
+          : "Documents and details checked",
     decision:
       status === "approved" || status === "rejected"
         ? `${applicationStatusLabels[status]}${reviewedAt ? ` · ${formatDate(reviewedAt)}` : ""}`
-        : "Waiting for a decision",
+        : status === "info_requested"
+          ? "Waiting for your updated application"
+          : "Waiting for a decision",
   };
   return (
     <ol className="space-y-4">

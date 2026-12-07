@@ -1,0 +1,183 @@
+import { CalendarDays, CalendarOff, Clock } from "lucide-react";
+import type { Metadata } from "next";
+import Link from "next/link";
+import { Suspense } from "react";
+
+import { PageHeader, PageSkeleton, Panel } from "@/components/app-shell/page-header";
+import { FormAlert } from "@/components/forms/form-alert";
+import { requireRole } from "@/features/auth/server/dal";
+import { BookingStatusBadge } from "@/features/bookings/components/booking-display";
+import { AvailabilityToggle } from "@/features/bookings/components/technician-request-actions";
+import { timeSlotLabels } from "@/features/requests/types";
+import { weekdayOf } from "@/features/technicians/availability";
+import { ScheduleForm } from "@/features/technicians/components/schedule-form";
+import { EmptyState, SectionError } from "@/features/technicians/components/workspace-ui";
+import { getTechnicianProfileView, listUpcomingVisits, type UpcomingVisitView } from "@/features/technicians/server/workspace";
+import { weekdayLabels } from "@/features/technicians/types";
+import { addDays, colomboToday } from "@/lib/dates";
+import { formatDate } from "@/lib/format";
+import { cn } from "@/lib/utils";
+
+export const metadata: Metadata = { title: "Calendar and availability" };
+
+const DAYS_SHOWN = 14;
+
+export default function TechnicianCalendarPage() {
+  return (
+    <Suspense fallback={<PageSkeleton />}>
+      <TechnicianCalendarContent />
+    </Suspense>
+  );
+}
+
+async function TechnicianCalendarContent() {
+  const user = await requireRole(["technician"], { from: "/technician/calendar" });
+  const [profile, visits] = await Promise.all([
+    getTechnicianProfileView(user.uid).catch((error) => {
+      console.error("[technician] profile failed to load", error);
+      return undefined;
+    }),
+    listUpcomingVisits(user.uid).catch((error) => {
+      console.error("[technician] calendar failed to load", error);
+      return null;
+    }),
+  ]);
+  if (profile === undefined) {
+    return <FormAlert tone="error">We couldn&apos;t load your calendar. Refresh the page to try again.</FormAlert>;
+  }
+  if (profile === null) {
+    return <FormAlert tone="error">Your technician profile could not be found. Contact Handy Ceylon support.</FormAlert>;
+  }
+
+  const today = colomboToday();
+  const days = Array.from({ length: DAYS_SHOWN }, (_, i) => addDays(today, i));
+  const scheduleSet = profile.workingDays.length > 0;
+  const active = profile.verificationStatus === "approved";
+
+  return (
+    <div className="mx-auto max-w-5xl space-y-6">
+      <PageHeader
+        title="Calendar and availability"
+        description="When customers can book your visits, and the visits already booked."
+      />
+
+      <Panel title="Urgent jobs">
+        {active ? (
+          <AvailabilityToggle availability={profile.availability} />
+        ) : (
+          <p className="text-sm text-muted-foreground">You&apos;re offline while your account is suspended.</p>
+        )}
+        <p className="mt-2 text-sm text-muted-foreground">
+          Go online when you can travel to a Get Help Now job straight away. You can take one urgent job at a time.
+        </p>
+      </Panel>
+
+      <Panel
+        title="Next two weeks"
+        description={
+          scheduleSet && profile.workingHours
+            ? `You work ${profile.workingDays.map((d) => weekdayLabels[d].slice(0, 3)).join(", ")}, ${profile.workingHours.start}–${profile.workingHours.end}.`
+            : "Set your working days and hours below so customers only get visit times that suit you."
+        }
+      >
+        {visits === null ? (
+          <SectionError>Your booked visits couldn&apos;t load. Refresh to try again.</SectionError>
+        ) : (
+          <ol className="grid gap-2 sm:grid-cols-2 lg:grid-cols-7">
+            {days.map((date) => {
+              const dayOff = profile.unavailableDates.includes(date);
+              const working = !scheduleSet || profile.workingDays.includes(weekdayOf(date));
+              const booked = visits.filter((v) => v.date === date);
+              return (
+                <li
+                  key={date}
+                  className={cn(
+                    "min-h-24 rounded-lg border p-2.5 text-sm",
+                    dayOff || !working ? "bg-muted/50" : "bg-card",
+                    date === today && "ring-2 ring-primary/40",
+                  )}
+                >
+                  <p className="font-semibold text-foreground">
+                    {weekdayLabels[weekdayOf(date)].slice(0, 3)}{" "}
+                    <span className="font-normal text-muted-foreground">{formatDate(`${date}T12:00:00+05:30`)}</span>
+                  </p>
+                  {dayOff ? (
+                    <p className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-urgent">
+                      <CalendarOff className="size-3.5" aria-hidden="true" /> Day off
+                    </p>
+                  ) : !working ? (
+                    <p className="mt-1 text-xs text-muted-foreground">Not working</p>
+                  ) : null}
+                  {booked.length > 0 ? (
+                    <ul className="mt-2 space-y-1">
+                      {booked.map((v) => (
+                        <li key={v.timeSlot}>
+                          <Link
+                            href={`/technician/jobs/${v.bookingId}`}
+                            className="block rounded bg-brand-soft px-1.5 py-1 text-xs font-medium text-primary hover:underline"
+                          >
+                            {v.timeSlot[0].toUpperCase() + v.timeSlot.slice(1)} · {v.title}
+                          </Link>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
+                </li>
+              );
+            })}
+          </ol>
+        )}
+      </Panel>
+
+      <Panel title="Working days and hours">
+        <div id="hours" className="scroll-mt-24">
+          <ScheduleForm
+            defaultValues={{
+              workingDays: profile.workingDays,
+              workingHours: profile.workingHours ?? { start: "08:00", end: "17:00" },
+              unavailableDates: profile.unavailableDates,
+            }}
+          />
+        </div>
+      </Panel>
+
+      <Panel title="Booked visits" description="Technician Visit appointments customers have confirmed with you.">
+        {visits === null ? (
+          <SectionError />
+        ) : visits.length === 0 ? (
+          <EmptyState icon={CalendarDays} title="No visits booked">
+            When a customer picks one of your visit times, it appears here and that slot is blocked for other customers.
+          </EmptyState>
+        ) : (
+          <VisitList visits={visits} />
+        )}
+      </Panel>
+    </div>
+  );
+}
+
+function VisitList({ visits }: { visits: UpcomingVisitView[] }) {
+  return (
+    <ul className="divide-y">
+      {visits.map((v) => (
+        <li key={`${v.date}_${v.timeSlot}`}>
+          <Link
+            href={`/technician/jobs/${v.bookingId}`}
+            className="flex flex-col gap-2 rounded-md py-3 hover:bg-muted/40 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none sm:flex-row sm:items-center sm:justify-between"
+          >
+            <span className="min-w-0">
+              <span className="flex items-center gap-1.5 font-semibold text-foreground">
+                <Clock className="size-4 text-primary" aria-hidden="true" />
+                {weekdayLabels[weekdayOf(v.date)]}, {formatDate(`${v.date}T12:00:00+05:30`)} · {timeSlotLabels[v.timeSlot]}
+              </span>
+              <span className="mt-0.5 block truncate text-sm text-muted-foreground">
+                {v.title} · {v.serviceName} · {v.city}, {v.district}
+              </span>
+            </span>
+            {v.status ? <BookingStatusBadge status={v.status} /> : null}
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}

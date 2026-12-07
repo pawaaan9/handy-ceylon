@@ -35,10 +35,6 @@ service cloud.firestore {
       return incoming().diff(resource.data).affectedKeys().hasOnly(fields);
     }
 
-    function stampedNow() {
-      return incoming().updatedAt == request.time;
-    }
-
     function requestOf(requestId) {
       return get(/databases/$(database)/documents/serviceRequests/$(requestId)).data;
     }
@@ -65,16 +61,19 @@ service cloud.firestore {
         && request.auth.uid in get(/databases/$(database)/documents/conversations/$(conversationId)).data.participantIds;
     }
 
-    function isValidTechnicianEdit() {
-      return changesOnly(['bio', 'categoryIds', 'serviceDistricts', 'availability', 'updatedAt'])
-        && incoming().bio is string
-        && incoming().bio.size() <= 1000
-        && incoming().categoryIds is list
-        && incoming().categoryIds.size() <= 10
-        && incoming().serviceDistricts is list
-        && incoming().serviceDistricts.size() <= 25
-        && incoming().availability in ['online', 'offline']
-        && stampedNow();
+    function technicianProfile() {
+      return get(/databases/$(database)/documents/technicians/$(request.auth.uid)).data;
+    }
+
+    // An approved, active technician (per their server-written profile, not
+    // just the token claim) whose categories and districts cover the request.
+    function isEligibleTechnicianFor(req) {
+      return isTechnician()
+        && exists(/databases/$(database)/documents/technicians/$(request.auth.uid))
+        && technicianProfile().verificationStatus == 'approved'
+        && technicianProfile().accountStatus == 'active'
+        && req.categoryId in technicianProfile().categoryIds
+        && req.district in technicianProfile().serviceDistricts;
     }
 
     function isValidMessage(conversationId) {
@@ -98,10 +97,17 @@ service cloud.firestore {
       }
     }
 
+    // Profile edits go through validated Server Actions, so verification
+    // status, role, ratings and job counts can never be written by a client.
     match /technicians/{userId} {
       allow read: if isOwnerOrAdmin(userId);
-      allow update: if isOwner(userId) && isTechnician() && isValidTechnicianEdit();
-      allow create, delete: if false;
+      allow write: if false;
+
+      // Booked visit slots, written in the booking transaction.
+      match /calendar/{slotId} {
+        allow read: if isOwnerOrAdmin(userId);
+        allow write: if false;
+      }
     }
 
     match /admins/{userId} {
@@ -140,7 +146,7 @@ service cloud.firestore {
       allow read: if isAdmin()
         || isOwner(resource.data.customerId)
         || isOwner(resource.data.selectedTechnicianId)
-        || (isTechnician() && resource.data.status == 'open');
+        || (resource.data.status == 'open' && isEligibleTechnicianFor(resource.data));
       allow write: if false;
 
       match /private/{docId} {
