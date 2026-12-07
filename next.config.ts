@@ -2,6 +2,10 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   cacheComponents: true,
+  experimental: {
+    // Let `next dev` hand future security upgrades to a coding agent.
+    agentUpgrade: "security",
+  },
   images: {
     // Category images and profile photos live in Cloud Storage.
     remotePatterns: [
