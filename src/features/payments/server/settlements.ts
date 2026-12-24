@@ -4,6 +4,7 @@ import { FieldValue } from "firebase-admin/firestore";
 
 import { getPaymentConfig } from "@/config/payments.server";
 import { assertAdmin, type AdminActor } from "@/features/admin/server/actor";
+import { jobTarget, recordAudit } from "@/features/admin/server/audit";
 import { aboutBooking, technicianLinks } from "@/features/bookings/server/shared";
 import { notify } from "@/features/notifications/server/notify";
 import { casesRef } from "@/features/support/server/records";
@@ -50,7 +51,10 @@ export async function recordSettlement(actor: AdminActor, input: RecordSettlemen
     const booking = bookingSnap.data() as BookingDoc | undefined;
     const payment = paymentSnap.data() as PaymentDoc | undefined;
     if (!booking || !payment) throw new UserFacingError(PAYMENT_NOT_FOUND);
-    const position = settlementPosition(payment, settlementSnap.data() as SettlementDoc | undefined, env, commissionBps);
+    const recorded = settlementSnap.data() as SettlementDoc | undefined;
+    // Test settlements may be replaced by a real one, never the other way round.
+    if (recorded?.environment === "live" && env !== "live") throw new UserFacingError("This job has a real settlement, so a test one can't replace it.");
+    const position = settlementPosition(payment, recorded, env, commissionBps);
     if (position.state === "settled") throw new UserFacingError("This job has already been settled.");
     if (position.state === "commission_unset") throw new UserFacingError("Set PLATFORM_COMMISSION_PERCENT before settling jobs.");
     if (position.state !== "pending" || !position.amounts || commissionBps === null) {
@@ -84,6 +88,16 @@ export async function recordSettlement(actor: AdminActor, input: RecordSettlemen
       note: input.note,
       actorId: actor.uid,
       actorRole: "admin",
+    });
+    recordAudit(tx, actor, {
+      action: "settlement_recorded",
+      target: jobTarget(input.bookingId, booking.summary.title, "payment"),
+      reason: input.note,
+      changes: [
+        { field: amounts.payoutLkr >= 0 ? "Paid to the technician" : "Received from the technician", from: null, to: money(env, Math.abs(amounts.payoutLkr)) },
+        { field: "Commission", from: null, to: money(env, amounts.commissionLkr) },
+        { field: "Reference", from: null, to: input.reference },
+      ],
     });
     notify(tx, payment.technicianId, {
       type: "payment",

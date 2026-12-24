@@ -1,41 +1,68 @@
-import { ArrowRight, ClipboardList, Layers, Wrench } from "lucide-react";
+import { ClipboardList } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 
-import { SectionTitle, StatTile, WelcomeBanner } from "@/components/app-shell/dashboard-kit";
+import { SectionTitle, WelcomeBanner } from "@/components/app-shell/dashboard-kit";
+import { PageSkeleton, Panel } from "@/components/app-shell/page-header";
 import { Button } from "@/components/ui/button";
-import { RefreshCatalogueButton } from "@/features/admin/components/refresh-catalogue-button";
-import { getAdminOverview } from "@/features/admin/server/queries";
-import { formatLkr } from "@/lib/format";
+import { paymentEnvironment } from "@/config/payments.server";
+import { DateRangeFilter } from "@/features/admin/components/date-range-filter";
+import { CustomerMoney, EarnedMoney } from "@/features/admin/components/finance-ui";
+import { BarList, LoadedSection, Metric, MetricGrid } from "@/features/admin/components/metrics";
+import { adminLinks } from "@/features/admin/links";
+import { getFinanceSummary } from "@/features/admin/server/finance";
+import {
+  getCaseMetrics,
+  getCheckoutMetrics,
+  getJobMetrics,
+  getPeopleMetrics,
+  getQuotationMetrics,
+  getRecentActivity,
+  getRequestMetrics,
+  type RequestCounts,
+} from "@/features/admin/server/overview";
 import { requireRole } from "@/features/auth/server/dal";
-import { loadActiveCatalogue } from "@/features/catalogue/server/repository";
+import { bookingModeLabels, bookingModes, bookingStatusLabels, serviceRequestStatuses } from "@/features/bookings/types";
+import { EnvironmentNotice } from "@/features/payments/components/payment-ui";
+import { attemptStatusLabels } from "@/features/payments/types";
+import { requestStatusLabels } from "@/features/requests/types";
+import { CaseStatusBadge } from "@/features/support/components/case-ui";
 import { countApplicationsByStatus } from "@/features/technicians/server/applications";
-import { applicationStatusLabels } from "@/features/technicians/types";
-import { PageSkeleton } from "@/components/app-shell/page-header";
+import { parseDateRange } from "@/lib/date-range";
+import { formatDate, formatDateTime } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Admin dashboard" };
 
-export default function AdminDashboardPage() {
+export default function AdminDashboardPage(props: PageProps<"/admin/dashboard">) {
   return (
     <Suspense fallback={<PageSkeleton />}>
-      <AdminDashboardPageContent />
+      <Content {...props} />
     </Suspense>
   );
 }
 
-async function AdminDashboardPageContent() {
-  await requireRole(["admin"], { from: "/admin/dashboard" });
-  const [counts, overview, catalogue] = await Promise.all([
-    countApplicationsByStatus(),
-    getAdminOverview().catch((error) => {
-      console.error("[admin] overview failed", error);
-      return null;
-    }),
-    // Uncached on purpose: admins see what Firestore holds right now.
-    loadActiveCatalogue().catch(() => null),
-  ]);
-  const waiting = counts.pending + counts.under_review;
+/** Two panels show parts of the same counts, so they are counted once. */
+function once<T>(load: () => Promise<T>): () => Promise<T> {
+  let result: Promise<T> | undefined;
+  return () => (result ??= load());
+}
+
+const more = (href: string, label: string) => (
+  <Link href={href} className="shrink-0 text-sm font-medium text-primary hover:underline">
+    {label}
+  </Link>
+);
+
+async function Content({ searchParams }: PageProps<"/admin/dashboard">) {
+  const user = await requireRole(["admin"], { from: "/admin/dashboard" });
+  const range = parseDateRange(await searchParams);
+  const waiting = await countApplicationsByStatus(user).then(
+    (c) => c.pending + c.under_review,
+    () => null,
+  );
+  const jobMetrics = once(() => getJobMetrics(user, range));
+  const dates = range.preset === "custom" ? `from=${range.from}&to=${range.to}` : `range=${range.preset}`;
 
   return (
     <div className="space-y-8">
@@ -43,9 +70,13 @@ async function AdminDashboardPageContent() {
         tone="navy"
         photo="electricalPanel"
         eyebrow="Administration"
-        title="Platform overview"
+        title="Marketplace overview"
         description={
-          waiting === 0 ? "No technician applications are waiting for review." : `${waiting} application${waiting === 1 ? "" : "s"} waiting for a decision.`
+          waiting === null
+            ? "Everything here is counted from the database when you open the page."
+            : waiting === 0
+              ? "No technician applications are waiting for a decision."
+              : `${waiting} technician application${waiting === 1 ? " is" : "s are"} waiting for a decision.`
         }
         actions={
           <Button asChild variant="urgent" size="xl">
@@ -56,92 +87,207 @@ async function AdminDashboardPageContent() {
           </Button>
         }
       />
-
-      {overview ? (
-        <section className="space-y-4">
-          <SectionTitle>Platform</SectionTitle>
-          <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-            <LinkedStat href="/admin/requests?status=open" label="Open requests" value={overview.openRequests} tone="urgent" />
-            <LinkedStat href="/admin/jobs?status=active" label="Active jobs" value={overview.activeJobs} tone="primary" />
-            <LinkedStat href="/admin/jobs?status=completed" label="Completed jobs" value={overview.completedJobs} tone="leaf" />
-            <LinkedStat
-              href="/admin/payments?status=due"
-              label={`Payments due (${overview.paymentsDue})`}
-              value={formatLkr(overview.paymentsDueLkr)}
-              tone="sand"
-            />
-            <LinkedStat href="/admin/support" label="Open support cases" value={overview.openCases} tone="urgent" />
-            <LinkedStat href="/admin/customers" label="Customers" value={overview.customers} tone="primary" />
-            <LinkedStat href="/admin/technicians" label="Technicians" value={overview.technicians} tone="navy" />
-            <LinkedStat href="/admin/technicians?status=online" label="Technicians online now" value={overview.techniciansOnline} tone="leaf" />
-          </div>
-        </section>
-      ) : null}
+      <DateRangeFilter basePath="/admin/dashboard" range={range} />
 
       <section className="space-y-4">
-        <SectionTitle>Technician applications</SectionTitle>
-        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-          <StatTile label={applicationStatusLabels.pending} value={counts.pending} tone="urgent" />
-          <StatTile label={applicationStatusLabels.under_review} value={counts.under_review} tone="primary" />
-          <StatTile label={applicationStatusLabels.approved} value={counts.approved} tone="leaf" />
-          <StatTile label={applicationStatusLabels.rejected} value={counts.rejected} tone="sand" />
-        </div>
+        <SectionTitle>People</SectionTitle>
+        <LoadedSection name="people" load={() => getPeopleMetrics(user, range)}>
+          {(p) => (
+            <MetricGrid>
+              <Metric label="Customers" value={p.customers} note={`All customer accounts. ${p.newCustomers} joined in these dates.`} href="/admin/customers" />
+              <Metric
+                label="Approved technicians"
+                value={p.approvedTechnicians}
+                note={`Approved and not suspended. ${p.newTechnicians} approved in these dates.`}
+                href="/admin/technicians"
+              />
+              <Metric
+                label="Applications to decide"
+                value={p.waitingApplications}
+                note={`${p.applications.pending} new and ${p.applications.under_review} under review now.`}
+                href="/admin/technician-applications"
+              />
+              <Metric
+                label="Waiting for applicants"
+                value={p.applications.info_requested}
+                note="Applications sent back for more information, now."
+                href="/admin/technician-applications?status=info_requested"
+              />
+            </MetricGrid>
+          )}
+        </LoadedSection>
       </section>
 
-      <section className="rounded-2xl border bg-card p-6">
-        <SectionTitle
-          action={
-            <Link href="/admin/catalogue" className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline">
-              Manage catalogue <ArrowRight className="size-4" aria-hidden="true" />
-            </Link>
-          }
-        >
-          Service catalogue
-        </SectionTitle>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Categories and services live in Firestore. Public pages refresh every 15 minutes.
-        </p>
-        {catalogue ? (
-          <div className="mt-5 grid gap-4 sm:grid-cols-2">
-            <div className="flex items-center gap-4 rounded-xl bg-brand-soft p-4">
-              <Layers className="size-6 text-primary" aria-hidden="true" />
-              <p className="text-sm text-muted-foreground">
-                <span className="block font-heading text-2xl font-bold text-foreground tabular-nums">
-                  {catalogue.categories.length}
-                </span>
-                active categories
-              </p>
+      <section className="grid gap-5 lg:grid-cols-2">
+        <Panel title="Service requests" description="Requests made in these dates, by booking method and where they stand now.">
+          <LoadedSection name="requests" load={() => getRequestMetrics(user, range)}>
+            {(counts) => <RequestTable counts={counts} />}
+          </LoadedSection>
+        </Panel>
+        <Panel title="Active bookings by stage" description="Every job that isn't completed or cancelled right now, whatever the dates.">
+          <LoadedSection name="booking stages" load={jobMetrics}>
+            {(jobs) => <BarList caption="Active bookings by stage" rows={jobs.byStatus.map((s) => ({ key: s.status, label: bookingStatusLabels[s.status], value: s.count }))} />}
+          </LoadedSection>
+        </Panel>
+      </section>
+
+      <section className="space-y-4">
+        <SectionTitle action={more("/admin/jobs", "All jobs")}>Bookings</SectionTitle>
+        <LoadedSection name="bookings" load={jobMetrics}>
+          {(jobs) => (
+            <MetricGrid>
+              <Metric label="Active now" value={jobs.active} note="Not completed or cancelled, whatever the dates." href="/admin/jobs?status=active" />
+              <Metric label="Started" value={jobs.started} note="A technician was assigned in these dates." />
+              <Metric label="Completed" value={jobs.completed} note="Finished in these dates, whenever they started." href="/admin/jobs?status=completed" />
+              <Metric label="Cancelled" value={jobs.cancelled} note="Cancelled in these dates, by anyone." href="/admin/jobs?status=cancelled" />
+            </MetricGrid>
+          )}
+        </LoadedSection>
+      </section>
+
+      <section className="space-y-4">
+        <SectionTitle>Quotations</SectionTitle>
+        <LoadedSection name="quotations" load={() => getQuotationMetrics(user, range)}>
+          {(q) => (
+            <MetricGrid>
+              <Metric label="Sent" value={q.sent} note="In these dates. A revised version counts again." />
+              <Metric label="Accepted" value={q.accepted} note="By customers in these dates, whenever they were sent." />
+              <Metric label="Rejected" value={q.rejected} note="Turned down by customers in these dates." />
+              <Metric
+                label="Awaiting a decision"
+                value={q.waitingForCustomer}
+                note={`With customers now and still valid. ${q.waitingForRevision} more went back to technicians for changes.`}
+              />
+            </MetricGrid>
+          )}
+        </LoadedSection>
+      </section>
+
+      <section className="space-y-4">
+        <SectionTitle action={more(`/admin/finance?${dates}`, "Finance reports")}>Money</SectionTitle>
+        <EnvironmentNotice environment={paymentEnvironment()} />
+        <LoadedSection name="money" load={() => getFinanceSummary(user, range)}>
+          {(summary) => (
+            <div className="grid gap-5 lg:grid-cols-2">
+              <Panel title="Customer payments" description="Money that moved in these dates. This is not Handy Ceylon's income.">
+                <CustomerMoney summary={summary} />
+              </Panel>
+              <Panel title="Revenue and earnings" description="From jobs settled in these dates. This is not profit.">
+                <EarnedMoney summary={summary} />
+              </Panel>
             </div>
-            <div className="flex items-center gap-4 rounded-xl bg-urgent-soft p-4">
-              <Wrench className="size-6 text-urgent" aria-hidden="true" />
-              <p className="text-sm text-muted-foreground">
-                <span className="block font-heading text-2xl font-bold text-foreground tabular-nums">
-                  {catalogue.services.length}
-                </span>
-                active services
-              </p>
-            </div>
-          </div>
-        ) : (
-          <p className="mt-4 text-sm text-destructive">The catalogue couldn&apos;t be read from Firestore.</p>
-        )}
-        {catalogue && catalogue.categories.length === 0 ? (
-          <p className="mt-3 text-sm text-muted-foreground">
-            Seed it with <code className="rounded bg-muted px-1.5 py-0.5 text-xs">npm run seed:catalogue</code>.
-          </p>
-        ) : null}
-        <div className="mt-5">
-          <RefreshCatalogueButton />
-        </div>
+          )}
+        </LoadedSection>
+        <Panel title="Online checkouts" description="Checkouts opened in these dates, by where each stands now. Cash isn't included.">
+          <LoadedSection name="checkouts" load={() => getCheckoutMetrics(user, range)}>
+            {(c) => (
+              <div className="space-y-4">
+                <BarList caption="Online checkouts by status" rows={c.byStatus.map((s) => ({ key: s.status, label: attemptStatusLabels[s.status], value: s.count }))} />
+                <p className="border-t pt-4 text-sm text-muted-foreground">
+                  {c.openRefunds === 0 ? "No refunds are waiting for an administrator." : `${c.openRefunds} refund${c.openRefunds === 1 ? "" : "s"} still need${c.openRefunds === 1 ? "s" : ""} an administrator.`}{" "}
+                  <Link href="/admin/payments" className="font-medium text-primary hover:underline">
+                    Open payments
+                  </Link>
+                </p>
+              </div>
+            )}
+          </LoadedSection>
+        </Panel>
+      </section>
+
+      <section className="grid items-start gap-5 lg:grid-cols-2">
+        <Panel title="Unresolved support cases" description="Longest waiting first, whatever the dates.">
+          <LoadedSection name="support cases" load={() => getCaseMetrics(user)}>
+            {(c) =>
+              c.unresolved === 0 ? (
+                <p className="text-sm text-muted-foreground">No cases are open.</p>
+              ) : (
+                <div className="space-y-4 text-sm">
+                  <ul className="divide-y">
+                    {c.oldest.map((k) => (
+                      <li key={k.id} className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1 py-2.5 first:pt-0">
+                        <div className="min-w-0">
+                          <Link href={adminLinks.supportCase(k.id)} className="font-medium break-words text-foreground hover:text-primary hover:underline">
+                            {k.topic}
+                          </Link>
+                          <p className="break-words text-muted-foreground">
+                            {k.title} · since {formatDate(k.createdAt)}
+                          </p>
+                        </div>
+                        <CaseStatusBadge status={k.status} />
+                      </li>
+                    ))}
+                  </ul>
+                  {more("/admin/support", c.unresolved > c.oldest.length ? `See all ${c.unresolved} unresolved cases` : "Open support cases")}
+                </div>
+              )
+            }
+          </LoadedSection>
+        </Panel>
+        <Panel title="Recent activity" description="The latest events across the marketplace, whatever the dates.">
+          <LoadedSection name="recent activity" load={() => getRecentActivity(user)}>
+            {(items) =>
+              items.length === 0 ? (
+                <p className="text-sm text-muted-foreground">Nothing has happened yet.</p>
+              ) : (
+                <ol className="divide-y text-sm">
+                  {items.map((i) => (
+                    <li key={i.key} className="py-2.5 first:pt-0 last:pb-0">
+                      <Link href={i.href} className="font-medium break-words text-foreground hover:text-primary hover:underline">
+                        {i.what}: {i.detail}
+                      </Link>
+                      <p className="text-muted-foreground">{formatDateTime(new Date(i.at))}</p>
+                    </li>
+                  ))}
+                </ol>
+              )
+            }
+          </LoadedSection>
+        </Panel>
       </section>
     </div>
   );
 }
 
-function LinkedStat({ href, ...tile }: { href: string } & React.ComponentProps<typeof StatTile>) {
+function RequestTable({ counts }: { counts: RequestCounts }) {
+  const total = (values: number[]) => values.reduce((a, b) => a + b, 0);
   return (
-    <Link href={href} className="rounded-2xl transition-shadow hover:shadow-md focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none">
-      <StatTile {...tile} />
-    </Link>
+    <div className="space-y-4">
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm">
+          <caption className="sr-only">Service requests by status and booking method</caption>
+          <thead className="border-b text-xs text-muted-foreground">
+            <tr>
+              <th scope="col" className="py-2 pr-3 text-left font-medium">Status now</th>
+              {bookingModes.map((m) => (
+                <th key={m} scope="col" className="px-2 py-2 text-right font-medium">{bookingModeLabels[m]}</th>
+              ))}
+              <th scope="col" className="py-2 pl-2 text-right font-medium">All</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y tabular-nums">
+            {serviceRequestStatuses.map((s) => (
+              <tr key={s}>
+                <th scope="row" className="py-2.5 pr-3 text-left font-normal text-foreground">{requestStatusLabels[s]}</th>
+                {bookingModes.map((m) => (
+                  <td key={m} className="px-2 py-2.5 text-right">{counts[s][m]}</td>
+                ))}
+                <td className="py-2.5 pl-2 text-right font-semibold text-foreground">{total(bookingModes.map((m) => counts[s][m]))}</td>
+              </tr>
+            ))}
+          </tbody>
+          <tfoot className="border-t font-semibold text-foreground tabular-nums">
+            <tr>
+              <th scope="row" className="py-2.5 pr-3 text-left">All</th>
+              {bookingModes.map((m) => (
+                <td key={m} className="px-2 py-2.5 text-right">{total(serviceRequestStatuses.map((s) => counts[s][m]))}</td>
+              ))}
+              <td className="py-2.5 pl-2 text-right">{total(serviceRequestStatuses.flatMap((s) => bookingModes.map((m) => counts[s][m])))}</td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+      <p className="text-xs text-muted-foreground">“Technician assigned” includes jobs that have since been completed. “Expired” means nobody took the request in time.</p>
+    </div>
   );
 }

@@ -1,4 +1,5 @@
 import type { AccountStatus, UserRole } from "@/features/auth/roles";
+import type { AuditAction, AuditChange, AuditTargetType } from "@/features/admin/audit";
 
 import type {
   BookingMode,
@@ -15,7 +16,7 @@ import type { RescheduleStatus } from "@/features/bookings/reschedule";
 import type { CompletionPhotoKind, VisitSlot } from "@/features/bookings/schemas";
 import type {
   AttachmentKind,
-  CancellationReason,
+  StoredCancellationReason,
   PreferredSchedule,
   Urgency,
 } from "@/features/requests/types";
@@ -201,7 +202,7 @@ export type TechnicianCalendarDoc = {
   createdAt: Timestamp;
 };
 
-/** serviceCategories/{slug} — public when active; managed by admins / seed script. */
+/** serviceCategories/{slug} — public when active; managed in the admin panel (first filled by the seed script). */
 export type ServiceCategoryDoc = {
   slug: string;
   name: string;
@@ -212,6 +213,10 @@ export type ServiceCategoryDoc = {
   active: boolean;
   sortOrder: number;
   subcategories: { id: string; name: string; sortOrder: number; active: boolean }[];
+  /** Stored picture behind imageURL, when it was uploaded in the admin panel. */
+  imagePath?: string | null;
+  /** The administrator who last changed it. The seed script then leaves the entry alone. */
+  editedBy?: string;
   createdAt: Timestamp;
   updatedAt: Timestamp;
 };
@@ -222,8 +227,11 @@ export type ServiceDoc = {
   subcategoryId: string | null; // → serviceCategories.subcategories[].id
   name: string;
   description: string;
+  /** What the customer should have ready, one short line each. */
+  requirements?: string[];
   active: boolean;
   sortOrder: number;
+  editedBy?: string; // as on the category
   createdAt: Timestamp;
   updatedAt: Timestamp;
 };
@@ -268,7 +276,7 @@ export type ServiceRequestDoc = {
   cancellation: {
     by: "customer" | "technician" | "admin" | "system";
     actorId: string | null;
-    reason: CancellationReason | "booking_cancelled";
+    reason: StoredCancellationReason;
     note: string | null;
     at: Timestamp;
   } | null;
@@ -786,6 +794,24 @@ export type SupportEventDoc = {
   to: CaseStatus | null;
   body: string | null;
   attachments: StoredFile[];
+  at: Timestamp;
+};
+
+/**
+ * adminAuditLog/{id} — who did what to which record, when and why. Written in
+ * the same transaction as the action. Never updated or deleted. Server only.
+ */
+export type AuditEntryDoc = {
+  actorId: string; // admin uid, or "grant-admin-script"
+  action: AuditAction;
+  targetType: AuditTargetType;
+  targetId: string;
+  /** Names the record as it was then, without contact details. */
+  targetLabel: string;
+  /** Page of the record in the admin panel. */
+  link: string | null;
+  reason: string | null;
+  changes: AuditChange[];
   at: Timestamp;
 };
 

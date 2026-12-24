@@ -2,6 +2,7 @@ import "server-only";
 
 import { getPaymentConfig } from "@/config/payments.server";
 import { assertAdmin, type AdminActor } from "@/features/admin/server/actor";
+import { jobTarget, recordAudit } from "@/features/admin/server/audit";
 import { aboutBooking, customerLinks, technicianLinks } from "@/features/bookings/server/shared";
 import { notify } from "@/features/notifications/server/notify";
 import { addCaseEvent, addInternalNote } from "@/features/support/server/records";
@@ -65,6 +66,15 @@ export async function reducePrice(actor: AdminActor, input: ReducePriceInput): P
       note: reason,
       actorId: actor.uid,
       actorRole: "admin",
+    });
+    recordAudit(tx, actor, {
+      action: "price_reduced",
+      target: jobTarget(bookingId, booking.summary.title, "payment"),
+      reason,
+      changes: [
+        { field: "Still owed", from: formatLkr(balanceLkr), to: formatLkr(balanceLkr - amountLkr) },
+        { field: "Support case", from: null, to: caseId },
+      ],
     });
     addCaseEvent(tx, caseId, { uid: actor.uid, role: "admin" }, { type: "adjustment", body: `The price was reduced by ${formatLkr(amountLkr)}.` });
     addInternalNote(tx, caseId, actor.uid, "adjustment", `Price reduced by ${formatLkr(amountLkr)}: ${reason}`);

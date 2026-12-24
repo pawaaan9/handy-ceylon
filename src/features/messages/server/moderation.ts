@@ -2,7 +2,9 @@ import "server-only";
 
 import { FieldValue } from "firebase-admin/firestore";
 
+import { adminLinks } from "@/features/admin/links";
 import { assertAdmin, type AdminActor } from "@/features/admin/server/actor";
+import { recordAudit } from "@/features/admin/server/audit";
 import { customerLinks, iso, technicianLinks } from "@/features/bookings/server/shared";
 import { notify, notifyAdmins } from "@/features/notifications/server/notify";
 import { adminDb } from "@/lib/firebase/admin";
@@ -19,7 +21,7 @@ import { UserFacingError } from "@/lib/errors";
 import { countAgainstLimit, rateLimitRef } from "@/lib/rate-limit";
 
 import type { DecideReportInput, MessageReportView, MessageView, ReportConversationInput } from "../schemas";
-import { messageLimits, reportReasonLabels } from "../types";
+import { messageLimits, reportDecisionLabels, reportReasonLabels } from "../types";
 import {
   blockRef,
   conversationRef,
@@ -135,6 +137,13 @@ export type ReportedConversation = {
   closed: boolean;
 };
 
+const auditTarget = (reportId: string, r: MessageReportDoc) => ({
+  type: "message_report" as const,
+  id: reportId,
+  label: reportReasonLabels[r.reason],
+  link: adminLinks.messageReport(reportId),
+});
+
 /** Opens a report with its conversation, and records who looked. */
 export async function openReport(actor: AdminActor, reportId: string): Promise<ReportedConversation | null> {
   assertAdmin(actor);
@@ -144,12 +153,15 @@ export async function openReport(actor: AdminActor, reportId: string): Promise<R
   const conversation = (await conversationRef(report.conversationId).get()).data() as ConversationDoc | undefined;
   if (!conversation) return null;
   // Recorded first: if this fails, the conversation isn't shown.
-  await db.collection(collections.conversationAccessLog).add({
+  const batch = db.batch();
+  batch.create(db.collection(collections.conversationAccessLog).doc(), {
     adminId: actor.uid,
     conversationId: report.conversationId,
     reportId,
     at: FieldValue.serverTimestamp(),
   } satisfies Record<keyof ConversationAccessDoc, unknown>);
+  recordAudit(batch, actor, { action: "conversation_viewed", target: auditTarget(reportId, report) });
+  await batch.commit();
   const [messages, customer, technician] = await Promise.all([
     readMessages(report.conversationId, conversation, null, 200),
     db.collection(collections.customers).doc(conversation.customerId).get(),
@@ -185,6 +197,18 @@ export async function decideReport(actor: AdminActor, input: DecideReportInput):
     });
     const closed = input.decision === "close_conversation";
     tx.update(conversationRef(report.conversationId), { closedByAdmin: closed });
+    recordAudit(tx, actor, {
+      action: "report_decided",
+      target: auditTarget(snap.id, report),
+      reason: input.note,
+      changes: [
+        {
+          field: "Decision",
+          from: report.decision ? reportDecisionLabels[report.decision] : null,
+          to: reportDecisionLabels[input.decision],
+        },
+      ],
+    });
     if (report.decision === input.decision) return; // only the note changed
     const links = report.reporterRole === "customer" ? customerLinks : null;
     notify(tx, report.reporterId, {

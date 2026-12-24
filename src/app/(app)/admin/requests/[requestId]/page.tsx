@@ -1,12 +1,17 @@
-import { ArrowLeft, ArrowRight, Mail, MapPin, Phone, UserRound } from "lucide-react";
+import { ArrowLeft, ArrowRight, MapPin, UserRound } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
 import { PageSkeleton, Panel } from "@/components/app-shell/page-header";
-import { addressLines, formatPhone } from "@/features/addresses/format";
+import { SectionError } from "@/components/app-shell/states";
+import { ActionForm } from "@/components/forms/action-form";
 import { Pill } from "@/features/admin/components/admin-ui";
+import { AuditList } from "@/features/admin/components/audit-list";
+import { ContactReveal } from "@/features/admin/components/contact-reveal";
+import { adminLinks } from "@/features/admin/links";
+import { listAuditFor } from "@/features/admin/server/audit";
 import { getAdminRequestDetail } from "@/features/admin/server/operations";
 import { requireRole } from "@/features/auth/server/dal";
 import { BookingStatusBadge } from "@/features/bookings/components/booking-display";
@@ -16,7 +21,8 @@ import { RequestStatusBadge } from "@/features/requests/components/request-statu
 import { formatBytes, formatSchedule } from "@/features/requests/format";
 import { requestIdSchema } from "@/features/requests/schemas";
 import { cancellationReasonLabels, requestStatusLabels, requestTypeLabel, urgencyOptions } from "@/features/requests/types";
-import { formatDateTime, formatLkr, formatLocalMobile } from "@/lib/format";
+import { adminCancelRequestAction } from "@/features/requests/server/actions";
+import { formatDateTime, formatLkr } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Request" };
 
@@ -49,7 +55,13 @@ async function Content({ params }: PageProps<"/admin/requests/[requestId]">) {
   const user = await requireRole(["admin"], { from: `/admin/requests/${requestId}` });
   const id = requestIdSchema.safeParse(requestId);
   if (!id.success) notFound();
-  const detail = await getAdminRequestDetail(user, id.data);
+  const [detail, audit] = await Promise.all([
+    getAdminRequestDetail(user, id.data),
+    listAuditFor(user, id.data).catch((error) => {
+      console.error("[admin] request history failed", error);
+      return null;
+    }),
+  ]);
   if (!detail) notFound();
   const { request, customer, assignedTechnician, offers, quotations } = detail;
 
@@ -189,53 +201,35 @@ async function Content({ params }: PageProps<"/admin/requests/[requestId]">) {
         </div>
 
         <div className="space-y-5">
-          <Panel title="Customer">
-            <div className="space-y-2 text-sm text-muted-foreground">
-              <p className="flex gap-2 font-medium text-foreground">
+          <Panel title="Customer and address">
+            <div className="space-y-3 text-sm">
+              <p className="flex gap-2">
                 <UserRound className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
-                {customer.name}
+                <Link href={adminLinks.customer(customer.uid)} className="font-medium text-primary hover:underline">
+                  {customer.name}
+                </Link>
               </p>
-              {customer.email ? (
-                <p className="flex gap-2 break-all">
-                  <Mail className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
-                  {customer.email}
-                </p>
-              ) : null}
-              {customer.phoneNumber ? (
-                <p className="flex gap-2">
-                  <Phone className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
-                  {formatLocalMobile(customer.phoneNumber)}
-                </p>
-              ) : null}
+              <p className="flex gap-2 text-muted-foreground">
+                <MapPin className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
+                {request.city}, {request.district}
+              </p>
+              <ContactReveal type="request" id={request.id} contact={customer.contact} what="contact details and address" />
             </div>
           </Panel>
 
-          <Panel title="Address">
-            {request.address ? (
-              <div className="space-y-2 text-sm text-muted-foreground">
-                <p className="flex gap-2">
-                  <MapPin className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
-                  <span>
-                    {addressLines(request.address).map((line) => (
-                      <span key={line} className="block">
-                        {line}
-                      </span>
-                    ))}
-                  </span>
-                </p>
-                <p>
-                  Contact: {request.address.recipientName}, {formatPhone(request.address.contactNumber)}
-                </p>
-                {request.accessInstructions ? (
-                  <p className="border-t pt-2 break-words whitespace-pre-line">{request.accessInstructions}</p>
-                ) : null}
-              </div>
-            ) : (
-              <p className="text-sm text-muted-foreground">
-                {request.city}, {request.district}
-              </p>
-            )}
-          </Panel>
+          {request.status === "open" ? (
+            <Panel title="Cancel this request" description="For requests that break the rules or were sent by mistake. Technicians stop seeing it.">
+              <ActionForm
+                action={adminCancelRequestAction}
+                values={{ requestId: request.id }}
+                fields={[{ name: "reason", label: "Reason (the customer sees this)", type: "textarea", maxLength: 300 }]}
+                openLabel="Cancel request"
+                submitLabel="Cancel request"
+                tone="destructive"
+                intro="This can't be undone. The customer and any technician who answered are told."
+              />
+            </Panel>
+          ) : null}
 
           {request.cancellation ? (
             <Panel title="Cancellation">
@@ -266,6 +260,10 @@ async function Content({ params }: PageProps<"/admin/requests/[requestId]">) {
                 </li>
               ))}
             </ol>
+          </Panel>
+
+          <Panel title="Admin history" description="What administrators did here, contact details opened included.">
+            {audit === null ? <SectionError /> : <AuditList entries={audit} />}
           </Panel>
         </div>
       </div>

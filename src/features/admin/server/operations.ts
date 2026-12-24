@@ -21,9 +21,11 @@ import { collections, subcollections } from "@/lib/firestore/collections";
 import type { BookingDoc, OfferDoc, QuotationDoc, ServiceRequestDoc } from "@/lib/firestore/models";
 import { displayNames } from "@/lib/firestore/names";
 import { resolveCursor, scanPage } from "@/lib/firestore/paging";
+import { maskEmail, maskMobile } from "@/lib/format";
 import { PAGE_SIZE, type Page, type PageRequest } from "@/lib/pagination";
 
 import { assertAdmin, type AdminActor } from "./actor";
+import type { MaskedContact } from "./people";
 
 import {
   looksLikeId,
@@ -177,22 +179,26 @@ export type AdminQuotationView = {
 };
 
 export type AdminRequestDetail = {
-  request: RequestDetailView;
-  customer: { uid: string; name: string; email: string | null; phoneNumber: string | null };
+  /** Without the exact address and access instructions: those are shown on request (see people.ts). */
+  request: Omit<RequestDetailView, "address" | "accessInstructions">;
+  customer: { uid: string; name: string; contact: MaskedContact };
   assignedTechnician: { uid: string; name: string } | null;
   offers: AdminOfferView[];
   quotations: AdminQuotationView[];
 };
 
 /**
- * Everything about one request for an administrator: the request with its
- * private address and history, the customer, and every technician response
- * (offers and quotations in all states, including revisions).
+ * One request for an administrator: the request with its history, the
+ * customer with masked contact details, and every technician response (offers
+ * and quotations in all states, including revisions).
  */
 export async function getAdminRequestDetail(actor: AdminActor, requestId: string): Promise<AdminRequestDetail | null> {
   assertAdmin(actor);
-  const request = await getRequestForViewer({ uid: actor.uid, role: "admin" }, requestId);
-  if (!request) return null;
+  const found = await getRequestForViewer({ uid: actor.uid, role: "admin" }, requestId);
+  if (!found) return null;
+  const { address, accessInstructions, ...request } = found;
+  void address; // private: only revealContact sends these
+  void accessInstructions;
   const [requestSnap, offerSnap, quotationSnap] = await Promise.all([
     requests().doc(requestId).get(),
     requests().doc(requestId).collection(subcollections.offers).get(),
@@ -216,8 +222,10 @@ export async function getAdminRequestDetail(actor: AdminActor, requestId: string
     customer: {
       uid: customerId,
       name: String(customerSnap.get("displayName") ?? "Unknown customer"),
-      email: (customerSnap.get("email") as string | undefined) ?? null,
-      phoneNumber: (customerSnap.get("phoneNumber") as string | undefined) ?? null,
+      contact: {
+        email: maskEmail(customerSnap.get("email") as string | undefined),
+        phoneNumber: maskMobile(customerSnap.get("phoneNumber") as string | undefined),
+      },
     },
     assignedTechnician: request.selectedTechnicianId
       ? { uid: request.selectedTechnicianId, name: techName(request.selectedTechnicianId) }

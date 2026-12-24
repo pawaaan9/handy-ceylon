@@ -25,6 +25,8 @@ export type ServiceView = {
   subcategoryId: string | null;
   name: string;
   description: string;
+  /** What the customer should have ready. */
+  requirements: string[];
 };
 
 export type Catalogue = { categories: CategoryView[]; services: ServiceView[] };

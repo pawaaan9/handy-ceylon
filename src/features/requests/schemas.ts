@@ -222,5 +222,11 @@ export const cancelServiceRequestSchema = z.object({
   reason: z.enum(cancellationReasons, { error: "Choose a reason" }),
   note: optionalText(300, "Keep the note under 300 characters"),
 });
+/** An administrator closing an open request; the customer sees the reason. */
+export const adminCancelRequestSchema = z.object({
+  requestId: requestIdSchema,
+  reason: z.string().trim().min(10, "Explain why in at least 10 characters").max(300, "Keep the reason under 300 characters"),
+});
+
 export type CancelServiceRequestFormValues = z.input<typeof cancelServiceRequestSchema>;
 export type CancelServiceRequestInput = z.output<typeof cancelServiceRequestSchema>;

@@ -9,7 +9,7 @@ import { Pager, SectionError } from "@/components/app-shell/states";
 import { FormAlert } from "@/components/forms/form-alert";
 import { getPaymentConfig } from "@/config/payments.server";
 import { AdminTable, Stack } from "@/features/admin/components/admin-ui";
-import { listPaymentsPage, paymentStatuses, summarizePayments } from "@/features/admin/server/queries";
+import { listPaymentsPage, paymentStatuses, summarizePayments } from "@/features/admin/server/payments";
 import { requireRole } from "@/features/auth/server/dal";
 import { AccountPill, EnvironmentNotice, RefundPill } from "@/features/payments/components/payment-ui";
 import { listPaymentWork } from "@/features/payments/server/queries";

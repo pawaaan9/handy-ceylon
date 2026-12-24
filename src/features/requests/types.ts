@@ -80,12 +80,16 @@ export const cancellationReasons = [
 ] as const;
 export type CancellationReason = (typeof cancellationReasons)[number];
 
-export const cancellationReasonLabels: Record<CancellationReason | "booking_cancelled", string> = {
+/** Every reason a stored cancellation can have; customers choose only from the list above. */
+export type StoredCancellationReason = CancellationReason | "booking_cancelled" | "handy_ceylon";
+
+export const cancellationReasonLabels: Record<StoredCancellationReason, string> = {
   no_longer_needed: "I no longer need this",
   found_someone_else: "I found someone else",
   wrong_details: "I entered the wrong details",
   other: "Another reason",
   booking_cancelled: "The job was cancelled",
+  handy_ceylon: "Cancelled by Handy Ceylon",
 };
 
 export const requestStatusLabels: Record<ServiceRequestStatus, string> = {

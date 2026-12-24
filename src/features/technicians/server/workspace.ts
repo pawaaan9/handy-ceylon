@@ -250,7 +250,7 @@ export async function removeTechnicianDocument(uid: string, path: string): Promi
   await adminStorage().bucket().file(path).delete().catch(() => {});
 }
 
-/** Short-lived links for the owner (or an admin) to open private documents. */
+/** Short-lived links for the owner to open their own private documents. Administrators use documents.ts. */
 export async function signDocumentLinks(paths: string[]): Promise<{ path: string; name: string; url: string | null }[]> {
   const bucket = adminStorage().bucket();
   return Promise.all(

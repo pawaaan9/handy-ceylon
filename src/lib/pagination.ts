@@ -6,7 +6,8 @@
  */
 export const PAGE_SIZE = 20;
 const MAX_TRAIL = 50;
-const cursorPattern = /^[A-Za-z0-9_-]{1,128}$/;
+/** Document ids; `~` joins a parent's id to its child's in lists across parents. */
+const cursorPattern = /^[A-Za-z0-9_-]{1,128}(~[A-Za-z0-9_-]{1,128})?$/;
 
 export type PageRequest = { after: string | null; trail: string[] };
 

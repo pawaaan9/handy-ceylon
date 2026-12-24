@@ -4,7 +4,10 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
-import { PageSkeleton } from "@/components/app-shell/page-header";
+import { PageSkeleton, Panel } from "@/components/app-shell/page-header";
+import { SectionError } from "@/components/app-shell/states";
+import { AuditList } from "@/features/admin/components/audit-list";
+import { listAuditFor } from "@/features/admin/server/audit";
 import { requireRole } from "@/features/auth/server/dal";
 import { BookingPanel } from "@/features/bookings/components/booking-panel";
 import { bookingIdSchema } from "@/features/bookings/schemas";
@@ -26,7 +29,13 @@ async function Content({ params }: PageProps<"/admin/jobs/[bookingId]">) {
   const user = await requireRole(["admin"], { from: `/admin/jobs/${bookingId}` });
   const id = bookingIdSchema.safeParse(bookingId);
   if (!id.success) notFound();
-  const booking = await getBookingView({ uid: user.uid, role: "admin" }, id.data);
+  const [booking, history] = await Promise.all([
+    getBookingView({ uid: user.uid, role: "admin" }, id.data),
+    listAuditFor(user, id.data).catch((error) => {
+      console.error("[admin] job history failed", error);
+      return null;
+    }),
+  ]);
   if (!booking) notFound();
 
   return (
@@ -48,6 +57,9 @@ async function Content({ params }: PageProps<"/admin/jobs/[bookingId]">) {
         </p>
       </div>
       <BookingPanel booking={booking} audience="admin" viewerUid={user.uid} />
+      <Panel title="Admin history" description="What administrators did about this job, its money included.">
+        {history === null ? <SectionError /> : <AuditList entries={history} />}
+      </Panel>
     </div>
   );
 }

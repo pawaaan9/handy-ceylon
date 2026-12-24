@@ -436,6 +436,15 @@ function RequestFormSteps(props: Props) {
                         </div>
                       )}
                       <FieldError errors={[fieldState.error]} />
+                      {selectedService && selectedService.requirements.length > 0 ? (
+                        <FormAlert tone="info" title="Please have ready">
+                          <ul className="list-disc space-y-1 pl-4">
+                            {selectedService.requirements.map((r) => (
+                              <li key={r}>{r}</li>
+                            ))}
+                          </ul>
+                        </FormAlert>
+                      ) : null}
                     </FieldSet>
                   )}
                 />

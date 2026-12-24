@@ -6,6 +6,7 @@ import { FieldValue } from "firebase-admin/firestore";
 
 import { getPaymentConfig } from "@/config/payments.server";
 import { assertAdmin, type AdminActor } from "@/features/admin/server/actor";
+import { jobTarget, recordAudit } from "@/features/admin/server/audit";
 import { aboutBooking, customerLinks, requireParticipant } from "@/features/bookings/server/shared";
 import { notify, notifyAdmins } from "@/features/notifications/server/notify";
 import { addCaseEvent, addInternalNote } from "@/features/support/server/records";
@@ -96,6 +97,12 @@ export async function rejectRefundRequest(actor: AdminActor, input: { refundId: 
     const now = FieldValue.serverTimestamp();
     tx.update(snap.ref, { status: "rejected", decidedBy: actor.uid, decisionReason: input.reason, updatedAt: now, completedAt: now });
     if (paymentSnap.get("openRefundId") === snap.id) tx.update(paymentSnap.ref, { openRefundId: null, updatedAt: now });
+    recordAudit(tx, actor, {
+      action: "refund_rejected",
+      target: jobTarget(refund.bookingId, refund.title, "payment"),
+      reason: input.reason,
+      changes: [{ field: "Refund", from: null, to: snap.id }],
+    });
     notify(tx, refund.customerId, {
       type: "refund",
       title: "Your refund request was declined",
@@ -120,7 +127,9 @@ export async function issueRefund(actor: AdminActor, input: IssueRefundInput): P
     const [refundSnap, attemptSnap] = await tx.getAll(refundRef, refs.attempt(input.attemptId));
     const existing = refundSnap.data() as RefundDoc | undefined;
     const attempt = attemptSnap.data() as PaymentAttemptDoc | undefined;
-    if (existing && existing.status !== "requested") return { status: existing.status, call: null };
+    if (existing && existing.status !== "requested") {
+      return { status: existing.status, call: null, target: jobTarget(existing.bookingId, existing.title, "payment") };
+    }
     if (input.requestId && !existing) throw new UserFacingError(REFUND_NOT_FOUND);
     if (!attempt || (existing && existing.bookingId !== attempt.bookingId)) {
       throw new UserFacingError("Choose one of this job's payments.");
@@ -169,17 +178,39 @@ export async function issueRefund(actor: AdminActor, input: IssueRefundInput): P
       } satisfies Record<keyof RefundDoc, unknown>);
     }
     tx.update(attemptSnap.ref, { refundReservedLkr: FieldValue.increment(input.amountLkr), updatedAt: now });
+    recordAudit(tx, actor, {
+      action: "refund_issued",
+      target: jobTarget(attempt.bookingId, attempt.title, "payment"),
+      reason: input.reason,
+      changes: [
+        { field: "Refund", from: null, to: id },
+        { field: "Amount", from: null, to: money(attempt.environment, input.amountLkr) },
+        { field: "Sent by", from: null, to: byApi ? "PayHere's API" : "Hand, in PayHere's dashboard" },
+      ],
+    });
     if (input.caseId) {
       const via = byApi ? "PayHere was asked to make it" : "to be made in PayHere's dashboard, then recorded";
       addInternalNote(tx, input.caseId, actor.uid, "refund", `Refund of ${formatLkr(input.amountLkr)} approved (${via}): ${input.reason}`);
     }
-    return { status: "processing" as const, call: byApi ? { paymentId: attempt.providerPaymentId } : null };
+    return {
+      status: "processing" as const,
+      call: byApi ? { paymentId: attempt.providerPaymentId } : null,
+      target: jobTarget(attempt.bookingId, attempt.title, "payment"),
+    };
   });
   if (!started.call || !provider?.refund) return { id, status: started.status };
 
   const result = await provider.refund({ paymentId: started.call.paymentId, amountLkr: input.amountLkr, reason: input.reason });
   if (result.outcome === "unknown") {
-    await refundRef.update({ status: "needs_review", statusMessage: result.message, updatedAt: FieldValue.serverTimestamp() });
+    const batch = adminDb().batch();
+    batch.update(refundRef, { status: "needs_review", statusMessage: result.message, updatedAt: FieldValue.serverTimestamp() });
+    recordAudit(batch, actor, {
+      action: "refund_unclear",
+      target: started.target,
+      reason: result.message,
+      changes: [{ field: "Refund", from: null, to: id }],
+    });
+    await batch.commit();
     return { id, status: "needs_review" };
   }
   const status = result.outcome;
@@ -227,6 +258,16 @@ async function finishRefund(
       statusMessage: detail.message,
       completedAt: now,
       updatedAt: now,
+    });
+    recordAudit(tx, actor, {
+      action: outcome === "completed" ? "refund_confirmed" : "refund_failed",
+      target: jobTarget(refund.bookingId, refund.title, "payment"),
+      reason: detail.message,
+      changes: [
+        { field: "Refund", from: null, to: refundId },
+        { field: "Amount", from: null, to: money(attempt.environment, amountLkr) },
+        ...(detail.reference ? [{ field: "Reference", from: null, to: detail.reference }] : []),
+      ],
     });
     if (refund.caseId) {
       const amount = money(attempt.environment, amountLkr);
@@ -291,6 +332,16 @@ export async function resolveReview(actor: AdminActor, input: { attemptId: strin
       reviewNote: input.reason,
       reviewedBy: actor.uid,
       updatedAt: FieldValue.serverTimestamp(),
+    });
+    const attempt = snap.data() as PaymentAttemptDoc;
+    recordAudit(tx, actor, {
+      action: "payment_checked",
+      target: jobTarget(attempt.bookingId, attempt.title, "payment"),
+      reason: input.reason,
+      changes: [
+        { field: "Order", from: null, to: snap.id },
+        { field: "Flagged because", from: attempt.reviewReason, to: null },
+      ],
     });
   });
 }

@@ -50,9 +50,16 @@ export async function loadActiveCatalogue(): Promise<Catalogue> {
       subcategoryId: data.subcategoryId ?? null,
       name: data.name,
       description: data.description,
+      requirements: data.requirements ?? [],
     }));
 
   return { categories, services };
+}
+
+/** Names of every category, hidden ones included: existing profiles and jobs still refer to those. */
+export async function loadCategoryNames(): Promise<Record<string, string>> {
+  const snap = await adminDb().collection(collections.serviceCategories).select("name").get();
+  return Object.fromEntries(snap.docs.map((d) => [d.id, d.get("name") as string]));
 }
 
 /**
@@ -94,6 +101,7 @@ export async function getSelectableService(serviceId: string): Promise<Selectabl
     subcategoryId: data.subcategoryId ?? null,
     name: data.name,
     description: data.description,
+    requirements: data.requirements ?? [],
     categoryName: category.get("name") as string,
     subcategoryName,
   };

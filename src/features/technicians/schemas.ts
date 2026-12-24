@@ -70,8 +70,12 @@ export type TechnicianApplicationInput = z.output<typeof technicianApplicationSc
 
 export const reviewApplicationSchema = z
   .object({
-    applicantUid: z.string().min(1).max(128),
+    applicantUid: z.string().regex(/^[A-Za-z0-9_-]{1,128}$/, "Invalid application"),
     decision: z.enum(["under_review", "info_requested", "approved", "rejected"]),
+    /** Which submission the administrator was looking at. */
+    submission: z.coerce.number().int().min(1).optional(),
+    /** What was checked before approving. Kept in the audit log; the applicant doesn't see it. */
+    approvalNote: z.string().trim().max(500, "Keep the note under 500 characters").optional(),
     rejectionReason: z.string().trim().max(500).optional(),
     /** What the applicant should add or correct (decision "info_requested"). */
     requestedInformation: z.string().trim().max(500).optional(),
@@ -83,6 +87,10 @@ export const reviewApplicationSchema = z
   .refine((v) => v.decision !== "info_requested" || (v.requestedInformation?.length ?? 0) >= 10, {
     message: "Say which documents or details you need, in at least 10 characters",
     path: ["requestedInformation"],
+  })
+  .refine((v) => v.decision !== "approved" || (v.approvalNote?.length ?? 0) >= 10, {
+    message: "Note what you checked, in at least 10 characters",
+    path: ["approvalNote"],
   });
 export type ReviewApplicationInput = z.output<typeof reviewApplicationSchema>;
 
@@ -206,4 +214,12 @@ export const suspendTechnicianSchema = z.object({
 });
 export type SuspendTechnicianInput = z.output<typeof suspendTechnicianSchema>;
 
-export const reinstateTechnicianSchema = z.object({ technicianUid });
+export const reinstateTechnicianSchema = z.object({
+  technicianUid,
+  reason: z
+    .string()
+    .trim()
+    .min(10, "Explain why in at least 10 characters")
+    .max(500, "Keep the reason under 500 characters"),
+});
+export type ReinstateTechnicianInput = z.output<typeof reinstateTechnicianSchema>;

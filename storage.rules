@@ -15,10 +15,6 @@ service firebase.storage {
       return isSignedIn() && request.auth.token.get('role', '') == 'admin';
     }
 
-    function isOwnerOrAdmin(userId) {
-      return isOwner(userId) || isAdmin();
-    }
-
     function hasVerifiedEmail() {
       return request.auth.token.email_verified == true;
     }
@@ -50,10 +46,17 @@ service firebase.storage {
       allow update: if false;
     }
 
+    // Category pictures, shown on the public pages. The server checks each one
+    // an administrator uploads and saves its own copy here.
+    match /catalogueImages/{categoryId}/{imageId}/{fileName} {
+      allow get: if true;
+      allow list, write: if false;
+    }
+
     // Draft uploads for a request being written. The server re-checks each
     // file and copies it to serviceRequests/{requestId}/media on submission.
     match /requestMedia/{userId}/{draftId}/{fileName} {
-      allow read: if isOwnerOrAdmin(userId);
+      allow read: if isOwner(userId);
       allow create: if isOwner(userId)
         && draftId.matches('[A-Za-z0-9_-]{16,64}')
         && ((isImage() && isUnderMb(10)) || (isVideo() && isUnderMb(50)));
@@ -75,8 +78,9 @@ service firebase.storage {
       allow write: if false;
     }
 
+    // Administrators open these through the app, which records each opening.
     match /technicianDocuments/{userId}/{fileName} {
-      allow read: if isOwnerOrAdmin(userId);
+      allow read: if isOwner(userId);
       allow create: if isOwner(userId) && hasVerifiedEmail() && (isImage() || isPdf()) && isUnderMb(10);
       allow delete: if isOwner(userId);
       allow update: if false;

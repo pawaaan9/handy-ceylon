@@ -3,6 +3,7 @@ import "server-only";
 import { FieldValue, type Query, type Transaction } from "firebase-admin/firestore";
 
 import { assertAdmin, type AdminActor } from "@/features/admin/server/actor";
+import { recordAudit } from "@/features/admin/server/audit";
 import { iso, refs, technicianLinks } from "@/features/bookings/server/shared";
 import { notify } from "@/features/notifications/server/notify";
 import { adminDb } from "@/lib/firebase/admin";
@@ -15,10 +16,11 @@ import { UserFacingError } from "@/lib/errors";
 import { keyedId } from "@/lib/keyed-id";
 
 import type { AdminCaseView, AdminReplyInput, CaseSummaryView, InternalNoteInput, InternalNoteView, ResolveCaseInput } from "../schemas";
-import { caseResolutionLabels, openCaseStatuses, type CaseStatus, type SupportCategory } from "../types";
+import { caseResolutionLabels, caseStatusLabels, openCaseStatuses, type CaseStatus, type SupportCategory } from "../types";
 import {
   aboutCase,
   addCaseEvent,
+  adminCaseLink,
   addInternalNote,
   caseEvents,
   caseInternal,
@@ -49,6 +51,8 @@ function notifyParties(tx: Transaction, caseId: string, c: SupportCaseDoc, title
     notify(tx, c.technicianId, { type: "support", title, body, link: technicianLinks.job(c.bookingId), ...about });
   }
 }
+
+const auditTarget = (caseId: string, c: SupportCaseDoc) => ({ type: "support_case" as const, id: caseId, label: c.title, link: adminCaseLink(caseId) });
 
 /** Takes the case, so the others know who is on it and replies reach them. */
 export async function takeCase(actor: AdminActor, caseId: string): Promise<void> {
@@ -124,6 +128,15 @@ export async function resolveCase(actor: AdminActor, input: ResolveCaseInput): P
     }
     resolveCaseRecord(tx, caseId, found, { uid: actor.uid, role: "admin" }, resolution, note);
     if (!found.assignedTo) tx.update(caseRef(caseId), { assignedTo: actor.uid });
+    recordAudit(tx, actor, {
+      action: "case_resolved",
+      target: auditTarget(caseId, found),
+      reason: note,
+      changes: [
+        { field: "Status", from: caseStatusLabels[found.status], to: caseStatusLabels.resolved },
+        { field: "Outcome", from: null, to: caseResolutionLabels[resolution] },
+      ],
+    });
     notifyParties(tx, caseId, found, `Your case is resolved: ${caseResolutionLabels[resolution].toLowerCase()}`, note);
   });
 }
@@ -137,6 +150,16 @@ export async function reopenCase(actor: AdminActor, input: { caseId: string; rea
     changeCaseStatus(tx, input.caseId, found, "investigating", admin);
     tx.update(caseRef(input.caseId), { assignedTo: actor.uid, resolution: null, resolutionNote: null, resolvedBy: null, resolvedAt: null });
     addCaseEvent(tx, input.caseId, admin, { type: "reopened", from: "resolved", to: "investigating", body: input.reason });
+    // The outcome it had is cleared above, so the log keeps it.
+    recordAudit(tx, actor, {
+      action: "case_reopened",
+      target: auditTarget(input.caseId, found),
+      reason: input.reason,
+      changes: [
+        { field: "Outcome", from: found.resolution ? caseResolutionLabels[found.resolution] : null, to: null },
+        { field: "Outcome note", from: found.resolutionNote, to: null },
+      ],
+    });
     notifyParties(tx, input.caseId, found, "Your case was reopened", input.reason);
   });
 }

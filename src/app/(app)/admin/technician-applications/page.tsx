@@ -3,20 +3,18 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 
+import { FilterChips } from "@/components/app-shell/filter-chips";
 import { PageHeader, PageSkeleton } from "@/components/app-shell/page-header";
 import { Pager } from "@/components/app-shell/states";
+import { SearchForm } from "@/features/admin/components/search-form";
+import { parseSearch } from "@/features/admin/filters";
 import { requireRole } from "@/features/auth/server/dal";
 import { ApplicationStatusBadge } from "@/features/technicians/components/application-status-card";
-import { listApplications } from "@/features/technicians/server/applications";
-import {
-  applicationStatusLabels,
-  technicianApplicationStatuses,
-  type TechnicianApplicationStatus,
-} from "@/features/technicians/types";
+import { countApplicationsByStatus, listApplications } from "@/features/technicians/server/applications";
+import { applicationStatusLabels, technicianApplicationStatuses } from "@/features/technicians/types";
 import { getCategoryNamer } from "@/features/catalogue/server/queries";
 import { formatDate } from "@/lib/format";
 import { parsePageRequest } from "@/lib/pagination";
-import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Technician applications" };
 
@@ -31,42 +29,45 @@ export default function ApplicationsPage(props: PageProps<"/admin/technician-app
 async function ApplicationsPageContent({ searchParams }: PageProps<"/admin/technician-applications">) {
   const user = await requireRole(["admin"], { from: "/admin/technician-applications" });
   const params = await searchParams;
-  const rawStatus = params.status;
-  const status: TechnicianApplicationStatus = technicianApplicationStatuses.includes(
-    rawStatus as TechnicianApplicationStatus,
-  )
-    ? (rawStatus as TechnicianApplicationStatus)
-    : "pending";
+  const status = technicianApplicationStatuses.find((s) => s === params.status) ?? (params.status === "all" ? null : "pending");
+  const search = parseSearch(params);
   const page = parsePageRequest(params);
-  const [result, categoryName] = await Promise.all([listApplications(user, status, page), getCategoryNamer()]);
+  const [result, counts, categoryName] = await Promise.all([
+    listApplications(user, { status, ...search }, page),
+    countApplicationsByStatus(user).catch(() => null),
+    getCategoryNamer(),
+  ]);
   const applications = result.items;
+  const emptyLabel = search.q ? "No applications match" : status ? `No ${applicationStatusLabels[status].toLowerCase()} applications` : "No applications yet";
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Technician applications" />
-      <nav aria-label="Filter by status" className="-mx-1 flex gap-1 overflow-x-auto px-1">
-        {technicianApplicationStatuses.map((s) => (
-          <Link
-            key={s}
-            href={`/admin/technician-applications?status=${s}`}
-            aria-current={s === status ? "page" : undefined}
-            className={cn(
-              "shrink-0 rounded-full border px-3.5 py-1.5 text-sm font-medium transition-colors",
-              s === status
-                ? "border-primary bg-primary text-primary-foreground"
-                : "bg-background text-muted-foreground hover:text-foreground",
-            )}
-          >
-            {applicationStatusLabels[s]}
-          </Link>
-        ))}
-      </nav>
+      <PageHeader title="Technician applications" description="People asking to work as technicians, newest first." />
+      <FilterChips
+        label="Filter by status"
+        basePath="/admin/technician-applications"
+        params={params}
+        param="status"
+        current={status ?? "all"}
+        defaultValue="pending"
+        options={[
+          ...technicianApplicationStatuses.map((s) => ({ value: s as string, label: applicationStatusLabels[s], count: counts?.[s] })),
+          { value: "all", label: "All" },
+        ]}
+      />
+      <SearchForm
+        action="/admin/technician-applications"
+        label="Search applications"
+        placeholder="Name, email, mobile, city or skill"
+        value={search.rawQ}
+        keep={{ status: status === "pending" ? null : (status ?? "all") }}
+      />
 
       {applications.length === 0 ? (
         <div className="flex flex-col items-center rounded-xl border bg-card px-4 py-16 text-center">
           <Inbox className="size-8 text-muted-foreground" aria-hidden="true" />
-          <p className="mt-3 font-medium text-foreground">No {applicationStatusLabels[status].toLowerCase()} applications</p>
-          <p className="mt-1 text-sm text-muted-foreground">New submissions will appear here.</p>
+          <p className="mt-3 font-medium text-foreground">{emptyLabel}</p>
+          <p className="mt-1 text-sm text-muted-foreground">{result.partial ? "None in this stretch. Use “Keep looking” below to search further." : search.q ? "Try different words, or look under “All”." : "New submissions will appear here."}</p>
         </div>
       ) : (
         <ul className="divide-y overflow-hidden rounded-xl border bg-card">

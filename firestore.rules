@@ -23,10 +23,6 @@ service cloud.firestore {
       return hasRole('technician');
     }
 
-    function isOwnerOrAdmin(userId) {
-      return isOwner(userId) || isAdmin();
-    }
-
     function requestOf(requestId) {
       return get(/databases/$(database)/documents/serviceRequests/$(requestId)).data;
     }
@@ -68,12 +64,16 @@ service cloud.firestore {
         && req.district in technicianProfile().serviceDistricts;
     }
 
+    // Administrators see private records through the server, which masks contact
+    // details until a reason is given and records each time they are shown.
+    // Their browser gets no direct access: a stolen admin session can't be used
+    // to copy everyone's details, addresses or documents unnoticed.
     match /customers/{userId} {
-      allow read: if isOwnerOrAdmin(userId);
+      allow read: if isOwner(userId);
       allow write: if false;
 
       match /addresses/{addressId} {
-        allow read: if isOwnerOrAdmin(userId);
+        allow read: if isOwner(userId);
         allow write: if false;
       }
     }
@@ -81,23 +81,24 @@ service cloud.firestore {
     // Profile edits go through validated Server Actions, so verification
     // status, role, ratings and job counts can never be written by a client.
     match /technicians/{userId} {
-      allow read: if isOwnerOrAdmin(userId);
+      allow read: if isOwner(userId);
       allow write: if false;
 
       // Booked visit slots, written in the booking transaction.
       match /calendar/{slotId} {
-        allow read: if isOwnerOrAdmin(userId);
+        allow read: if isOwner(userId);
         allow write: if false;
       }
     }
 
+    // Written only by scripts/grant-admin.mjs, run on a trusted machine.
     match /admins/{userId} {
-      allow read: if isOwnerOrAdmin(userId);
+      allow read: if isOwner(userId);
       allow write: if false;
     }
 
     match /technicianApplications/{userId} {
-      allow read: if isOwnerOrAdmin(userId);
+      allow read: if isOwner(userId);
       allow write: if false;
     }
 
@@ -132,7 +133,7 @@ service cloud.firestore {
       allow write: if false;
 
       match /private/{docId} {
-        allow read: if isAdmin() || isRequestCustomer(requestId) || isAssignedTechnician(requestId);
+        allow read: if isRequestCustomer(requestId) || isAssignedTechnician(requestId);
         allow write: if false;
       }
 
@@ -218,6 +219,8 @@ service cloud.firestore {
     }
 
     // Everything else is server-only, including:
+    // - adminAuditLog: administrators read it in the admin panel, and no
+    //   browser can add to it, change it or delete from it
     // - reviews and reviewReports: pages show published reviews with a first
     //   name only; the records hold customer ids and reviews taken down
     // - bookings/{id}/completions: evidence with its file locations

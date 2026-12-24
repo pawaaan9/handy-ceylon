@@ -5,6 +5,9 @@ import { createHash } from "node:crypto";
 import { FieldValue, Timestamp } from "firebase-admin/firestore";
 
 import { snapshotAddress } from "@/features/addresses/server/repository";
+import { adminLinks } from "@/features/admin/links";
+import { assertAdmin, type AdminActor } from "@/features/admin/server/actor";
+import { recordAudit } from "@/features/admin/server/audit";
 import { isPastDeadline } from "@/features/bookings/eligibility";
 import { aboutRequest, customerLinks, technicianLinks } from "@/features/bookings/server/shared";
 import { serviceRequestTransitions } from "@/features/bookings/state-machine";
@@ -32,7 +35,7 @@ import {
   type CancelServiceRequestInput,
   type CreateServiceRequestInput,
 } from "../schemas";
-import { MAX_OPEN_REQUESTS, MAX_VIDEOS, requestLifetimeHours } from "../types";
+import { MAX_OPEN_REQUESTS, MAX_VIDEOS, requestLifetimeHours, requestStatusLabels, type StoredCancellationReason } from "../types";
 import type { RequestDetailView, RequestSummaryView } from "../views";
 
 /**
@@ -369,19 +372,22 @@ export function getCustomerRequest(uid: string, requestId: string): Promise<Requ
   return getRequestForViewer({ uid, role: "customer" }, requestId);
 }
 
-/** Customer withdraws their own open request; the state machine decides if that's still allowed. */
-export async function cancelServiceRequest(uid: string, input: CancelServiceRequestInput): Promise<void> {
+type Canceller = { uid: string; role: "customer" | "admin" };
+
+/** Closes an open request; the state machine decides if that's still allowed. */
+async function cancelOpenRequest(actor: Canceller, requestId: string, why: { reason: StoredCancellationReason; note: string | null }): Promise<void> {
   const db = adminDb();
-  const ref = requestsRef().doc(input.requestId);
+  const ref = requestsRef().doc(requestId);
   await db.runTransaction(async (tx) => {
     const snap = await tx.get(ref);
-    if (!snap.exists || snap.get("customerId") !== uid) throw new UserFacingError(NOT_FOUND);
-    const status = snap.get("status") as ServiceRequestDoc["status"];
+    const request = snap.data() as ServiceRequestDoc | undefined;
+    if (!request || (actor.role === "customer" && request.customerId !== actor.uid)) throw new UserFacingError(NOT_FOUND);
+    const { status, title, customerId } = request;
     if (status === "cancelled") return; // a retried cancellation
     if (status === "assigned") {
       throw new UserFacingError("A technician has already accepted this request. Cancel the job instead.");
     }
-    if (!canTransition(serviceRequestTransitions, status, "cancelled", "customer")) {
+    if (!canTransition(serviceRequestTransitions, status, "cancelled", actor.role)) {
       throw new UserFacingError("This request can no longer be cancelled.");
     }
     // Technicians who answered shouldn't keep waiting for a decision.
@@ -393,36 +399,54 @@ export async function cancelServiceRequest(uid: string, input: CancelServiceRequ
     ]);
     const waiting = new Set([...offers.docs.map((d) => d.id), ...quotations.docs.map((d) => d.get("technicianId") as string)]);
     const now = FieldValue.serverTimestamp();
+    const byAdmin = actor.role === "admin";
     tx.update(ref, {
       status: "cancelled",
-      cancellation: { by: "customer", actorId: uid, reason: input.reason, note: input.note, at: now },
+      cancellation: { by: actor.role, actorId: actor.uid, reason: why.reason, note: why.note, at: now },
       updatedAt: now,
     });
     tx.create(historyRef(ref.id).doc(), {
       from: status,
       to: "cancelled",
-      actorId: uid,
-      actorRole: "customer",
-      note: input.note,
+      actorId: actor.uid,
+      actorRole: actor.role,
+      note: why.note,
       at: now,
     } satisfies Record<keyof ServiceRequestEventDoc, unknown>);
-    const title = snap.get("title") as string;
-    notify(tx, uid, {
+    if (byAdmin) {
+      recordAudit(tx, actor, {
+        action: "request_cancelled",
+        target: { type: "request", id: ref.id, label: title, link: adminLinks.request(ref.id) },
+        reason: why.note,
+        changes: [{ field: "Status", from: requestStatusLabels[status], to: requestStatusLabels.cancelled }],
+      });
+    }
+    notify(tx, customerId, {
       type: "request_cancelled",
-      title: "Your request is cancelled",
-      body: `${title}. Technicians can no longer see it.`,
+      title: byAdmin ? "Handy Ceylon cancelled your request" : "Your request is cancelled",
+      body: byAdmin ? `${title}: ${why.note}` : `${title}. Technicians can no longer see it.`,
       link: customerLinks.request(ref.id),
       ...aboutRequest(ref.id),
-      inAppOnly: true,
+      ...(byAdmin ? {} : { inAppOnly: true }),
     });
     for (const technicianId of waiting) {
       notify(tx, technicianId, {
         type: "request_cancelled",
-        title: "The customer cancelled a request you answered",
+        title: byAdmin ? "Handy Ceylon cancelled a request you answered" : "The customer cancelled a request you answered",
         body: title,
         link: technicianLinks.request(ref.id),
         ...aboutRequest(ref.id),
       });
     }
   });
+}
+
+/** The customer withdraws their own open request. */
+export const cancelServiceRequest = (uid: string, input: CancelServiceRequestInput): Promise<void> =>
+  cancelOpenRequest({ uid, role: "customer" }, input.requestId, { reason: input.reason, note: input.note });
+
+/** An administrator closes an open request. The customer is told why. A request with a technician is closed by cancelling the job. */
+export async function cancelRequestAsAdmin(actor: AdminActor, input: { requestId: string; reason: string }): Promise<void> {
+  assertAdmin(actor);
+  await cancelOpenRequest({ uid: actor.uid, role: "admin" }, input.requestId, { reason: "handy_ceylon", note: input.reason });
 }

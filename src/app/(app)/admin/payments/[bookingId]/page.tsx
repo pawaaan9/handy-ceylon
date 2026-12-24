@@ -6,7 +6,10 @@ import { Suspense } from "react";
 
 import { PageSkeleton, Panel } from "@/components/app-shell/page-header";
 import { FormAlert } from "@/components/forms/form-alert";
+import { SectionError } from "@/components/app-shell/states";
 import { AdminTable, Stack } from "@/features/admin/components/admin-ui";
+import { AuditList } from "@/features/admin/components/audit-list";
+import { listAuditFor } from "@/features/admin/server/audit";
 import { requireRole } from "@/features/auth/server/dal";
 import { bookingIdSchema } from "@/features/bookings/schemas";
 import { ActionForm } from "@/components/forms/action-form";
@@ -46,9 +49,13 @@ async function Content({ params, searchParams }: PageProps<"/admin/payments/[boo
   const id = bookingIdSchema.safeParse(bookingId);
   const payment = id.success ? await getPaymentView({ uid: user.uid, role: "admin" }, id.data) : null;
   if (!payment) notFound();
-  const [{ attempts, events }, cases] = await Promise.all([
+  const [{ attempts, events }, cases, history] = await Promise.all([
     getAdminPaymentRecords(user, payment.bookingId),
     listBookingCases(user, payment.bookingId),
+    listAuditFor(user, payment.bookingId).catch((error) => {
+      console.error("[admin] payment history failed", error);
+      return null;
+    }),
   ]);
   const openCases = cases.filter((c) => c.status !== "resolved");
   /** Refunds and price reductions made here belong to this case. */
@@ -203,6 +210,10 @@ async function Content({ params, searchParams }: PageProps<"/admin/payments/[boo
 
       <Panel title="Transaction history" description="Permanent record. Entries are only ever added.">
         <LedgerList entries={payment.ledger} />
+      </Panel>
+
+      <Panel title="Admin history" description="What administrators did about this job, its money included.">
+        {history === null ? <SectionError /> : <AuditList entries={history} />}
       </Panel>
 
       <section className="space-y-3">

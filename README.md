@@ -12,7 +12,8 @@ Firestore, Storage · Firebase Admin SDK.
 addresses, customer service requests (Phase 4), **Get Help Now** (Phase 5), **Get a Quote** —
 Technician Visit and Quote Online (Phase 6) — the **technician workspace and profiles** (Phase 7),
 **technician discovery and booking management** (Phase 8), **payments and financial records** (Phase 9),
-**notifications and communication** (Phase 10) and **job completion, reviews and support** (Phase 11) are built. Online payment is **off by default** and real-money
+**notifications and communication** (Phase 10), **job completion, reviews and support** (Phase 11) and the
+**admin dashboard and marketplace management** (Phase 12) are built. Online payment is **off by default** and real-money
 mode is locked: it has not been run against a PayHere account yet. See [Payments](#payments). Email is **off**
 until a mail provider is configured. See [Email and other channels](#email-and-other-channels).
 
@@ -25,7 +26,7 @@ until a mail provider is configured. See [Email and other channels](#email-and-o
 - **Separate role collections**: `customers`, `technicians`, `admins`.
 - **Technician applications** with document uploads; admins approve, reject or **request more documents**
   (the applicant edits and resubmits); approval creates the technician account. Admins can **suspend**
-  and **reinstate** technicians, with a reason the technician sees.
+  technicians, with a reason they see, and **reactivate** them. Every decision is kept.
 - **Technician workspace** (`/technician/*`, approved technicians only): a dashboard of incoming
   requests, assigned jobs and upcoming visits, offers awaiting customers, quotations awaiting a
   decision and recent decisions, active and completed jobs; a two-week **calendar** with working days,
@@ -68,7 +69,11 @@ until a mail provider is configured. See [Email and other channels](#email-and-o
 - **Help and support** (`/customer/support`): customers report issues about a booking, payment or technician.
   Administrators investigate, keep private notes, and link refunds or price reductions to the case.
 - **Technician work queue** filters by type, category, service, district, urgency and timing.
-- **Admin oversight** of requests and jobs with search, filters, status history and every response.
+- **Admin dashboard** counted from the database for chosen dates, with how each figure is counted.
+- **Admin management** of technicians, customers, requests, jobs, support and the **service catalogue** (details,
+  pictures, what customers should have ready, order, live or hidden), with contact details masked until needed.
+- **Finance reports** that keep customer payments, refunds, platform revenue and technician earnings apart, with
+  **CSV exports**, and an **audit log** of what administrators did and why.
 - **Payments**: an LKR breakdown before paying, PayHere hosted checkout, cash confirmed by both sides, a
   transaction history, refund requests, and technician settlement recorded by administrators.
 - Every list is **paginated**, with empty, loading and error states.
@@ -101,7 +106,7 @@ npm run dev                     # http://localhost:3000
 | `npm run lint` · `npm run typecheck` | ESLint · route types + `tsc --noEmit` |
 | `npm test` | Unit tests (Vitest) |
 | `npm run test:emulators` | Repository + Security Rules tests against the Auth/Firestore/Storage emulators (Java 21+) |
-| `npm run seed:catalogue [-- --dry-run]` | Seed/refresh the service catalogue (idempotent, never deletes) |
+| `npm run seed:catalogue [-- --dry-run]` | Seed/refresh the service catalogue (idempotent, never deletes, leaves anything edited in the admin panel alone) |
 | `npm run admin:grant -- <email> [--revoke \| --create]` | Grant or revoke the administrator role, or create a dedicated admin login |
 | `npm run emulators` | Start the Firebase Emulator Suite |
 
@@ -180,7 +185,8 @@ read from a hidden prompt, or `ADMIN_PASSWORD`; never pass it as an argument):
 npm run admin:grant -- admin@example.com --create --name "Handy Ceylon Admin"
 ```
 
-There is no admin sign-up page and no client code can create an admin record (rules deny it).
+There is no admin sign-up page, and nothing in the app can make someone an administrator: not a form, not an API, not
+another administrator. Only this script can, and each use is added to the audit log.
 
 ### Local emulators
 
@@ -200,7 +206,7 @@ sign-in shows the emulator's test account picker.
 | `technicians/{uid}` (+ `/calendar/{date}_{timeSlot}`) | Approved technician accounts and profiles; booked visit slots — see Technician workspace |
 | `admins/{uid}` | Administrator accounts |
 | `technicianApplications/{uid}` | Applications and review decisions |
-| `serviceCategories/{slug}`, `services/{id}` | Catalogue (active flags, subcategories) |
+| `serviceCategories/{slug}`, `services/{id}` | Catalogue (active flags, subcategories, pictures, `requirements`, `sortOrder`); `editedBy` marks entries changed in the admin panel |
 | `phoneIndex/{E.164}` | One account per mobile number |
 | `serviceRequests/{id}` (+ `/private/details`, `/history/{id}`, `/offers/{technicianId}`) | Customer service requests — see below |
 | `bookings/{id}` (+ `/statusHistory/{id}`, `/reschedules/{id}`, `/completions/{id}`) | One technician's job for one request — see Get Help Now; requests to move the visit — see Discovery and booking management; completion requests with notes, photos and the customer's answer — see Job completion, reviews and support |
@@ -216,6 +222,7 @@ sign-in shows the emulator's test account picker.
 | `messageReports/{id}`, `messageBlocks/{blockerId}_{blockedId}`, `conversationAccessLog/{id}` | Reports and decisions, blocks, and each time an administrator opened a reported conversation |
 | `notifications/{uid}/items/{id}` | In-app notifications for any role (`recipientId`, `type`, `title`, `body`, `link`, `entityType`, `entityId`, `requestId`, `count`, `read`, `readAt`, `createdAt`, `updatedAt`) |
 | `notificationDeliveries/{id}` | One notification on one outside channel: status, attempts, next try, last error; never the address |
+| `adminAuditLog/{id}` | What an administrator did: `actorId`, `action`, the record, `reason`, `changes` (before and after), `at` — see Admin panel |
 | `rateLimits/{action}_{uid}` | Counters for messages, reports, completion requests and support cases |
 
 Security Rules: `firestore.rules` and `storage.rules`. Full field-level types: `src/lib/firestore/models.ts`.
@@ -696,6 +703,60 @@ same case. The case closes when the job is confirmed, decided complete or cancel
 `completionMedia/` or `supportMedia/`, which no browser can read. They are opened through `/api/bookings/…` and
 `/api/support/…`, which check who is asking every time.
 
+### Admin panel
+
+**Routes.** `/admin/dashboard`, `/admin/technician-applications`, `/admin/technicians`, `/admin/customers`,
+`/admin/requests`, `/admin/jobs`, `/admin/payments`, `/admin/finance`, `/admin/support`, `/admin/reviews`,
+`/admin/reports`, `/admin/delivery`, `/admin/catalogue`, `/admin/audit`, most with a page per record. APIs:
+`POST /api/admin/reports/{transactions|refunds|settlements}` and
+`GET /api/admin/technicians/{uid}/documents/{file}`.
+
+**Access.** Every page, action and API checks for the administrator role on the server, and the functions behind them
+check the caller again.
+
+**Dashboard and dates.** Days are Sri Lankan calendar days and the last day is included in full. Choose a preset or up to
+a year. Sections load and fail separately.
+
+| Figure | How it is counted |
+|---|---|
+| Customers, approved technicians | Accounts now (technicians: approved and not suspended), plus how many joined or were approved in the dates |
+| Applications to decide | New and under review, now |
+| Service requests | Created in the dates, by where they stand now and by booking method. Unanswered requests past their deadline count as expired |
+| Bookings | Active: not completed or cancelled, now. Started, completed, cancelled: by the date it happened |
+| Quotations | Sent, accepted and rejected: by the date it happened. Awaiting a decision: still valid, now |
+| Online checkouts | Opened in the dates, by status now. Cash isn't included |
+| Unresolved cases, recent activity | Now, whatever the dates |
+
+**Finance.** All money figures come from the append-only transaction history and the settlements:
+
+- **Gross customer payments** = confirmed online payments + cash the customer confirmed.
+- **Net customer payments** = gross − refunds confirmed as made − payments reversed by the bank.
+- **Platform revenue** = commission on jobs *settled* in the dates. **Technician earnings** = the rest of what was collected
+  for those jobs. Before a job is settled its money is nobody's earnings, and the page says how much is waiting.
+- Money returned after a job was settled is shown separately. It isn't taken off the commission recorded at settlement.
+- Profit is never shown: payment fees, salaries, tax and other costs aren't recorded in this app.
+- Test and sandbox money never counts when payments are live, and the page and file names say when it isn't real money.
+- More than 5,000 records between the dates is refused with a request for shorter dates, so a total is never partial.
+
+**CSV exports** need a reason, are recorded before the file is sent, and contain customer IDs instead of names or contact
+details. Cells that a spreadsheet would run as a formula are marked as text.
+
+**Private information.** Lists and pages show masked email addresses and mobile numbers, and no street addresses.
+Choosing a reason shows them once, and records it. Certificates and identity documents open one at a time through the
+app, which records each opening. Searching by a full email address or number still works.
+
+**Service catalogue.** New entries start hidden. Hiding a category, subcategory or service needs a reason, and a
+confirmation if open requests or jobs in progress use it. Those carry on and keep the name they were made with. Nothing is
+deleted, and web addresses and IDs never change.
+
+**Audit log.** An entry is saved in the same transaction as the action, so neither exists without the other. It covers
+application decisions, suspensions, cancellations, completion decisions, refunds, price reductions, settlements, support,
+reviews, message reports, catalogue changes, private details opened, exports and admin access. Nothing in the app edits or
+deletes entries, and no browser can read or write them. It starts with Phase 12: earlier decisions aren't in it. Anyone with
+direct access to the Firebase project can still change the database, so keep that access to a few people.
+
+**Not included:** different levels of administrator (every administrator can do everything) and suspending customers.
+
 ## Security model
 
 - The server decides roles from the role collections; the browser's claims are only used by Security Rules.
@@ -705,7 +766,9 @@ same case. The case closes when the job is confirmed, decided complete or cancel
 - Technician profiles can't be written from the browser at all: each profile section has its own
   Server Action that accepts only that section's fields, so a technician can never change their
   verification status, role, ratings or job counts. Rules let a technician read only their own
-  profile and calendar; only admins read everyone's.
+  profile and calendar.
+- An administrator's browser can't read customers, addresses, technicians, applications, request addresses or
+  documents directly. The admin panel gets them from the server, which masks them and records when they are shown.
 - Open requests are readable in the browser only by technicians whose stored profile is approved,
   active and covers the request (Rules read `technicians/{uid}`, not just the token claim).
 - Requests to move a visit (`bookings/{id}/reschedules`) are readable by the booking's two parties
@@ -720,8 +783,8 @@ same case. The case closes when the job is confirmed, decided complete or cancel
   client, administrators included. Pages get them from the server, which decides what each person may see.
 - Every completion, review, moderation, support, refund and price decision is recorded with who made it and when.
 - Technician documents live at `technicianDocuments/{uid}/…` in Storage: uploads only into the
-  uploader's own folder (PDF or image, ≤ 10 MB, verified email); readable by the owner and admins
-  through short-lived signed links.
+  uploader's own folder (PDF or image, ≤ 10 MB, verified email); readable by the owner, and opened by
+  administrators through the app.
 
 ## Design
 

@@ -114,6 +114,11 @@ async function CategoryContent({ params }: PageProps<"/services/[slug]">) {
                             <p className="mt-0.5 text-sm text-muted-foreground">
                               {s.description}
                             </p>
+                            {s.requirements.length > 0 ? (
+                              <p className="mt-1.5 text-sm text-muted-foreground">
+                                <span className="font-medium text-foreground">Have ready:</span> {s.requirements.join("; ")}
+                              </p>
+                            ) : null}
                           </div>
                           <Link
                             href={`${routes.newRequest}?service=${s.id}`}

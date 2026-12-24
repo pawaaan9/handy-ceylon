@@ -3,6 +3,7 @@
 import {
   Bell,
   CalendarDays,
+  ChartNoAxesColumn,
   ClipboardCheck,
   ClipboardList,
   Flag,
@@ -13,6 +14,7 @@ import {
   LifeBuoy,
   Mail,
   MapPin,
+  ScrollText,
   Settings,
   Star,
   UserRound,
@@ -48,6 +50,8 @@ const icons: Record<NavIcon, (props: { className?: string }) => React.ReactEleme
   delivery: (p) => <Mail {...p} aria-hidden="true" />,
   support: (p) => <LifeBuoy {...p} aria-hidden="true" />,
   reviews: (p) => <Star {...p} aria-hidden="true" />,
+  finance: (p) => <ChartNoAxesColumn {...p} aria-hidden="true" />,
+  audit: (p) => <ScrollText {...p} aria-hidden="true" />,
 };
 
 /** Vertical navigation, grouped by section; `tone="dark"` for the navy sidebar, `light` for the mobile sheet. */

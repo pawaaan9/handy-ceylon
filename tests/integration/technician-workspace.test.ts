@@ -284,7 +284,7 @@ describe("suspended technicians", () => {
     await updateTechnicianAbout("tom", aboutInput({ verificationStatus: "approved" }));
     expect(await data("technicians/tom")).toMatchObject({ verificationStatus: "suspended", city: "Peradeniya" });
 
-    await reinstateTechnician(admin, "tom");
+    await reinstateTechnician(admin, { technicianUid: "tom", reason: "The council confirmed the licence." });
     expect(await data("technicians/tom")).toMatchObject({ verificationStatus: "approved", suspension: null });
     expect((await listAvailableRequests("tom")).requests.map((r) => r.id).sort()).toEqual([urgent, visit, online].sort());
     await setAvailability("tom", "online");
@@ -301,7 +301,7 @@ describe("suspended technicians", () => {
     await suspendTechnician(admin, { technicianUid: "tom", reason: "Licence check pending with the council." });
     await expect(runBookingStep(tom, first.bookingId, "start_travel")).rejects.toThrow(/suspended/);
 
-    await reinstateTechnician(admin, "tom");
+    await reinstateTechnician(admin, { technicianUid: "tom", reason: "The council confirmed the licence." });
     await runBookingStep(tom, first.bookingId, "start_travel");
     await runBookingStep(tom, first.bookingId, "arrive");
     await suspendTechnician(admin, { technicianUid: "tom", reason: "Licence check pending with the council." });
@@ -343,7 +343,7 @@ describe("suspended technicians", () => {
     await expect(
       suspendTechnician(user("alice", "customer"), { technicianUid: "tom", reason: "Late for the visit today." }),
     ).rejects.toThrow(/Only administrators/);
-    await expect(reinstateTechnician(user("tom", "technician"), "tom")).rejects.toThrow(/Only administrators/);
+    await expect(reinstateTechnician(user("tom", "technician"), { technicianUid: "tom", reason: "I would like to work again." })).rejects.toThrow(/Only administrators/);
     await expect(suspendTechnician(admin, { technicianUid: "root", reason: "Suspending myself for testing." })).rejects.toThrow(
       /your own/,
     );

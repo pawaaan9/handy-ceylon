@@ -4,6 +4,7 @@ import { addDays, colomboToday } from "@/lib/dates";
 import { canTransition } from "@/lib/state-machine";
 
 import {
+  reinstateTechnicianSchema,
   reviewApplicationSchema,
   suspendTechnicianSchema,
   technicianAboutSchema,
@@ -41,6 +42,19 @@ describe("reviewApplicationSchema", () => {
     expect(reviewApplicationSchema.safeParse({ ...base, requestedInformation: "Upload your NVQ certificate" }).success).toBe(
       true,
     );
+  });
+});
+
+describe("decisions about technicians", () => {
+  it("need a note of what was checked before approving", () => {
+    const base = { applicantUid: "pat", decision: "approved" };
+    expect(issues(reviewApplicationSchema.safeParse(base))).toEqual(["approvalNote"]);
+    expect(reviewApplicationSchema.safeParse({ ...base, approvalNote: "Certificate and identity checked" }).success).toBe(true);
+  });
+
+  it("need a reason to bring someone back, as well as to suspend them", () => {
+    expect(issues(reinstateTechnicianSchema.safeParse({ technicianUid: "tom" }))).toEqual(["reason"]);
+    expect(reinstateTechnicianSchema.safeParse({ technicianUid: "tom", reason: "The council confirmed the licence" }).success).toBe(true);
   });
 });
 

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { cancelBooking, decideQuotation } from "@/features/bookings/server/repository";
-import { listPaymentsPage, summarizePayments } from "@/features/admin/server/queries";
+import { listPaymentsPage, summarizePayments } from "@/features/admin/server/payments";
 import { reportCash, respondToCash } from "@/features/payments/server/cash";
 import { getAdminPaymentRecords, getPaymentView, listEarnings, listOwnAttempts, listPaymentWork } from "@/features/payments/server/queries";
 import { issueRefund, rejectRefundRequest, requestRefund, resolveRefund, resolveReview } from "@/features/payments/server/refunds";

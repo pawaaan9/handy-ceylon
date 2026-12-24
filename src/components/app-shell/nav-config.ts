@@ -18,7 +18,9 @@ export type NavIcon =
   | "reports"
   | "delivery"
   | "support"
-  | "reviews";
+  | "reviews"
+  | "finance"
+  | "audit";
 export type NavBadge = "pendingApplications" | "openReports" | "openCases" | "reportedReviews" | "unreadNotifications";
 /** `section` groups items under a heading; `badge` shows a live count next to the label. */
 export type NavItem = { href: string; label: string; icon: NavIcon; section?: string; badge?: NavBadge };
@@ -81,11 +83,13 @@ export const navByRole: Record<UserRole, NavItem[]> = {
     { href: "/admin/requests", label: "Service requests", icon: "requests", section: "Operations" },
     { href: "/admin/jobs", label: "Jobs", icon: "jobs", section: "Operations" },
     { href: "/admin/payments", label: "Payments", icon: "payments", section: "Operations" },
+    { href: "/admin/finance", label: "Finance", icon: "finance", section: "Operations" },
     { href: "/admin/support", label: "Support cases", icon: "support", section: "Operations", badge: "openCases" },
     { href: "/admin/reviews", label: "Reviews", icon: "reviews", section: "Operations", badge: "reportedReviews" },
     { href: "/admin/reports", label: "Message reports", icon: "reports", section: "Operations", badge: "openReports" },
     { href: "/admin/delivery", label: "Email delivery", icon: "delivery", section: "Operations" },
-    { href: "/admin/catalogue", label: "Service catalogue", icon: "catalogue", section: "Catalogue" },
+    { href: "/admin/catalogue", label: "Service catalogue", icon: "catalogue", section: "Platform" },
+    { href: "/admin/audit", label: "Audit log", icon: "audit", section: "Platform" },
   ],
 };
 

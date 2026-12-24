@@ -92,9 +92,9 @@ describe("open requests for technicians", () => {
 });
 
 describe("technician profiles", () => {
-  it("are readable by their owner and admins only", async () => {
+  it("are readable by their owner only; administrators go through the server", async () => {
     await assertSucceeds(getDoc(doc(as("tom", "technician").firestore(), "technicians/tom")));
-    await assertSucceeds(getDoc(doc(as("root", "admin").firestore(), "technicians/tom")));
+    await assertFails(getDoc(doc(as("root", "admin").firestore(), "technicians/tom")));
     await assertFails(getDoc(doc(as("gary", "technician").firestore(), "technicians/tom")));
     await assertFails(getDoc(doc(as("alice").firestore(), "technicians/tom")));
   });
@@ -117,10 +117,44 @@ describe("technician profiles", () => {
   });
 });
 
+describe("administrators' browsers", () => {
+  it("can't read private records directly, or touch the audit log", async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      const db = ctx.firestore();
+      await setDoc(doc(db, "customers/alice"), { displayName: "Alice", email: "alice@example.com" });
+      await setDoc(doc(db, "customers/alice/addresses/home"), { street: "Temple Road" });
+      await setDoc(doc(db, "adminAuditLog/e1"), { actorId: "root", action: "technician_suspended" });
+    });
+    const root = as("root", "admin").firestore();
+    for (const path of ["customers/alice", "customers/alice/addresses/home", "technicianApplications/pat", "adminAuditLog/e1"]) {
+      await assertFails(getDoc(doc(root, path)));
+    }
+    await assertFails(addDoc(collection(root, "adminAuditLog"), { actorId: "sam", action: "refund_issued" }));
+    await assertFails(updateDoc(doc(root, "adminAuditLog/e1"), { reason: "Changed later" }));
+    await assertFails(deleteDoc(doc(root, "adminAuditLog/e1")));
+    await assertFails(setDoc(doc(root, "admins/mallory"), { accountStatus: "active" }));
+    await assertFails(setDoc(doc(as("alice").firestore(), "admins/alice"), { accountStatus: "active" }));
+    await assertSucceeds(getDoc(doc(as("alice").firestore(), "customers/alice")));
+  });
+});
+
+describe("category pictures in Storage", () => {
+  it("are public, and saved only by the server", async () => {
+    const path = "catalogueImages/plumbing/abc123/1.png";
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await uploadBytes(ref(ctx.storage(), path), pdf, { contentType: "image/png" });
+    });
+    await assertSucceeds(getBytes(ref(env.unauthenticatedContext().storage(), path)));
+    for (const person of [as("alice"), as("tom", "technician"), as("root", "admin")]) {
+      await assertFails(uploadBytes(ref(person.storage(), "catalogueImages/plumbing/abc123/2.png"), pdf, { contentType: "image/png" }));
+    }
+  });
+});
+
 describe("technician calendars", () => {
-  it("are readable by their owner and admins, and written by nobody", async () => {
+  it("are readable by their owner, and written by nobody", async () => {
     await assertSucceeds(getDoc(doc(as("tom", "technician").firestore(), "technicians/tom/calendar/2030-01-02_morning")));
-    await assertSucceeds(getDoc(doc(as("root", "admin").firestore(), "technicians/tom/calendar/2030-01-02_morning")));
+    await assertFails(getDoc(doc(as("root", "admin").firestore(), "technicians/tom/calendar/2030-01-02_morning")));
     await assertFails(getDoc(doc(as("gary", "technician").firestore(), "technicians/tom/calendar/2030-01-02_morning")));
     await assertFails(
       setDoc(doc(as("tom", "technician").firestore(), "technicians/tom/calendar/2030-01-03_morning"), { bookingId: "x" }),
@@ -142,9 +176,9 @@ describe("notifications", () => {
 });
 
 describe("private technician documents in Storage", () => {
-  it("are readable by the owner and admins only", async () => {
+  it("are readable by the owner only; administrators open them through the app, which records it", async () => {
     await assertSucceeds(getBytes(ref(as("tom", "technician").storage(), "technicianDocuments/tom/1-nvq.pdf")));
-    await assertSucceeds(getBytes(ref(as("root", "admin").storage(), "technicianDocuments/tom/1-nvq.pdf")));
+    await assertFails(getBytes(ref(as("root", "admin").storage(), "technicianDocuments/tom/1-nvq.pdf")));
     await assertFails(getBytes(ref(as("gary", "technician").storage(), "technicianDocuments/tom/1-nvq.pdf")));
     await assertFails(getBytes(ref(as("alice").storage(), "technicianDocuments/tom/1-nvq.pdf")));
   });

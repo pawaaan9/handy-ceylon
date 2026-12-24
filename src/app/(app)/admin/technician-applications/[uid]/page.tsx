@@ -1,21 +1,26 @@
-import { ArrowLeft, ExternalLink, FileText } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
 import { PageHeader, Panel, PageSkeleton } from "@/components/app-shell/page-header";
+import { SectionError } from "@/components/app-shell/states";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { ApplicationReviewForm } from "@/features/admin/components/application-review-form";
-import { TechnicianStatusForm } from "@/features/admin/components/technician-status-form";
+import { AuditList } from "@/features/admin/components/audit-list";
+import { ContactReveal } from "@/features/admin/components/contact-reveal";
+import { DocumentList } from "@/features/admin/components/people-ui";
+import { adminLinks } from "@/features/admin/links";
+import { listAuditFor } from "@/features/admin/server/audit";
 import { requireRole } from "@/features/auth/server/dal";
 import { getCategoryNamer } from "@/features/catalogue/server/queries";
 import { ApplicationStatusBadge } from "@/features/technicians/components/application-status-card";
-import { getApplication, getDocumentLinks } from "@/features/technicians/server/applications";
-import { getTechnicianProfileView, signDocumentLinks } from "@/features/technicians/server/workspace";
-import { applicationTransitions, verificationStatusLabels } from "@/features/technicians/types";
-import { formatDate, formatLocalMobile, initials } from "@/lib/format";
+import { getApplication, technicianExists } from "@/features/technicians/server/applications";
+import { documentViews } from "@/features/technicians/server/documents";
+import { applicationTransitions } from "@/features/technicians/types";
+import { formatDate, initials, maskEmail, maskMobile } from "@/lib/format";
 import { nextStatuses } from "@/lib/state-machine";
 
 export const metadata: Metadata = { title: "Review application" };
@@ -32,16 +37,19 @@ async function ApplicationDetailPageContent({
   params,
 }: PageProps<"/admin/technician-applications/[uid]">) {
   const { uid } = await params;
-  await requireRole(["admin"], { from: `/admin/technician-applications/${uid}` });
+  const user = await requireRole(["admin"], { from: `/admin/technician-applications/${uid}` });
+  if (!/^[A-Za-z0-9_-]{1,128}$/.test(uid)) notFound();
   const application = await getApplication(uid);
   if (!application) notFound();
 
-  const [documents, categoryName, technician] = await Promise.all([
-    getDocumentLinks(application.qualificationDocumentPaths),
+  const [categoryName, isTechnician, history] = await Promise.all([
     getCategoryNamer(),
-    getTechnicianProfileView(uid),
+    technicianExists(uid),
+    listAuditFor(user, uid).catch((error) => {
+      console.error("[admin] application history failed", error);
+      return null;
+    }),
   ]);
-  const profileDocuments = technician ? await signDocumentLinks(technician.documents.map((d) => d.path)) : [];
   const allowed = nextStatuses(applicationTransitions, application.applicationStatus, "admin");
 
   return (
@@ -76,8 +84,12 @@ async function ApplicationDetailPageContent({
       ) : null}
 
       {allowed.length > 0 ? (
-        <Panel title="Decision" description="Approval grants the technician role immediately.">
-          <ApplicationReviewForm applicantUid={application.uid} allowed={allowed} />
+        <Panel title="Decision" description="Every decision is recorded with your name and reason.">
+          {uid === user.uid ? (
+            <p className="text-sm text-muted-foreground">This is your own application, so another administrator has to decide it.</p>
+          ) : (
+            <ApplicationReviewForm applicantUid={uid} submission={application.submissionCount} allowed={allowed} />
+          )}
         </Panel>
       ) : application.applicationStatus === "rejected" && application.rejectionReason ? (
         <Panel title="Rejection reason">
@@ -85,57 +97,22 @@ async function ApplicationDetailPageContent({
         </Panel>
       ) : null}
 
-      {technician ? (
-        <Panel
-          title="Technician account"
-          description={`${verificationStatusLabels[technician.verificationStatus]} · profile ${technician.completion.percent}% complete · ${
-            technician.availability === "online" ? "online" : "offline"
-          }`}
-        >
-          <div className="space-y-4">
-            {technician.suspension ? (
-              <p className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-foreground">
-                <span className="font-semibold">Suspended{technician.suspension.at ? ` ${formatDate(technician.suspension.at)}` : ""}:</span>{" "}
-                {technician.suspension.reason}
-              </p>
-            ) : null}
-            <TechnicianStatusForm technicianUid={uid} status={technician.verificationStatus} />
-            {profileDocuments.length > 0 ? (
-              <div className="border-t pt-4">
-                <h3 className="text-sm font-semibold text-foreground">Documents added after approval</h3>
-                <ul className="mt-2 divide-y rounded-lg border">
-                  {profileDocuments.map((doc) => (
-                    <li key={doc.path} className="flex items-center gap-3 px-3 py-2.5 text-sm">
-                      <FileText className="size-4 shrink-0 text-primary" aria-hidden="true" />
-                      <span className="min-w-0 flex-1 truncate">{doc.name}</span>
-                      {doc.url ? (
-                        <a
-                          href={doc.url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 font-medium text-primary hover:underline"
-                        >
-                          Open <ExternalLink className="size-3.5" aria-hidden="true" />
-                        </a>
-                      ) : (
-                        <span className="text-muted-foreground">Unavailable</span>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ) : null}
-          </div>
+      {isTechnician ? (
+        <Panel title="Technician account" description="Approved. Suspensions, jobs and later documents are on the technician's page.">
+          <Button asChild variant="outline" size="lg">
+            <Link href={adminLinks.technician(uid)}>Open the technician&apos;s page</Link>
+          </Button>
         </Panel>
       ) : null}
 
       <div className="grid gap-5 md:grid-cols-2">
-        <Panel title="Contact">
-          <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-3 text-sm">
-            <dt className="text-muted-foreground">Email</dt>
-            <dd className="break-all text-foreground">{application.email}</dd>
-            <dt className="text-muted-foreground">Mobile</dt>
-            <dd className="text-foreground">{formatLocalMobile(application.phoneNumber)}</dd>
+        <Panel title="Contact and area">
+          <ContactReveal
+            type="application"
+            id={uid}
+            contact={{ email: maskEmail(application.email), phoneNumber: maskMobile(application.phoneNumber) }}
+          />
+          <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-4 gap-y-3 border-t pt-4 text-sm">
             <dt className="text-muted-foreground">Based in</dt>
             <dd className="text-foreground">
               {application.city}, {application.district}
@@ -174,30 +151,15 @@ async function ApplicationDetailPageContent({
         ) : null}
       </Panel>
 
-      <Panel title="Documents" description="Links expire after 10 minutes.">
-        {documents.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No documents attached.</p>
+      <Panel title="Documents" description="Private. Each time one is opened, your name is recorded.">
+        <DocumentList documents={documentViews(uid, application.qualificationDocumentPaths, "application")} />
+      </Panel>
+
+      <Panel title="Decision history" description="Every decision on this application, including earlier submissions.">
+        {history === null ? (
+          <SectionError />
         ) : (
-          <ul className="divide-y rounded-lg border">
-            {documents.map((doc) => (
-              <li key={doc.path} className="flex items-center gap-3 px-3 py-2.5 text-sm">
-                <FileText className="size-4 shrink-0 text-primary" aria-hidden="true" />
-                <span className="min-w-0 flex-1 truncate">{doc.name}</span>
-                {doc.url ? (
-                  <a
-                    href={doc.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 font-medium text-primary hover:underline"
-                  >
-                    Open <ExternalLink className="size-3.5" aria-hidden="true" />
-                  </a>
-                ) : (
-                  <span className="text-muted-foreground">Unavailable</span>
-                )}
-              </li>
-            ))}
-          </ul>
+          <AuditList entries={history} empty="Nothing recorded. Decisions made before the audit log was added aren't listed." />
         )}
       </Panel>
     </div>

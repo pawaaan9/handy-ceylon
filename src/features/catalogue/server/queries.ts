@@ -3,7 +3,7 @@ import "server-only";
 import { cacheLife, cacheTag } from "next/cache";
 
 import type { CatalogueResult } from "../types";
-import { loadActiveCatalogue } from "./repository";
+import { loadActiveCatalogue, loadCategoryNames } from "./repository";
 
 export const CATALOGUE_CACHE_TAG = "service-catalogue";
 
@@ -47,9 +47,22 @@ export async function getCatalogue(): Promise<CatalogueResult> {
   }
 }
 
-/** id → display name for stored category ids; unknown ids fall back to the id. */
+async function getCategoryNames(): Promise<Record<string, string>> {
+  "use cache";
+  cacheTag(CATALOGUE_CACHE_TAG);
+  try {
+    const names = await loadCategoryNames();
+    cacheLife({ stale: 300, revalidate: 900, expire: 86_400 });
+    return names;
+  } catch (error) {
+    reportLoadFailure(error);
+    cacheLife("seconds");
+    return {};
+  }
+}
+
+/** id → display name for stored category ids, hidden ones included; unknown ids fall back to the id. */
 export async function getCategoryNamer(): Promise<(id: string) => string> {
-  const result = await getCatalogue();
-  const names = new Map(result.status === "ok" ? result.catalogue.categories.map((c) => [c.id, c.name]) : []);
-  return (id) => names.get(id) ?? id;
+  const names = await getCategoryNames();
+  return (id) => names[id] ?? id;
 }

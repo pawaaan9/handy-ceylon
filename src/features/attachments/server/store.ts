@@ -62,6 +62,16 @@ async function firstBytes(file: StorageFile): Promise<Uint8Array> {
   return bytes;
 }
 
+/** A file already in storage, described by what its first bytes show. Null if it's gone or isn't an approved type. */
+export async function inspectFile(storagePath: string, name: string): Promise<StoredFile | null> {
+  const file = adminStorage().bucket().file(storagePath);
+  if (!(await file.exists())[0]) return null;
+  const [metadata] = await file.getMetadata();
+  const sizeBytes = Number(metadata.size ?? 0);
+  const contentType = sizeBytes > 0 ? sniffAttachmentType(await firstBytes(file)) : null;
+  return contentType ? { storagePath, name: cleanName(name) || "file", contentType, sizeBytes } : null;
+}
+
 /** Best effort: a leftover file is never reachable without a record that names it. */
 const deleteFolder = (prefix: string) =>
   adminStorage()
@@ -100,8 +110,12 @@ function downloadName(a: Pick<StoredFile, "name" | "contentType">): string {
 const NO_STORE = { "Cache-Control": "no-store" };
 export const loginToSeeFile = () => new Response("Log in to see this file", { status: 401, headers: NO_STORE });
 
-/** Sends a stored file, or the same 404 whether it is missing or not theirs. Check access before calling. */
-export function fileResponse(stored: StoredFile | null): Response {
+/**
+ * Sends a stored file, or the same 404 whether it is missing or not theirs.
+ * Check access before calling. `keep: false` stops the browser keeping a
+ * copy, for files where every opening is recorded.
+ */
+export function fileResponse(stored: StoredFile | null, { keep = true }: { keep?: boolean } = {}): Response {
   if (!stored) return new Response("Not found", { status: 404, headers: NO_STORE });
   const name = downloadName(stored);
   const fallback = name.replace(/[^\w. -]/g, "_");
@@ -114,7 +128,7 @@ export function fileResponse(stored: StoredFile | null): Response {
       // Never let the browser treat an upload as a page.
       "X-Content-Type-Options": "nosniff",
       "Content-Security-Policy": "default-src 'none'; sandbox",
-      "Cache-Control": "private, max-age=300",
+      "Cache-Control": keep ? "private, max-age=300" : "no-store",
     },
   });
 }

@@ -39,6 +39,8 @@ export const collections = {
   messageBlocks: "messageBlocks",
   conversationAccessLog: "conversationAccessLog",
   rateLimits: "rateLimits",
+  /** adminAuditLog/{id} — every sensitive thing an administrator did. Only ever added to. */
+  adminAuditLog: "adminAuditLog",
 } as const;
 
 /** Fixed document ids inside subcollections. */
@@ -95,6 +97,8 @@ export const storagePaths = {
   completionMediaPrefix: (bookingId: string, completionId: string) => `completionMedia/${bookingId}/${completionId}/`,
   /** Server-owned files of one support case entry. */
   supportMediaPrefix: (eventId: string) => `supportMedia/${eventId}/`,
+  /** Server-owned category pictures. */
+  catalogueImagePrefix: (categoryId: string, imageId: string) => `catalogueImages/${categoryId}/${imageId}/`,
 } as const;
 
 import type { UserRole } from "@/features/auth/roles";

@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import { parseAdminJobFilters, parseAdminRequestFilters } from "@/features/admin/filters";
 import { countAdminJobs, countAdminRequests, getAdminRequestDetail, listAdminJobs, listAdminRequests } from "@/features/admin/server/operations";
-import { listCustomersPage, listTechniciansPage } from "@/features/admin/server/queries";
+import { listCustomersPage, listTechniciansPage } from "@/features/admin/server/people";
 import { submitVisitOfferSchema } from "@/features/bookings/schemas";
 import { acceptUrgentRequest, cancelBooking } from "@/features/bookings/server/repository";
 import { submitVisitOffer } from "@/features/bookings/server/quotes";
@@ -132,8 +132,8 @@ describe("Admin oversight", () => {
       await expect(listAdminJobs(actor, parseAdminJobFilters({}), first)).rejects.toThrow(/Only administrators/);
       await expect(getAdminRequestDetail(actor, visitId)).rejects.toThrow(/Only administrators/);
       await expect(countAdminRequests(actor)).rejects.toThrow(/Only administrators/);
-      await expect(listCustomersPage(actor, "all", first)).rejects.toThrow(/Only administrators/);
-      await expect(listTechniciansPage(actor, "all", first)).rejects.toThrow(/Only administrators/);
+      await expect(listCustomersPage(actor, { status: "all", q: null, rawQ: null }, first)).rejects.toThrow(/Only administrators/);
+      await expect(listTechniciansPage(actor, { status: "all", q: null, rawQ: null }, first)).rejects.toThrow(/Only administrators/);
     }
   });
 
@@ -163,13 +163,15 @@ describe("Admin oversight", () => {
     expect(await countAdminJobs(admin)).toEqual({ all: 1, active: 0, completed: 0, cancelled: 1 });
   });
 
-  it("shows a request's private details, history and every response", async () => {
+  it("shows a request's history and every response, without private details", async () => {
     const { visitId, alice } = await seedOperations();
     const detail = (await getAdminRequestDetail(admin, visitId))!;
-    expect(detail.request.address).toMatchObject({ city: "Kandy" });
-    expect(detail.request.accessInstructions).toBe("Side gate");
+    // The address, access notes and full contact details need a recorded reason (see admin-people.test.ts).
+    expect(detail.request).not.toHaveProperty("address");
+    expect(detail.request).not.toHaveProperty("accessInstructions");
+    expect(JSON.stringify(detail)).not.toMatch(/alice@example\.com|771234567|Temple Road|Side gate/);
     expect(detail.request.history[0]).toMatchObject({ from: null, to: "open" });
-    expect(detail.customer).toMatchObject({ uid: alice.uid, name: "Nimal Perera", email: "alice@example.com" });
+    expect(detail.customer).toMatchObject({ uid: alice.uid, name: "Nimal Perera", contact: { email: "a•••@example.com", phoneNumber: "077 ••• ••67" } });
     expect(detail.offers).toEqual([
       expect.objectContaining({ technicianId: "tom", technicianName: "Tom Jayasuriya", status: "pending", inspectionFeeLkr: 800, message: "Can come early" }),
     ]);

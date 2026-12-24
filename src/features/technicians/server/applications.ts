@@ -2,6 +2,10 @@ import "server-only";
 
 import { FieldValue, type Timestamp } from "firebase-admin/firestore";
 
+import { looksLikeId, matchesSearch, phoneForms } from "@/features/admin/filters";
+import { adminLinks } from "@/features/admin/links";
+import { assertAdmin, type AdminActor } from "@/features/admin/server/actor";
+import { recordAudit } from "@/features/admin/server/audit";
 import { setRoleClaim } from "@/features/auth/server/claims";
 import { assertActiveCategoryIds } from "@/features/catalogue/server/repository";
 import type { CurrentUser } from "@/features/auth/server/dal";
@@ -53,6 +57,9 @@ export async function getApplication(uid: string): Promise<TechnicianApplication
   const snap = await applicationsRef().doc(uid).get();
   return snap.exists ? toView(snap.data() as TechnicianApplicationDoc) : null;
 }
+
+export const technicianExists = async (uid: string): Promise<boolean> =>
+  (await adminDb().collection(collections.technicians).doc(uid).get()).exists;
 
 /** Each document must be the uploader's own file, of an allowed type and size. */
 export async function verifyDocuments(uid: string, paths: string[]): Promise<string[]> {
@@ -200,6 +207,9 @@ export async function reviewApplication(
     const [appSnap, customerSnap, techSnap, adminSnap] = await tx.getAll(appRef, customerRef, techRef, adminRef);
     if (!appSnap.exists) throw new UserFacingError("Application not found.");
     const app = appSnap.data() as TechnicianApplicationDoc;
+    if (input.submission !== undefined && input.submission !== app.submissionCount) {
+      throw new UserFacingError("This application was sent again after you opened it. Refresh and check the new version.");
+    }
     assertTransition(applicationTransitions, app.applicationStatus, input.decision, "admin");
 
     const now = FieldValue.serverTimestamp();
@@ -210,6 +220,21 @@ export async function reviewApplication(
       rejectionReason: input.decision === "rejected" ? input.rejectionReason ?? null : null,
       requestedInformation: input.decision === "info_requested" ? input.requestedInformation ?? null : null,
       updatedAt: now,
+    });
+    // Each decision replaces the one before on the application itself; the log keeps them all.
+    recordAudit(tx, reviewer, {
+      action: `application_${input.decision}`,
+      target: { type: "application", id: input.applicantUid, label: app.displayName, link: adminLinks.application(input.applicantUid) },
+      reason:
+        input.decision === "rejected"
+          ? input.rejectionReason
+          : input.decision === "info_requested"
+            ? input.requestedInformation
+            : input.approvalNote,
+      changes: [
+        { field: "Status", from: applicationStatusLabels[app.applicationStatus], to: applicationStatusLabels[input.decision] },
+        { field: "Submission", from: null, to: `#${app.submissionCount}` },
+      ],
     });
 
     if (input.decision !== "approved") {
@@ -292,23 +317,39 @@ export async function reviewApplication(
   }
 }
 
-/** Applications in one status, newest submission first, a page at a time. Admins only. */
+export type ApplicationFilters = { status: TechnicianApplicationStatus | null; q: string | null; rawQ: string | null };
+const SEARCH_SCAN_LIMIT = 1_000;
+
+/** Applications, newest submission first, a page at a time. Every word of a search must match. */
 export async function listApplications(
-  admin: Pick<CurrentUser, "role">,
-  status: TechnicianApplicationStatus,
+  actor: AdminActor,
+  filters: ApplicationFilters,
   page: PageRequest,
   pageSize = PAGE_SIZE,
 ): Promise<Page<TechnicianApplicationView>> {
-  if (admin.role !== "admin") throw new AuthError("Only administrators can review applications.", 403);
+  assertAdmin(actor);
+  if (!page.after && looksLikeId(filters.q, filters.rawQ)) {
+    const found = await getApplication(filters.rawQ!);
+    if (found) return { items: [found], nextAfter: null, partial: false };
+  }
+  const query = filters.status ? applicationsRef().where("applicationStatus", "==", filters.status) : applicationsRef();
   return scanPage({
-    query: applicationsRef().where("applicationStatus", "==", status).orderBy("submittedAt", "desc"),
+    query: query.orderBy("submittedAt", "desc"),
     after: await resolveCursor(applicationsRef(), page.after),
     pageSize,
-    keep: (docs) => docs.map((d) => toView(d.data() as TechnicianApplicationDoc)),
+    batchSize: filters.q ? 100 : undefined,
+    maxScan: filters.q ? SEARCH_SCAN_LIMIT : undefined,
+    keep: (docs) =>
+      docs.map((d) => {
+        const a = d.data() as TechnicianApplicationDoc;
+        const text = [d.id, a.displayName, a.email, ...phoneForms(a.phoneNumber), a.city, a.district, ...a.skills];
+        return matchesSearch(text, filters.q) ? toView(a) : null;
+      }),
   });
 }
 
-export async function countApplicationsByStatus(): Promise<Record<TechnicianApplicationStatus, number>> {
+export async function countApplicationsByStatus(actor: AdminActor): Promise<Record<TechnicianApplicationStatus, number>> {
+  assertAdmin(actor);
   const counts = await Promise.all(
     technicianApplicationStatuses.map(async (status) => {
       const agg = await applicationsRef().where("applicationStatus", "==", status).count().get();
@@ -316,25 +357,4 @@ export async function countApplicationsByStatus(): Promise<Record<TechnicianAppl
     }),
   );
   return Object.fromEntries(counts) as Record<TechnicianApplicationStatus, number>;
-}
-
-/** Short-lived links so admins can open private documents. */
-export async function getDocumentLinks(
-  paths: string[],
-): Promise<{ path: string; name: string; url: string | null }[]> {
-  const bucket = adminStorage().bucket();
-  return Promise.all(
-    paths.map(async (path) => {
-      const name = path.split("/").pop()?.replace(/^\d+-/, "") ?? path;
-      try {
-        const [url] = await bucket.file(path).getSignedUrl({
-          action: "read",
-          expires: Date.now() + 10 * 60 * 1000,
-        });
-        return { path, name, url };
-      } catch {
-        return { path, name, url: null };
-      }
-    }),
-  );
 }

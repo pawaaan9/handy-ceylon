@@ -29,6 +29,7 @@ export function EvidenceForm({
   intro,
   tone = "default",
   doneBase,
+  photosOnly = false,
 }: {
   action: (values: unknown) => Promise<ActionResult<{ id: string } | undefined>>;
   uid: string;
@@ -43,6 +44,8 @@ export function EvidenceForm({
   tone?: "default" | "outline";
   /** Where to go afterwards: the new record's id is added to it. */
   doneBase?: string;
+  /** Asks for a photo instead of offering to attach files. */
+  photosOnly?: boolean;
 }) {
   const router = useRouter();
   const formId = useId();
@@ -51,7 +54,7 @@ export function EvidenceForm({
   const [submissionKey, setSubmissionKey] = useState(() => crypto.randomUUID());
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
-  const uploads = useUploads({ draftPrefix: storagePaths.evidenceDraftPrefix(uid, submissionKey), max: maxFiles });
+  const uploads = useUploads({ draftPrefix: storagePaths.evidenceDraftPrefix(uid, submissionKey), max: maxFiles, photosOnly });
 
   function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -91,9 +94,9 @@ export function EvidenceForm({
       <div className="space-y-2">
         <div className="flex flex-wrap items-center gap-3">
           <AttachButton uploads={uploads} disabled={pending}>
-            Add photos or PDFs
+            {photosOnly ? "Choose a photo" : "Add photos or PDFs"}
           </AttachButton>
-          <span className="text-sm text-muted-foreground">Optional. Up to {maxFiles} files, 10 MB each.</span>
+          <span className="text-sm text-muted-foreground">{photosOnly ? "JPG, PNG or WebP, up to 10 MB." : `Optional. Up to ${maxFiles} files, 10 MB each.`}</span>
         </div>
         <UploadList uploads={uploads} disabled={pending} />
       </div>

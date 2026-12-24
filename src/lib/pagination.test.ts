@@ -13,6 +13,8 @@ describe("parsePageRequest", () => {
 
   it("treats a malformed cursor as the first page", () => {
     expect(parsePageRequest({ after: "../etc/passwd" })).toEqual({ after: null, trail: [] });
+    expect(parsePageRequest({ after: "job~entry~more" })).toEqual({ after: null, trail: [] });
+    expect(parsePageRequest({ after: "job1~payment_9" })).toEqual({ after: "job1~payment_9", trail: [] });
     expect(parsePageRequest({ after: "x".repeat(200) })).toEqual({ after: null, trail: [] });
   });
 

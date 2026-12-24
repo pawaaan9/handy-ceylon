@@ -4,6 +4,7 @@
 // Safe by design:
 //   • Idempotent upserts — run it as often as you like.
 //   • Never deletes documents.
+//   • Leaves entries edited in the admin panel exactly as they are.
 //   • Never re-activates something an admin switched off: `active` is only
 //     set when a document is first created.
 //   • --dry-run prints what would change without writing.
@@ -76,6 +77,7 @@ console.log(
 async function upsert(collection, id, buildFields) {
   const ref = db.collection(collection).doc(id);
   const snap = await ref.get();
+  if (snap.get("editedBy")) return "keep";
   if (dryRun) return snap.exists ? "update" : "create";
   await ref.set(
     {
@@ -88,7 +90,7 @@ async function upsert(collection, id, buildFields) {
   return snap.exists ? "update" : "create";
 }
 
-const tally = { create: 0, update: 0 };
+const tally = { create: 0, update: 0, keep: 0 };
 for (const c of categories) {
   const result = await upsert("serviceCategories", c.id, (snap) => ({
     slug: c.id,
@@ -121,7 +123,8 @@ for (const s of services) {
 
 console.log(
   `${dryRun ? "Would create" : "Created"} ${tally.create}, ${dryRun ? "would update" : "updated"} ${tally.update} ` +
-    `(${categories.length} categories, ${services.length} services). Nothing was deleted.`,
+    `(${categories.length} categories, ${services.length} services). ` +
+    `${tally.keep} edited in the admin panel ${tally.keep === 1 ? "is" : "are"} left alone. Nothing was deleted.`,
 );
 if (!dryRun) {
   console.log("Pages refresh within 15 minutes, or immediately via Admin → Refresh catalogue.");

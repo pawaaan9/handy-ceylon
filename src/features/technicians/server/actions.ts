@@ -105,7 +105,7 @@ export async function suspendTechnicianAction(values: unknown): Promise<ActionRe
 export async function reinstateTechnicianAction(values: unknown): Promise<ActionResult> {
   return runAction(async () => {
     const admin = await requireActionUser(["admin"]);
-    await reinstateTechnician(admin, reinstateTechnicianSchema.parse(values).technicianUid);
+    await reinstateTechnician(admin, reinstateTechnicianSchema.parse(values));
     revalidatePath("/admin", "layout");
     return undefined;
   });

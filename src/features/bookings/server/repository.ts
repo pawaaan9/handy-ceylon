@@ -19,6 +19,7 @@ import { keyedId } from "@/lib/keyed-id";
 import { resolveCursor, scanPage } from "@/lib/firestore/paging";
 import { PAGE_SIZE, type Page, type PageRequest } from "@/lib/pagination";
 
+import { jobTarget, recordAudit } from "@/features/admin/server/audit";
 import { notify } from "@/features/notifications/server/notify";
 
 import {
@@ -890,6 +891,17 @@ export async function cancelBooking(actor: Actor, input: CancelBookingInput): Pr
       reason: input.reason,
       outcome,
     });
+    if (actor.role === "admin") {
+      recordAudit(tx, actor, {
+        action: "job_cancelled",
+        target: jobTarget(input.bookingId, booking.summary.title),
+        reason: input.reason,
+        changes: [
+          { field: "Status", from: bookingStatusLabels[booking.status], to: bookingStatusLabels.cancelled },
+          ...(outcome.inspectionFeeDue ? [{ field: "Visit fee due", from: null, to: formatLkr(booking.inspectionFeeLkr) }] : []),
+        ],
+      });
+    }
     return outcome;
   });
 }

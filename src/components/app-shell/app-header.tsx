@@ -44,7 +44,7 @@ const navBadges = cache(async (user: CurrentUser | null): Promise<Partial<Record
   try {
     const [unreadNotifications, applications, openReports, openCases, reportedReviews] = await Promise.all([
       countUnreadNotifications(user.uid),
-      user.role === "admin" ? countApplicationsByStatus() : null,
+      user.role === "admin" ? countApplicationsByStatus(user) : null,
       user.role === "admin" ? countOpenReports(user) : 0,
       user.role === "admin" ? countOpenCases(user) : 0,
       user.role === "admin" ? countReportedReviews(user) : 0,

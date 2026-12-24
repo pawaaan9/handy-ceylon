@@ -3,6 +3,7 @@ import "server-only";
 import { FieldValue, type DocumentSnapshot, type Transaction } from "firebase-admin/firestore";
 
 import { assertAdmin, type AdminActor } from "@/features/admin/server/actor";
+import { jobTarget, recordAudit } from "@/features/admin/server/audit";
 import { saveWithUploads } from "@/features/attachments/server/store";
 import type { CurrentUser } from "@/features/auth/server/dal";
 import { notify, notifyAdmins } from "@/features/notifications/server/notify";
@@ -26,6 +27,7 @@ import { keyedId } from "@/lib/keyed-id";
 import { countAgainstLimit, rateLimitRef } from "@/lib/rate-limit";
 
 import type { CompletionOnlyInput, DecideCompletionInput, DisputeCompletionInput, RequestCompletionInput } from "../schemas";
+import { bookingStatusLabels } from "../types";
 import { decideCompletionRecord, readCompletion, type CompletionReads } from "./completion-records";
 import { cancelBooking } from "./repository";
 import {
@@ -326,6 +328,12 @@ export async function decideCompletion(actor: AdminActor, input: DecideCompletio
         addCaseEvent(tx, reads.caseId, admin, { type: "completion", body: `The technician was asked to carry on with the work. ${note}` });
       }
     }
+    recordAudit(tx, actor, {
+      action: to === "completed" ? "job_completed" : "job_sent_back",
+      target: jobTarget(bookingId, booking.summary.title),
+      reason: note,
+      changes: [{ field: "Status", from: bookingStatusLabels[booking.status], to: bookingStatusLabels[to] }],
+    });
     const title = to === "completed" ? "Handy Ceylon decided the job is complete" : "Handy Ceylon asked for more work on the job";
     const body = `${booking.summary.title}: ${note}`;
     notify(tx, booking.customerId, {

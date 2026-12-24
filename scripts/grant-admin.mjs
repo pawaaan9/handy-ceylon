@@ -23,7 +23,7 @@ import { createInterface } from "node:readline";
 const args = process.argv.slice(2);
 const nameIndex = args.indexOf("--name");
 const displayNameArg = nameIndex >= 0 ? args[nameIndex + 1] : undefined;
-const email = args.find((a, i) => !a.startsWith("--") && i !== nameIndex + 1);
+const email = args.find((a, i) => !a.startsWith("--") && !(nameIndex >= 0 && i === nameIndex + 1));
 const revoke = args.includes("--revoke");
 const create = args.includes("--create");
 
@@ -110,6 +110,20 @@ if (!revoke && !user.emailVerified) {
   process.exit(1);
 }
 
+/** Saved together with the change, so an administrator never appears or goes without an entry in the audit log. */
+const record = (batch, action) =>
+  batch.create(db.collection("adminAuditLog").doc(), {
+    actorId: "grant-admin-script",
+    action,
+    targetType: "admin",
+    targetId: user.uid,
+    targetLabel: user.displayName ?? user.email ?? user.uid,
+    link: null,
+    reason: null,
+    changes: [],
+    at: FieldValue.serverTimestamp(),
+  });
+
 const adminRef = db.collection("admins").doc(user.uid);
 const adminSnap = await adminRef.get();
 
@@ -118,7 +132,10 @@ if (revoke) {
     console.error(`${email} is not an administrator.`);
     process.exit(1);
   }
-  await adminRef.delete();
+  const batch = db.batch();
+  record(batch, "admin_revoked");
+  batch.delete(adminRef);
+  await batch.commit();
   // Fall back to the next role collection that still holds this uid.
   const [technician, customer] = await db.getAll(
     db.collection("technicians").doc(user.uid),
@@ -132,7 +149,10 @@ if (revoke) {
 } else {
   // Reuse contact details from an existing customer record if there is one.
   const customer = await db.collection("customers").doc(user.uid).get();
-  await adminRef.set(
+  const batch = db.batch();
+  record(batch, "admin_granted");
+  batch.set(
+    adminRef,
     {
       uid: user.uid,
       accountStatus: "active",
@@ -148,6 +168,7 @@ if (revoke) {
     },
     { merge: true },
   );
+  await batch.commit();
   // The claim serves Security Rules; the admins collection is authoritative.
   await auth.setCustomUserClaims(user.uid, { ...user.customClaims, role: "admin" });
 }

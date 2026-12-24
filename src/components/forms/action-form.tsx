@@ -17,12 +17,13 @@ import { cn } from "@/lib/utils";
 export type ActionField = {
   name: string;
   label: string;
-  type?: "text" | "rupees" | "textarea" | "select" | "rating";
+  type?: "text" | "rupees" | "number" | "textarea" | "select" | "rating" | "checkbox";
   description?: string;
   defaultValue?: string;
   placeholder?: string;
   /** Longest text accepted, for textareas. */
   maxLength?: number;
+  rows?: number;
   /** Choices of a select, or the meaning of each star of a rating. */
   options?: { value: string; label: string }[];
 };
@@ -95,7 +96,7 @@ export function ActionForm({
     <form onSubmit={submit} className="w-full space-y-3 rounded-lg border p-4" noValidate>
       {intro ? <div className="text-sm text-muted-foreground">{intro}</div> : null}
       <ActionFields formId={formId} fields={fields} errors={fieldErrors} />
-      {error ? <FormAlert tone="error">{error}</FormAlert> : null}
+      {error && !Object.values(fieldErrors).includes(error) ? <FormAlert tone="error">{error}</FormAlert> : null}
       <div className="flex flex-wrap gap-2">
         <Button type="submit" size="lg" variant={tone === "destructive" ? "destructive" : "default"} disabled={pending}>
           {pending ? <Spinner data-icon="inline-start" aria-hidden="true" /> : null}
@@ -116,11 +117,22 @@ export function ActionFields({ formId, fields, errors }: { formId: string; field
     const invalid = Boolean(errors[f.name]);
     const common = { id, name: f.name, defaultValue: f.defaultValue, "aria-invalid": invalid };
     if (f.type === "rating") return <RatingField key={f.name} id={id} field={f} error={errors[f.name]} />;
+    if (f.type === "checkbox") {
+      return (
+        <div key={f.name}>
+          <label htmlFor={id} className="flex items-start gap-2.5 text-sm text-foreground">
+            <input id={id} type="checkbox" name={f.name} value="yes" aria-invalid={invalid} className="mt-0.5 size-4 shrink-0 accent-primary" />
+            {f.label}
+          </label>
+          {invalid ? <FieldError>{errors[f.name]}</FieldError> : null}
+        </div>
+      );
+    }
     return (
       <Field key={f.name} data-invalid={invalid}>
         <FieldLabel htmlFor={id}>{f.label}</FieldLabel>
         {f.type === "textarea" ? (
-          <Textarea {...common} rows={3} maxLength={f.maxLength ?? 500} placeholder={f.placeholder} />
+          <Textarea {...common} rows={f.rows ?? 3} maxLength={f.maxLength ?? 500} placeholder={f.placeholder} />
         ) : f.type === "select" ? (
           <NativeSelect {...common}>
             {f.options?.map((o) => (
@@ -130,7 +142,7 @@ export function ActionFields({ formId, fields, errors }: { formId: string; field
             ))}
           </NativeSelect>
         ) : (
-          <Input {...common} type="text" inputMode={f.type === "rupees" ? "numeric" : undefined} autoComplete="off" placeholder={f.placeholder} />
+          <Input {...common} type="text" inputMode={f.type === "rupees" || f.type === "number" ? "numeric" : undefined} autoComplete="off" placeholder={f.placeholder} />
         )}
         {f.description ? <FieldDescription>{f.description}</FieldDescription> : null}
         {invalid ? <FieldError>{errors[f.name]}</FieldError> : null}

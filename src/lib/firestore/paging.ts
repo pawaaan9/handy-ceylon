@@ -18,6 +18,7 @@ export async function scanPage<T>({
   pageSize = PAGE_SIZE,
   batchSize,
   maxScan = 600,
+  cursorOf = (doc) => doc.id,
 }: {
   query: Query;
   after: DocumentSnapshot | null;
@@ -26,10 +27,12 @@ export async function scanPage<T>({
   pageSize?: number;
   batchSize?: number;
   maxScan?: number;
+  /** What names a document in the URL. A collection group needs more than the id. */
+  cursorOf?: (doc: QueryDocumentSnapshot) => string;
 }): Promise<Page<T>> {
   const batch = Math.max(batchSize ?? pageSize + 1, 1);
   const items: T[] = [];
-  let lastKeptId: string | null = null;
+  let lastKept: string | null = null;
   let cursor = after;
   let scanned = 0;
 
@@ -39,15 +42,16 @@ export async function scanPage<T>({
     for (let i = 0; i < snap.docs.length; i++) {
       const item = mapped[i];
       if (item === null || item === undefined) continue;
-      if (items.length === pageSize) return { items, nextAfter: lastKeptId, partial: false };
+      if (items.length === pageSize) return { items, nextAfter: lastKept, partial: false };
       items.push(item);
-      lastKeptId = snap.docs[i].id;
+      lastKept = cursorOf(snap.docs[i]);
     }
     scanned += snap.docs.length;
     if (snap.docs.length < batch) return { items, nextAfter: null, partial: false };
-    cursor = snap.docs[snap.docs.length - 1];
+    const last = snap.docs[snap.docs.length - 1];
+    cursor = last;
     if (scanned >= maxScan) {
-      return { items, nextAfter: cursor.id, partial: items.length < pageSize };
+      return { items, nextAfter: cursorOf(last), partial: items.length < pageSize };
     }
   }
 }

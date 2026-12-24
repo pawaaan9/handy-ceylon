@@ -2,7 +2,9 @@ import "server-only";
 
 import { FieldValue, type Query } from "firebase-admin/firestore";
 
+import { adminLinks } from "@/features/admin/links";
 import { assertAdmin, type AdminActor } from "@/features/admin/server/actor";
+import { recordAudit } from "@/features/admin/server/audit";
 import { customerLinks, iso, refs } from "@/features/bookings/server/shared";
 import { notify, notifyAdmins } from "@/features/notifications/server/notify";
 import { adminDb } from "@/lib/firebase/admin";
@@ -108,6 +110,11 @@ export async function moderateReview(actor: AdminActor, input: ModerateReviewInp
       comment: review.comment,
       actorId: actor.uid,
       actorRole: "admin",
+      reason,
+    });
+    recordAudit(tx, actor, {
+      action: changed ? (to === "hidden" ? "review_hidden" : "review_restored") : "review_kept",
+      target: { type: "review", id: reviewId, label: `${review.rating}-star review of ${review.serviceName}`, link: adminLinks.review(reviewId) },
       reason,
     });
     if (changed) {
