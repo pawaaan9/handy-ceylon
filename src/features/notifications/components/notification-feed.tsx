@@ -24,7 +24,7 @@ export function NotificationFeed({
           {notifications.map((n) => (
             <li key={n.id} className="flex gap-3 text-sm">
               <span
-                className={cn("mt-1.5 size-2 shrink-0 rounded-full", n.read ? "bg-muted-foreground/30" : "bg-urgent")}
+                className={cn("mt-1.5 size-2 shrink-0 rounded-[2px]", n.read ? "bg-muted-foreground/30" : "bg-urgent")}
                 aria-hidden="true"
               />
               <div className="min-w-0">

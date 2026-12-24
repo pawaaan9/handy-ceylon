@@ -101,7 +101,7 @@ async function Content({ searchParams }: PageProps<"/customer/technicians/compar
           </p>
         </EmptyState>
       ) : (
-        <TableScroll label="Technicians compared side by side" className="rounded-xl border bg-card">
+        <TableScroll label="Technicians compared side by side" className="rounded-lg border bg-card">
           <table className="w-full min-w-[40rem] text-left text-sm">
             <caption className="sr-only">Technicians compared side by side</caption>
             <thead>

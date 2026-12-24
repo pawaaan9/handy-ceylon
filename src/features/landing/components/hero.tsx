@@ -39,19 +39,19 @@ export function Hero() {
 
       <Container className="relative grid flex-1 items-center gap-12 py-12 sm:py-16 lg:grid-cols-[1.15fr_1fr] lg:gap-14 lg:py-8">
         <div className="min-w-0">
-          <p className="inline-flex items-center gap-2 rounded-full border bg-background py-1 pr-3 pl-1 text-sm font-medium text-muted-foreground">
-            <span className="rounded-full bg-brand-soft px-2 py-0.5 text-xs font-semibold text-primary">Sri Lanka</span>
+          <p className="inline-flex items-center gap-2 rounded-md border bg-background py-1 pr-3 pl-1 text-xs font-medium sm:text-sm text-muted-foreground">
+            <span className="shrink-0 rounded-sm bg-brand-soft px-2 py-0.5 text-xs font-semibold text-primary">Sri Lanka</span>
             Home services, booked with confidence
           </p>
 
           <h1
             id="hero-title"
-            className="mt-5 text-[2.4rem] leading-[1.08] font-bold text-foreground sm:text-5xl lg:text-[2.75rem] xl:text-[3.1rem]"
+            className="mt-5 text-4xl leading-[1.12] font-semibold text-foreground sm:text-5xl lg:text-4xl xl:text-[2.6rem]"
           >
             Reliable Home Services,{" "}
             <span className="text-primary lg:block">Right When You Need Them.</span>
           </h1>
-          <p className="mt-4 max-w-xl text-lg leading-relaxed text-muted-foreground">
+          <p className="mt-4 max-w-xl text-base leading-relaxed text-muted-foreground">
             Find trusted technicians across Sri Lanka, get quotations, and book home repairs with confidence.
           </p>
 
@@ -59,7 +59,7 @@ export function Hero() {
             action={routes.services}
             method="get"
             role="search"
-            className="mt-7 flex max-w-xl items-center gap-2 rounded-2xl border bg-card p-2 shadow-[0_12px_32px_-20px_rgb(15_23_42/0.45)] focus-within:border-primary/50"
+            className="mt-7 flex max-w-xl items-center gap-2 rounded-lg border bg-card p-2 focus-within:border-primary/50"
           >
             <label htmlFor="hero-search" className="sr-only">
               What do you need help with?
@@ -101,7 +101,7 @@ export function Hero() {
 
         <figure className="relative mx-auto w-full max-w-xl lg:max-w-none">
           <div className="grid h-[26rem] grid-cols-[1.5fr_1fr] grid-rows-2 gap-3 sm:h-[32rem] sm:gap-4 lg:h-[min(36rem,calc(100svh-17rem))]">
-            <div className="relative row-span-2 overflow-hidden rounded-[1.75rem] bg-muted">
+            <div className="relative row-span-2 overflow-hidden rounded-lg bg-muted">
               <Image
                 src={photos.electricianAtWork.src}
                 alt={photos.electricianAtWork.alt}
@@ -112,7 +112,7 @@ export function Hero() {
                 className="object-cover object-[45%_50%]"
               />
             </div>
-            <div className="relative overflow-hidden rounded-[1.5rem] bg-muted">
+            <div className="relative overflow-hidden rounded-lg bg-muted">
               <Image
                 src={photos.plumberUnderSink.src}
                 alt={photos.plumberUnderSink.alt}
@@ -123,7 +123,7 @@ export function Hero() {
                 className="object-cover"
               />
             </div>
-            <div className="relative overflow-hidden rounded-[1.5rem] bg-muted">
+            <div className="relative overflow-hidden rounded-lg bg-muted">
               <Image
                 src={photos.cleanerUpholstery.src}
                 alt={photos.cleanerUpholstery.alt}
@@ -136,8 +136,8 @@ export function Hero() {
             </div>
           </div>
 
-          <div className="absolute top-6 -left-3 flex items-center gap-3 rounded-2xl border bg-card p-3 pr-4 shadow-[0_18px_40px_-22px_rgb(15_23_42/0.5)] sm:-left-6">
-            <span className="flex size-9 items-center justify-center rounded-xl bg-urgent-soft text-urgent">
+          <div className="absolute top-6 -left-3 flex items-center gap-3 rounded-lg border bg-card p-3 pr-4 sm:-left-6">
+            <span className="flex size-9 items-center justify-center rounded-md bg-urgent-soft text-urgent">
               <Zap className="size-[1.1rem]" aria-hidden="true" />
             </span>
             <span className="text-sm leading-tight">
@@ -146,8 +146,8 @@ export function Hero() {
             </span>
           </div>
 
-          <figcaption className="absolute bottom-6 -left-3 flex items-center gap-3 rounded-2xl border bg-card p-3 pr-4 shadow-[0_18px_40px_-22px_rgb(15_23_42/0.5)] sm:-left-6">
-            <span className="flex size-9 items-center justify-center rounded-xl bg-brand-soft text-primary">
+          <figcaption className="absolute bottom-6 -left-3 flex items-center gap-3 rounded-lg border bg-card p-3 pr-4 sm:-left-6">
+            <span className="flex size-9 items-center justify-center rounded-md bg-brand-soft text-primary">
               <FileCheck2 className="size-[1.1rem]" aria-hidden="true" />
             </span>
             <span className="text-sm leading-tight">
@@ -163,7 +163,7 @@ export function Hero() {
           <ul className="grid grid-cols-2 gap-x-6 gap-y-5 py-6 lg:grid-cols-4">
             {assurances.map(({ icon: Icon, title, text }) => (
               <li key={title} className="flex items-center gap-3">
-                <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-primary">
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-md bg-brand-soft text-primary">
                   <Icon className="size-5" aria-hidden="true" />
                 </span>
                 <span className="text-sm leading-tight">
@@ -190,7 +190,7 @@ async function PopularServices() {
         <Link
           key={c.id}
           href={`/services/${c.id}`}
-          className="rounded-full border bg-background px-3 py-1 text-sm text-foreground transition-colors hover:border-primary/40 hover:text-primary"
+          className="rounded-md border bg-background px-3 py-1 text-sm text-foreground transition-colors hover:border-primary/40 hover:text-primary"
         >
           {c.name}
         </Link>

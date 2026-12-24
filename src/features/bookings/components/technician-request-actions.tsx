@@ -1,6 +1,6 @@
 "use client";
 
-import { PencilLine, Plus, Power, Send, Trash2, Undo2 } from "lucide-react";
+import { PencilLine, Plus, Power, Send, Trash2, Undo2, Zap } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useId, useState, useTransition } from "react";
 
@@ -31,39 +31,71 @@ export function AvailabilityToggle({ availability }: { availability: "online" | 
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
-  const online = availability === "online";
+  const saved = availability === "online";
+  // The slider moves on the tap and goes back if saving fails.
+  const [online, setOnline] = useState(saved);
+  const [loaded, setLoaded] = useState(saved);
+  if (loaded !== saved) {
+    setLoaded(saved);
+    setOnline(saved);
+  }
 
   function toggle() {
+    if (pending) return;
+    const next = !online;
     setError(null);
+    setOnline(next);
     startTransition(async () => {
-      const result = await setAvailabilityAction({ availability: online ? "offline" : "online" }).catch(() => ({
+      const result = await setAvailabilityAction({ availability: next ? "online" : "offline" }).catch(() => ({
         ok: false as const,
         error: "We couldn't reach Handy Ceylon. Try again.",
       }));
-      if (!result.ok) setError(result.error);
+      if (!result.ok) {
+        setError(result.error);
+        setOnline(!next);
+      }
       router.refresh();
     });
   }
 
+  const side = "relative z-10 flex items-center justify-center gap-2 text-sm font-semibold transition-colors duration-500";
   return (
-    <div className="space-y-2">
-      <div className="flex flex-wrap items-center gap-3">
-        <span className="inline-flex items-center gap-2 text-sm font-medium text-foreground">
-          <span className={cn("size-2.5 rounded-full", online ? "bg-success" : "bg-muted-foreground/40")} aria-hidden="true" />
-          {online ? "You're online for urgent jobs" : "You're offline"}
+    <div className="space-y-3">
+      <button
+        type="button"
+        role="switch"
+        aria-checked={online}
+        aria-label="Online for urgent jobs"
+        aria-busy={pending}
+        onClick={toggle}
+        className={cn(
+          "group relative grid h-14 w-full max-w-md cursor-pointer grid-cols-2 rounded-lg border p-1 transition-colors duration-500 outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+          online ? "border-primary bg-primary" : "border-muted-foreground/40 bg-muted",
+        )}
+      >
+        <span
+          aria-hidden="true"
+          className={cn(
+            "absolute inset-y-1 left-1 w-[calc(50%-0.25rem)] rounded-md transition-[translate,background-color,scale] duration-500 ease-spring group-active:scale-x-[0.97] motion-reduce:transition-none",
+            online ? "translate-x-full bg-white" : "bg-navy",
+          )}
+        />
+        <span className={cn(side, online ? "text-white" : "text-navy-foreground")}>
+          <Power className="size-4" aria-hidden="true" />
+          Offline
         </span>
-        <Button
-          type="button"
-          size="lg"
-          variant={online ? "outline" : "default"}
-          onClick={toggle}
-          disabled={pending}
-          aria-pressed={online}
-        >
-          {pending ? <Spinner data-icon="inline-start" aria-hidden="true" /> : <Power data-icon="inline-start" aria-hidden="true" />}
-          {online ? "Go offline" : "Go online"}
-        </Button>
-      </div>
+        <span className={cn(side, online ? "text-primary" : "text-muted-foreground")}>
+          {pending ? <Spinner className="size-4" aria-hidden="true" /> : <Zap className="size-4" aria-hidden="true" />}
+          Online
+        </span>
+      </button>
+      <p className="flex items-center gap-2 text-sm font-medium text-foreground" aria-live="polite">
+        <span className="relative flex size-2.5" aria-hidden="true">
+          {online ? <span className="absolute inset-0 animate-ping rounded-[3px] bg-success/60 motion-reduce:animate-none" /> : null}
+          <span className={cn("relative size-2.5 rounded-[3px]", online ? "bg-success" : "bg-muted-foreground/50")} />
+        </span>
+        {online ? "You're online for urgent jobs" : "You're offline"}
+      </p>
       {error ? <FormAlert tone="error">{error}</FormAlert> : null}
     </div>
   );

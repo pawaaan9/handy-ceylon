@@ -30,7 +30,7 @@ export function StatusMessage({
     >
       <span
         className={cn(
-          "flex size-12 items-center justify-center rounded-full",
+          "flex size-12 items-center justify-center rounded-md",
           tone === "error"
             ? "bg-destructive/10 text-destructive"
             : "bg-brand-soft text-primary",
@@ -38,7 +38,7 @@ export function StatusMessage({
       >
         <Icon className="size-6" aria-hidden="true" />
       </span>
-      <h1 className="mt-5 text-2xl font-bold text-foreground">{title}</h1>
+      <h1 className="mt-5 text-2xl font-semibold text-foreground">{title}</h1>
       <p className="mt-2 leading-relaxed text-muted-foreground">{description}</p>
       {children ? (
         <div className="mt-6 flex flex-wrap justify-center gap-3">{children}</div>

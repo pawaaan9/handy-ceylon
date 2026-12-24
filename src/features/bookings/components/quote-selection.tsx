@@ -16,6 +16,7 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import { Radio } from "@/components/ui/radio";
 import { Spinner } from "@/components/ui/spinner";
 import { formatLkr } from "@/lib/format";
 
@@ -117,15 +118,9 @@ export function SelectOfferForm({
           {proposedVisits.map((slot, i) => (
             <label
               key={`${slot.date}-${slot.timeSlot}`}
-              className="flex cursor-pointer items-start gap-2 rounded-lg border bg-background p-2.5 text-sm has-[:checked]:border-primary has-[:checked]:bg-brand-soft has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-ring/50"
+              className="flex cursor-pointer items-start gap-2 rounded-md border bg-card p-2.5 text-sm transition-colors duration-300 hover:border-primary/40 has-[:checked]:border-primary has-[:checked]:bg-brand-soft has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-ring/50"
             >
-              <input
-                type="radio"
-                name={`visit-${technicianId}`}
-                checked={visitIndex === i}
-                onChange={() => setPicked(i)}
-                className="mt-0.5 accent-primary"
-              />
+              <Radio name={`visit-${technicianId}`} checked={visitIndex === i} onChange={() => setPicked(i)} />
               {formatVisitSlot(slot)}
             </label>
           ))}

@@ -29,7 +29,7 @@ export function QueueFilterForm({
   const shownServices = filters.categoryId ? services.filter((s) => s.categoryId === filters.categoryId) : [];
   const active = Object.entries(filters).some(([key, v]) => key !== "mode" && v);
   return (
-    <form method="get" action={action} className="grid gap-3 rounded-xl border bg-card p-4 sm:grid-cols-2 lg:grid-cols-5">
+    <form method="get" action={action} className="grid gap-3 rounded-lg border bg-card p-4 sm:grid-cols-2 lg:grid-cols-5">
       {filters.mode ? <input type="hidden" name="type" value={filters.mode} /> : null}
       <Select name="category" label="Category" value={filters.categoryId} any="All my categories">
         {categories.map((c) => (

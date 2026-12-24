@@ -4,11 +4,12 @@ import Link from "next/link";
 import { Suspense } from "react";
 
 import { PageHeader, PageSkeleton } from "@/components/app-shell/page-header";
-import { Pager } from "@/components/app-shell/states";
+import { EmptyState, Pager } from "@/components/app-shell/states";
 import { FormAlert } from "@/components/forms/form-alert";
 import { Button } from "@/components/ui/button";
 import { requireRole } from "@/features/auth/server/dal";
 import { BookingStatusBadge } from "@/features/bookings/components/booking-display";
+import { ModeTile } from "@/features/bookings/components/mode-tile";
 import { RequestStatusBadge } from "@/features/requests/components/request-status-badge";
 import { formatSchedule } from "@/features/requests/format";
 import { listCustomerRequestsPage } from "@/features/requests/server/repository";
@@ -59,26 +60,21 @@ async function RequestsPageContent({ searchParams }: PageProps<"/customer/reques
       {requests === null ? (
         <FormAlert tone="error">We couldn&apos;t load your requests. Please refresh the page to try again.</FormAlert>
       ) : requests.length === 0 ? (
-        <div className="flex flex-col items-center rounded-xl border border-dashed bg-card px-6 py-16 text-center">
-          <span className="flex size-12 items-center justify-center rounded-full bg-brand-soft text-primary">
-            <ClipboardList className="size-6" aria-hidden="true" />
-          </span>
-          <h2 className="mt-4 text-lg font-semibold text-foreground">No requests yet</h2>
-          <p className="mt-1 max-w-sm text-sm text-muted-foreground">
-            Describe a job once and verified technicians near you can respond.
-          </p>
-          <div className="mt-6">{newButton}</div>
-        </div>
+        <EmptyState icon={ClipboardList} title="No requests yet" className="py-14">
+          <p>Describe a job once and verified technicians near you can respond.</p>
+          <div className="mt-5">{newButton}</div>
+        </EmptyState>
       ) : (
         <ul className="space-y-3">
           {requests.map((r) => (
             <li key={r.id}>
               <Link
                 href={`/customer/requests/${r.id}`}
-                className="block rounded-xl border bg-card p-5 transition-colors hover:border-primary/40 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+                className="block rounded-lg border bg-card p-4 transition-colors hover:border-primary/50 sm:p-5 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
               >
-                <div className="flex flex-wrap items-start justify-between gap-2">
-                  <div className="min-w-0">
+                <div className="flex flex-wrap items-start gap-x-3.5 gap-y-2">
+                  <ModeTile mode={r.mode} className="size-10" />
+                  <div className="min-w-0 flex-1 basis-[60%] sm:basis-0">
                     <p className="text-xs font-semibold tracking-wide text-primary uppercase">
                       {requestTypeLabel(r.mode)}
                     </p>

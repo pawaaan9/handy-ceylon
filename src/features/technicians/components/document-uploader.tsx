@@ -73,7 +73,7 @@ export function DocumentUploader({
   return (
     <div className="space-y-3">
       {value.length > 0 ? (
-        <ul className="divide-y rounded-lg border">
+        <ul className="divide-y rounded-md border">
           {value.map((path) => (
             <li key={path} className="flex items-center gap-3 px-3 py-2.5 text-sm">
               <FileText className="size-4 shrink-0 text-primary" aria-hidden="true" />

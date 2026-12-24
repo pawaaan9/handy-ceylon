@@ -10,6 +10,7 @@ import { FormAlert } from "@/components/forms/form-alert";
 import { Button } from "@/components/ui/button";
 import { requireRole } from "@/features/auth/server/dal";
 import { AvailabilityToggle, RequestResponse } from "@/features/bookings/components/technician-request-actions";
+import { ModeTile } from "@/features/bookings/components/mode-tile";
 import { QueueFilterForm } from "@/features/bookings/components/queue-filters";
 import { parseQueueFilters } from "@/features/bookings/queue";
 import { browseAvailableRequests } from "@/features/bookings/server/repository";
@@ -159,9 +160,10 @@ function RequestCard({
   suggestedFeeLkr: number | null;
 }) {
   return (
-    <article className="rounded-xl border bg-card p-5" aria-labelledby={`req-${r.id}`}>
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div className="min-w-0">
+    <article className="rounded-lg border bg-card p-4 sm:p-5" aria-labelledby={`req-${r.id}`}>
+      <div className="flex flex-wrap items-start gap-x-3.5 gap-y-2">
+        <ModeTile mode={r.mode} className="size-10" />
+        <div className="min-w-0 flex-1 basis-[60%] sm:basis-0">
           <p className={cn("text-xs font-semibold tracking-wide uppercase", r.mode === "urgent" ? "text-urgent" : "text-primary")}>
             {r.mode === "urgent" ? "Get Help Now" : `Get a Quote › ${bookingModeLabels[r.mode]}`}
           </p>
@@ -174,13 +176,13 @@ function RequestCard({
         </div>
         <div className="flex flex-wrap gap-1.5">
           {r.myResponse ? (
-            <span className="rounded-full bg-success/10 px-2.5 py-0.5 text-xs font-semibold text-success">
+            <span className="rounded-sm bg-success/10 px-2.5 py-0.5 text-xs font-semibold text-success">
               {responseLabels[r.myResponse]}
             </span>
           ) : null}
           <span
             className={cn(
-              "rounded-full px-2.5 py-0.5 text-xs font-semibold",
+              "rounded-sm px-2.5 py-0.5 text-xs font-semibold",
               r.urgency === "emergency" ? "bg-urgent text-urgent-foreground" : "bg-urgent-soft text-urgent",
             )}
           >

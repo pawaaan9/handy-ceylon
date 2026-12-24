@@ -18,7 +18,7 @@ import { toast } from "sonner";
 import { FormAlert } from "@/components/forms/form-alert";
 import { FormDialog, FormDialogFooter, useFormDialog } from "@/components/forms/form-dialog";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
+import { CheckTile } from "@/components/ui/checkbox";
 import {
   Field,
   FieldDescription,
@@ -261,18 +261,11 @@ function AboutForm({ defaultValues }: { defaultValues: TechnicianAboutFormValues
         render={({ field, fieldState }) => (
           <FieldSet data-invalid={fieldState.invalid}>
             <FieldLegend variant="label">Languages you speak with customers</FieldLegend>
-            <div className="flex flex-wrap gap-x-6 gap-y-3">
+            <div className="flex flex-wrap gap-2">
               {languages.map((lang) => (
-                <Field key={lang} orientation="horizontal" className="w-auto">
-                  <Checkbox
-                    id={`lang-${lang}`}
-                    checked={field.value.includes(lang)}
-                    onCheckedChange={() => field.onChange(toggle(field.value, lang))}
-                  />
-                  <FieldLabel htmlFor={`lang-${lang}`} className="font-normal">
-                    {languageLabels[lang]}
-                  </FieldLabel>
-                </Field>
+                <CheckTile key={lang} id={`lang-${lang}`} checked={field.value.includes(lang)} onCheckedChange={() => field.onChange(toggle(field.value, lang))}>
+                  {languageLabels[lang]}
+                </CheckTile>
               ))}
             </div>
             <FieldError errors={[fieldState.error]} />
@@ -347,18 +340,11 @@ function ServicesForm({ categories, defaultValues }: ServicesFormProps) {
           <FieldSet data-invalid={fieldState.invalid}>
             <FieldLegend variant="label">Service categories</FieldLegend>
             <FieldDescription>You receive requests in these categories only.</FieldDescription>
-            <div className="mt-2 grid gap-x-4 gap-y-3 sm:grid-cols-2">
+            <div className="mt-2 grid gap-2 sm:grid-cols-2">
               {categories.map((c) => (
-                <Field key={c.id} orientation="horizontal">
-                  <Checkbox
-                    id={`category-${c.id}`}
-                    checked={field.value.includes(c.id)}
-                    onCheckedChange={() => field.onChange(toggle(field.value, c.id))}
-                  />
-                  <FieldLabel htmlFor={`category-${c.id}`} className="font-normal">
-                    {c.name}
-                  </FieldLabel>
-                </Field>
+                <CheckTile key={c.id} id={`category-${c.id}`} checked={field.value.includes(c.id)} onCheckedChange={() => field.onChange(toggle(field.value, c.id))}>
+                  {c.name}
+                </CheckTile>
               ))}
             </div>
             <FieldError errors={[fieldState.error]} />
@@ -382,25 +368,18 @@ function ServicesForm({ categories, defaultValues }: ServicesFormProps) {
                   .map((c) => {
                     const chosen = c.services.filter((s) => field.value.includes(s.id)).length;
                     return (
-                      <fieldset key={c.id} className="rounded-lg border p-4">
+                      <fieldset key={c.id} className="rounded-md border p-4">
                         <legend className="px-1 text-sm font-semibold text-foreground">
                           {c.name}{" "}
                           <span className="font-normal text-muted-foreground">
                             · {chosen === 0 ? "all services" : `${chosen} selected`}
                           </span>
                         </legend>
-                        <div className="grid gap-x-4 gap-y-2.5 sm:grid-cols-2">
+                        <div className="grid gap-2 sm:grid-cols-2">
                           {c.services.map((s) => (
-                            <Field key={s.id} orientation="horizontal">
-                              <Checkbox
-                                id={`service-${s.id}`}
-                                checked={field.value.includes(s.id)}
-                                onCheckedChange={() => field.onChange(toggle(field.value, s.id))}
-                              />
-                              <FieldLabel htmlFor={`service-${s.id}`} className="font-normal">
-                                {s.name}
-                              </FieldLabel>
-                            </Field>
+                            <CheckTile key={s.id} id={`service-${s.id}`} checked={field.value.includes(s.id)} onCheckedChange={() => field.onChange(toggle(field.value, s.id))}>
+                              {s.name}
+                            </CheckTile>
                           ))}
                         </div>
                       </fieldset>
@@ -419,18 +398,11 @@ function ServicesForm({ categories, defaultValues }: ServicesFormProps) {
         render={({ field, fieldState }) => (
           <FieldSet data-invalid={fieldState.invalid}>
             <FieldLegend variant="label">Service area: districts you travel to</FieldLegend>
-            <div className="mt-2 grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-3 lg:grid-cols-4">
+            <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
               {sriLankaDistricts.map((d) => (
-                <Field key={d} orientation="horizontal">
-                  <Checkbox
-                    id={`area-${d}`}
-                    checked={field.value.includes(d)}
-                    onCheckedChange={() => field.onChange(toggle(field.value, d))}
-                  />
-                  <FieldLabel htmlFor={`area-${d}`} className="font-normal">
-                    {d}
-                  </FieldLabel>
-                </Field>
+                <CheckTile key={d} id={`area-${d}`} checked={field.value.includes(d)} onCheckedChange={() => field.onChange(toggle(field.value, d))}>
+                  {d}
+                </CheckTile>
               ))}
             </div>
             <FieldError errors={[fieldState.error]} />
@@ -547,7 +519,7 @@ function CredentialsForm({ defaultValues }: { defaultValues: TechnicianCredentia
             <p className="text-sm text-muted-foreground">No certifications added.</p>
           ) : null}
           {certifications.fields.map((item, index) => (
-            <div key={item.id} className="grid gap-3 rounded-lg border p-4 sm:grid-cols-[2fr_1.5fr_6rem_auto] sm:items-start">
+            <div key={item.id} className="grid gap-3 rounded-md border p-4 sm:grid-cols-[2fr_1.5fr_6rem_auto] sm:items-start">
               <Controller
                 control={form.control}
                 name={`certifications.${index}.name`}

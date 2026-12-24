@@ -4,7 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
-import { PageSkeleton, Panel } from "@/components/app-shell/page-header";
+import { PageHeader, PageSkeleton, Panel } from "@/components/app-shell/page-header";
 import { FormAlert } from "@/components/forms/form-alert";
 import { SectionError } from "@/components/app-shell/states";
 import { AdminTable, Stack } from "@/features/admin/components/admin-ui";
@@ -69,15 +69,15 @@ async function Content({ params, searchParams }: PageProps<"/admin/payments/[boo
       <Link href="/admin/payments" className="inline-flex items-center gap-1 text-sm font-medium text-muted-foreground hover:text-foreground">
         <ArrowLeft className="size-4" aria-hidden="true" /> All payments
       </Link>
-      <div className="space-y-2">
-        <h1 className="text-2xl font-bold text-foreground sm:text-3xl">Payment</h1>
-        <div className="flex flex-wrap items-center gap-3">
-          <AccountPill status={payment.status} />
-          <Link href={`/admin/jobs/${payment.bookingId}`} className="text-sm font-medium text-primary hover:underline">
+      <PageHeader
+        title="Payment"
+        description={
+          <Link href={`/admin/jobs/${payment.bookingId}`} className="font-medium text-primary hover:underline">
             Job {payment.bookingId}
           </Link>
-        </div>
-      </div>
+        }
+        actions={<AccountPill status={payment.status} />}
+      />
       <EnvironmentNotice environment={payment.environment} />
 
       {openCases.length > 0 ? (
@@ -219,7 +219,7 @@ async function Content({ params, searchParams }: PageProps<"/admin/payments/[boo
       </Panel>
 
       <section className="space-y-3">
-        <h2 className="text-lg font-semibold text-foreground">Messages from PayHere</h2>
+        <h2 className="text-base font-semibold text-foreground">Messages from PayHere</h2>
         <AdminTable
           caption="Verified provider messages"
           columns={[{ label: "Received" }, { label: "Order" }, { label: "Amount", className: "text-right" }, { label: "Status code" }, { label: "Result" }]}

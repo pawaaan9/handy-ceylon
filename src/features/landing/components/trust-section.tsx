@@ -66,17 +66,17 @@ export function TrustSection() {
       <Container className="relative">
         <div className="grid gap-10 lg:grid-cols-[1fr_1.6fr] lg:gap-16">
           <div className="lg:sticky lg:top-28 lg:self-start">
-            <p className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-xs font-semibold tracking-wide uppercase">
-              <span className="size-1.5 rounded-full bg-urgent" aria-hidden="true" />
+            <p className="inline-flex items-center gap-2 rounded-sm bg-white/10 px-3 py-1 text-xs font-semibold tracking-wide uppercase">
+              <span className="size-1.5 rounded-[2px] bg-urgent" aria-hidden="true" />
               Why Handy Ceylon
             </p>
-            <h2 id="trust-title" className="mt-5 text-3xl font-bold sm:text-[2.6rem] sm:leading-tight">
+            <h2 id="trust-title" className="mt-5 text-3xl font-semibold sm:text-4xl sm:leading-tight">
               Built on trust, for every home in Sri Lanka
             </h2>
             <p className="mt-4 text-base leading-relaxed text-white/70 sm:text-lg">
               Letting someone into your home takes confidence. These safeguards are built into every booking.
             </p>
-            <div className="relative mt-8 hidden aspect-[4/3] overflow-hidden rounded-3xl lg:block">
+            <div className="relative mt-8 hidden aspect-[4/3] overflow-hidden rounded-lg lg:block">
               <Image
                 src={photos.technicianPortrait.src}
                 alt={photos.technicianPortrait.alt}
@@ -90,8 +90,8 @@ export function TrustSection() {
 
           <ul className="grid gap-4 sm:grid-cols-2">
             {pillars.map(({ icon: Icon, title, description }) => (
-              <li key={title} className="rounded-2xl border border-white/10 bg-white/[0.04] p-6">
-                <span className="flex size-11 items-center justify-center rounded-xl bg-white/10 text-white">
+              <li key={title} className="rounded-lg border border-white/10 bg-white/[0.04] p-6">
+                <span className="flex size-11 items-center justify-center rounded-md bg-white/10 text-white">
                   <Icon className="size-5" aria-hidden="true" />
                 </span>
                 <h3 className="mt-5 text-lg font-semibold">{title}</h3>
@@ -103,10 +103,10 @@ export function TrustSection() {
 
         <div
           id="for-technicians"
-          className="mt-16 flex flex-col gap-6 rounded-3xl bg-white p-7 text-navy sm:p-9 md:flex-row md:items-center md:justify-between"
+          className="mt-16 flex flex-col gap-6 rounded-lg bg-white p-7 text-navy sm:p-9 md:flex-row md:items-center md:justify-between"
         >
           <div className="flex items-center gap-5">
-            <div className="relative hidden size-24 shrink-0 overflow-hidden rounded-2xl sm:block">
+            <div className="relative hidden size-24 shrink-0 overflow-hidden rounded-lg sm:block">
               <Image
                 src={photos.technicianToolBelt.src}
                 alt=""
@@ -117,7 +117,7 @@ export function TrustSection() {
               />
             </div>
             <div className="max-w-xl">
-              <h3 className="text-xl font-bold">Are you a skilled technician?</h3>
+              <h3 className="text-xl font-semibold">Are you a skilled technician?</h3>
               <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
                 Receive job requests in your area, send quotations in LKR and build your reputation through verified
                 reviews.

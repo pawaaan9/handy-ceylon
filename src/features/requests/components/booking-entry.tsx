@@ -54,8 +54,8 @@ export function BookingEntry({
         {single ? null : (
           <div className="grid gap-5 md:grid-cols-2">
             {options.map(({ mode, icon: Icon, title: optionTitle, description: text, bestFor, cta }) => (
-              <article key={mode} className="flex flex-col rounded-2xl border bg-card p-6 sm:p-7">
-                <span className="flex size-11 items-center justify-center rounded-xl bg-brand-soft text-primary">
+              <article key={mode} className="flex flex-col rounded-lg border bg-card p-6 sm:p-7">
+                <span className="flex size-11 items-center justify-center rounded-md bg-brand-soft text-primary">
                   <Icon className="size-5" aria-hidden="true" />
                 </span>
                 <h2 className="mt-5 text-xl font-semibold text-foreground">{optionTitle}</h2>
@@ -80,8 +80,8 @@ export function BookingEntry({
           </h2>
           <ol className={cn("mt-5 grid gap-4", steps.length > 3 ? "sm:grid-cols-2 lg:grid-cols-4" : "sm:grid-cols-3")}>
             {steps.map((step, i) => (
-              <li key={step} className="rounded-2xl border bg-card p-5">
-                <span className="flex size-8 items-center justify-center rounded-full bg-navy text-sm font-semibold text-navy-foreground">
+              <li key={step} className="rounded-lg border bg-card p-5">
+                <span className="flex size-8 items-center justify-center rounded-md bg-navy text-sm font-semibold text-navy-foreground">
                   {i + 1}
                 </span>
                 <p className="mt-3 text-sm text-foreground">{step}</p>

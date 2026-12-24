@@ -2,6 +2,7 @@
 
 import { Mail, Smartphone } from "lucide-react";
 
+import { SlidingGroup, slidingItem } from "@/components/ui/sliding-group";
 import { cn } from "@/lib/utils";
 
 export type AuthMethod = "email" | "mobile";
@@ -14,7 +15,7 @@ const methods = [
 /** Segmented control to switch between email and mobile sign-in. */
 export function MethodTabs({ value, onChange }: { value: AuthMethod; onChange: (m: AuthMethod) => void }) {
   return (
-    <div role="tablist" aria-label="Sign-in method" className="grid grid-cols-2 gap-1 rounded-xl bg-muted p-1">
+    <SlidingGroup active={value} role="tablist" aria-label="Sign-in method" className="grid grid-cols-2">
       {methods.map(({ id, label, icon: Icon }) => (
         <button
           key={id}
@@ -24,15 +25,13 @@ export function MethodTabs({ value, onChange }: { value: AuthMethod; onChange: (
           aria-selected={value === id}
           aria-controls={`panel-${id}`}
           onClick={() => onChange(id)}
-          className={cn(
-            "flex h-10 items-center justify-center gap-2 rounded-lg text-sm font-medium transition-colors focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
-            value === id ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
-          )}
+          data-active={value === id}
+          className={cn(slidingItem(value === id), "h-9 gap-2 text-sm")}
         >
           <Icon className="size-4" aria-hidden="true" />
           {label}
         </button>
       ))}
-    </div>
+    </SlidingGroup>
   );
 }

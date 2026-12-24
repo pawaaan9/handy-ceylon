@@ -17,9 +17,15 @@ export function EmptyState({
   className?: string;
 }) {
   return (
-    <div className={cn("flex flex-col items-center rounded-xl border border-dashed bg-sand/40 px-5 py-8 text-center", className)}>
-      <Icon className="size-7 text-primary" aria-hidden="true" />
-      <p className="mt-2 font-semibold text-foreground">{title}</p>
+    <div className={cn("flex flex-col items-center rounded-lg border border-dashed bg-sand/40 px-5 py-8 text-center", className)}>
+      <span className="relative mb-1 flex size-12 items-center justify-center" aria-hidden="true">
+        <span className="absolute size-9 -translate-x-6 -rotate-12 rounded-md border bg-brand-soft" />
+        <span className="absolute size-9 translate-x-6 rotate-12 rounded-md border bg-urgent-soft" />
+        <span className="relative flex size-12 items-center justify-center rounded-md border bg-card text-primary">
+          <Icon className="size-6" />
+        </span>
+      </span>
+      <p className="mt-2 text-sm font-semibold text-foreground">{title}</p>
       {children ? <div className="mt-1 max-w-sm text-sm text-muted-foreground">{children}</div> : null}
     </div>
   );
@@ -28,7 +34,7 @@ export function EmptyState({
 /** One section failed to load; the rest of the page still works. */
 export function SectionError({ children = "This section couldn't load. Refresh to try again." }: { children?: React.ReactNode }) {
   return (
-    <p role="alert" className="flex items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2.5 text-sm text-destructive">
+    <p role="alert" className="flex items-center gap-2 rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2.5 text-sm text-destructive">
       <CircleAlert className="size-4 shrink-0" aria-hidden="true" />
       {children}
     </p>
@@ -40,7 +46,7 @@ export function ListSkeleton({ rows = 5 }: { rows?: number }) {
   return (
     <div role="status" aria-label="Loading" className="space-y-3">
       {Array.from({ length: rows }, (_, i) => (
-        <div key={i} className="h-20 animate-pulse rounded-xl bg-muted" />
+        <div key={i} className="h-20 animate-pulse rounded-lg bg-muted" />
       ))}
     </div>
   );
@@ -67,7 +73,7 @@ export function Pager({
   const { previous, next } = pageLinks(basePath, params, page, result.nextAfter);
   if (!previous && !next) return null;
   const linkClass =
-    "inline-flex h-10 items-center gap-1 rounded-lg border bg-card px-3.5 text-sm font-medium text-foreground transition-colors hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none";
+    "inline-flex h-10 items-center gap-1 rounded-md border bg-card px-3.5 text-sm font-medium text-foreground transition-colors hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none";
   return (
     <nav aria-label="Pagination" className="flex flex-wrap items-center justify-between gap-3 pt-2">
       <div className="min-w-24">

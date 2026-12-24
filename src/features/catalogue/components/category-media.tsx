@@ -26,7 +26,7 @@ export function CategoryMedia({
   index?: number;
   className?: string;
 }) {
-  const box = size === "lg" ? "size-16 rounded-2xl" : "size-11 rounded-lg";
+  const box = size === "lg" ? "size-16 rounded-lg" : "size-11 rounded-md";
   if (category.imageURL) {
     return (
       <Image

@@ -181,7 +181,7 @@ export async function getWorkspaceOverview(technicianUid: string): Promise<Works
   const [requests, jobs, upcomingVisits, pendingOffers, quotations, notifications] = await Promise.all([
     settle("requests", () => listAvailableRequests(technicianUid)),
     settle("jobs", () => jobBuckets(technicianUid)),
-    settle("visits", () => listUpcomingVisits(technicianUid, 10)),
+    settle("visits", () => listUpcomingVisits(technicianUid, 30)),
     settle("offers", () => listPendingOffers(technicianUid)),
     settle("quotations", () => quotationActivity(technicianUid)),
     settle("notifications", async () => {

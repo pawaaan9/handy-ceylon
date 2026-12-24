@@ -59,14 +59,14 @@ async function CatalogueSection() {
 function BrowserSkeleton() {
   return (
     <div role="status" aria-label="Loading services" className="space-y-4">
-      <div className="h-11 max-w-xl animate-pulse rounded-lg bg-muted" />
+      <div className="h-11 max-w-xl animate-pulse rounded-md bg-muted" />
       <div className="flex gap-2">
         {[0, 1, 2, 3].map((i) => (
-          <div key={i} className="h-8 w-24 animate-pulse rounded-full bg-muted" />
+          <div key={i} className="h-8 w-24 animate-pulse rounded-md bg-muted" />
         ))}
       </div>
       {[0, 1, 2].map((i) => (
-        <div key={i} className="h-32 animate-pulse rounded-xl bg-muted" />
+        <div key={i} className="h-32 animate-pulse rounded-lg bg-muted" />
       ))}
     </div>
   );

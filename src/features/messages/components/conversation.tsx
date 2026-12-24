@@ -127,13 +127,13 @@ export function FoldedConversation({ conversation, otherName, emptyHint }: Props
   }, [conversation.id]);
   const count = conversation.messages.length;
   return (
-    <details ref={details} className="group rounded-lg border bg-background">
+    <details ref={details} className="group rounded-md border bg-background">
       <summary className="flex cursor-pointer list-none items-center gap-2 px-3 py-2 text-sm font-medium text-foreground">
         <MessageSquare className="size-4 text-primary" aria-hidden="true" />
         Message {otherName}
         {count > 0 ? <span className="text-muted-foreground">({count})</span> : null}
         {unread ? (
-          <span className="rounded-full bg-urgent px-2 py-0.5 text-xs font-semibold text-urgent-foreground">New</span>
+          <span className="rounded-sm bg-urgent px-2 py-0.5 text-xs font-semibold text-urgent-foreground">New</span>
         ) : null}
       </summary>
       <div className="border-t p-3">

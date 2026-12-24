@@ -66,7 +66,7 @@ export function UploadList({ uploads, disabled = false, label = "Files to send" 
       {uploads.uploads.length > 0 ? (
         <ul className="flex flex-wrap gap-2" aria-label={label}>
           {uploads.uploads.map((u) => (
-            <li key={u.id} className="flex max-w-full items-center gap-2 rounded-lg border bg-card py-1 pr-1 pl-3 text-sm">
+            <li key={u.id} className="flex max-w-full items-center gap-2 rounded-md border bg-card py-1 pr-1 pl-3 text-sm">
               <span className="min-w-0 truncate">{u.name}</span>
               {u.storagePath ? null : <span className="text-xs text-muted-foreground tabular-nums">{u.progress}%</span>}
               <Button

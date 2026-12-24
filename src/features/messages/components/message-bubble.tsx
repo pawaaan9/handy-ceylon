@@ -23,7 +23,7 @@ export function MessageBubble({
     <li className={cn("flex", right ? "justify-end" : "justify-start")}>
       <div
         className={cn(
-          "max-w-[85%] min-w-0 rounded-xl px-3 py-2 text-sm",
+          "max-w-[85%] min-w-0 rounded-lg px-3 py-2 text-sm",
           right ? "bg-primary text-primary-foreground" : "bg-muted text-foreground",
         )}
       >
@@ -37,9 +37,9 @@ export function MessageBubble({
                   {isImageType(a.contentType) ? (
                     // Private file served by our own route after an access check; not optimisable by next/image.
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={a.href} alt={a.name} loading="lazy" className="max-h-56 max-w-full rounded-lg object-contain" />
+                    <img src={a.href} alt={a.name} loading="lazy" className="max-h-56 max-w-full rounded-md object-contain" />
                   ) : (
-                    <span className="flex items-center gap-2 rounded-lg border border-current/25 px-3 py-2">
+                    <span className="flex items-center gap-2 rounded-md border border-current/25 px-3 py-2">
                       <FileText className="size-4 shrink-0" aria-hidden="true" />
                       <span className="min-w-0 truncate">{a.name}</span>
                       <span className="shrink-0 text-xs">{formatBytes(a.sizeBytes)}</span>

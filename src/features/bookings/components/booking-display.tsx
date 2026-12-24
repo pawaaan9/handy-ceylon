@@ -31,7 +31,7 @@ export function BookingStatusBadge({ status, className }: { status: BookingStatu
   return (
     <span
       className={cn(
-        "inline-flex shrink-0 items-center rounded-full px-2.5 py-0.5 text-xs font-semibold",
+        "inline-flex shrink-0 items-center rounded-sm px-2 py-0.5 text-xs font-semibold whitespace-nowrap",
         statusTones[status] ?? "bg-brand-soft text-primary",
         className,
       )}
@@ -74,6 +74,13 @@ const stages: Record<BookingMode, Stage[]> = {
   ],
 };
 
+/** Which step an unfinished or completed job is on, counted from 0. */
+export function bookingStage({ mode, status }: { mode: BookingMode; status: BookingStatus }) {
+  const list = stages[mode];
+  const index = Math.max(0, list.findIndex((p) => p.statuses.includes(status)));
+  return { index, count: list.length, label: list[index].label };
+}
+
 /** Where the job is in its option's lifecycle. */
 export function BookingProgress({
   mode,
@@ -97,7 +104,7 @@ export function BookingProgress({
           <li key={p.label} className="flex items-center gap-2 sm:flex-col sm:items-start" aria-current={current ? "step" : undefined}>
             <span
               className={cn(
-                "h-1.5 w-6 shrink-0 rounded-full sm:w-full",
+                "h-1.5 w-6 shrink-0 rounded-sm sm:w-full",
                 done ? "bg-primary" : current ? (status === "cancelled" ? "bg-destructive" : "bg-urgent") : "bg-muted",
               )}
               aria-hidden="true"
@@ -126,14 +133,14 @@ export function TechnicianCard({ technician, compact }: { technician: Technician
       </Avatar>
       <div className="min-w-0 flex-1 space-y-2">
         <div className="flex flex-wrap items-center gap-2">
-          <p className="text-lg font-semibold text-foreground">{technician.displayName}</p>
+          <p className="text-base font-semibold text-foreground">{technician.displayName}</p>
           {technician.verified ? (
-            <span className="inline-flex items-center gap-1 rounded-full bg-success/10 px-2.5 py-0.5 text-xs font-semibold text-success">
+            <span className="inline-flex items-center gap-1 rounded-sm bg-success/10 px-2.5 py-0.5 text-xs font-semibold text-success">
               <BadgeCheck className="size-3.5" aria-hidden="true" />
               Verified by Handy Ceylon
             </span>
           ) : (
-            <span className="rounded-full bg-muted px-2.5 py-0.5 text-xs font-semibold text-muted-foreground">
+            <span className="rounded-sm bg-muted px-2.5 py-0.5 text-xs font-semibold text-muted-foreground">
               Account not active
             </span>
           )}
@@ -166,7 +173,7 @@ export function TechnicianCard({ technician, compact }: { technician: Technician
         {!compact && technician.skills.length > 0 ? (
           <ul className="flex flex-wrap gap-1.5" aria-label="Skills">
             {technician.skills.slice(0, 8).map((skill) => (
-              <li key={skill} className="rounded-full bg-brand-soft px-2.5 py-1 text-xs font-medium text-primary">
+              <li key={skill} className="rounded-sm bg-brand-soft px-2.5 py-1 text-xs font-medium text-primary">
                 {skill}
               </li>
             ))}
@@ -195,7 +202,7 @@ export function QuotationCard({ quotation: q, audience }: { quotation: Quotation
   const status = audience === "technician" && q.status === "submitted" ? "Waiting for the customer" : quotationStatusLabels[q.status];
   const repairLkr = q.labourLkr + q.materialsLkr + q.additionalLkr;
   return (
-    <article className="rounded-lg border" aria-label={quotationTitle(q)}>
+    <article className="rounded-md border" aria-label={quotationTitle(q)}>
       <header className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3">
         <h3 className="font-semibold text-foreground">{quotationTitle(q)}</h3>
         <span className="text-sm text-muted-foreground">
@@ -241,25 +248,25 @@ export function QuotationCard({ quotation: q, audience }: { quotation: Quotation
           </div>
         ) : null}
         <TableScroll label="Quotation items">
-          <table className="w-full min-w-[28rem] text-left">
+          <table className="w-full min-w-[24rem] text-left">
             <caption className="sr-only">Quotation items</caption>
             <thead className="text-xs text-muted-foreground">
               <tr className="border-b">
-                <th scope="col" className="py-2 pr-3 font-medium">Item</th>
-                <th scope="col" className="py-2 pr-3 font-medium">Type</th>
-                <th scope="col" className="py-2 pr-3 text-right font-medium">Qty</th>
-                <th scope="col" className="py-2 pr-3 text-right font-medium">Unit price</th>
+                <th scope="col" className="py-2 pr-2 font-medium">Item</th>
+                <th scope="col" className="py-2 pr-2 font-medium">Type</th>
+                <th scope="col" className="py-2 pr-2 text-right font-medium">Qty</th>
+                <th scope="col" className="py-2 pr-2 text-right font-medium">Unit price</th>
                 <th scope="col" className="py-2 text-right font-medium">Amount</th>
               </tr>
             </thead>
             <tbody>
               {q.lineItems.map((line, i) => (
                 <tr key={i} className="border-b last:border-0">
-                  <td className="py-2 pr-3 text-foreground">{line.description}</td>
-                  <td className="py-2 pr-3 text-muted-foreground">{quotationLineKindLabels[line.kind]}</td>
-                  <td className="py-2 pr-3 text-right tabular-nums">{line.quantity}</td>
-                  <td className="py-2 pr-3 text-right tabular-nums">{formatLkr(line.unitPriceLkr)}</td>
-                  <td className="py-2 text-right tabular-nums">{formatLkr(line.amountLkr)}</td>
+                  <td className="py-2 pr-2 text-foreground">{line.description}</td>
+                  <td className="py-2 pr-2 text-muted-foreground">{quotationLineKindLabels[line.kind]}</td>
+                  <td className="py-2 pr-2 text-right tabular-nums">{line.quantity}</td>
+                  <td className="py-2 pr-2 text-right whitespace-nowrap tabular-nums">{formatLkr(line.unitPriceLkr)}</td>
+                  <td className="py-2 text-right whitespace-nowrap tabular-nums">{formatLkr(line.amountLkr)}</td>
                 </tr>
               ))}
             </tbody>
@@ -380,12 +387,14 @@ const onlineSteps: Partial<Record<BookingStatus, Record<Audience, string>>> = {
   },
 };
 
+export const nextStepText = (status: BookingStatus, audience: Audience, mode: BookingMode) =>
+  (mode === "quote_online" ? onlineSteps[status]?.[audience] : undefined) ?? nextSteps[status][audience];
+
 export function NextSteps({ status, audience, mode }: { status: BookingStatus; audience: Audience; mode: BookingMode }) {
-  const text = (mode === "quote_online" ? onlineSteps[status]?.[audience] : undefined) ?? nextSteps[status][audience];
   return (
-    <p className="rounded-lg bg-sand/50 px-4 py-3 text-sm text-foreground">
+    <p className="rounded-md bg-sand/50 px-4 py-3 text-sm text-foreground">
       <span className="font-semibold">Next: </span>
-      {text}
+      {nextStepText(status, audience, mode)}
     </p>
   );
 }

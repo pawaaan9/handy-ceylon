@@ -71,23 +71,24 @@ async function TechnicianProfileContent() {
         actions={<VerificationBadge status={profile.verificationStatus} />}
       />
 
-      <div className="grid gap-5 md:grid-cols-[1.4fr_1fr]">
-        <VerificationPanel status={profile.verificationStatus} approvedAt={profile.approvedAt} suspension={profile.suspension} />
+      <div className="grid grid-cols-1 gap-5 md:grid-cols-[1.4fr_1fr]">
+        <div className="flex flex-col gap-5">
+          <VerificationPanel status={profile.verificationStatus} approvedAt={profile.approvedAt} suspension={profile.suspension} />
+          <section aria-label="Track record" className="flex flex-1 flex-wrap content-center gap-x-6 gap-y-2 rounded-lg border bg-card px-5 py-4 text-sm">
+            <span className="inline-flex items-center gap-1.5 text-foreground">
+              <BadgeCheck className="size-4 text-primary" aria-hidden="true" />
+              {profile.completedJobs} completed job{profile.completedJobs === 1 ? "" : "s"} on Handy Ceylon
+            </span>
+            <span className="inline-flex items-center gap-1.5 text-foreground">
+              <Star className="size-4 text-clay" aria-hidden="true" />
+              {profile.ratingCount > 0
+                ? `${profile.ratingAverage.toFixed(1)} from ${profile.ratingCount} review${profile.ratingCount === 1 ? "" : "s"}`
+                : "No reviews yet — ratings come only from customers after completed jobs"}
+            </span>
+          </section>
+        </div>
         <CompletionCard {...profile.completion} />
       </div>
-
-      <section aria-label="Track record" className="flex flex-wrap gap-x-6 gap-y-2 rounded-2xl border bg-card px-5 py-4 text-sm">
-        <span className="inline-flex items-center gap-1.5 text-foreground">
-          <BadgeCheck className="size-4 text-primary" aria-hidden="true" />
-          {profile.completedJobs} completed job{profile.completedJobs === 1 ? "" : "s"} on Handy Ceylon
-        </span>
-        <span className="inline-flex items-center gap-1.5 text-foreground">
-          <Star className="size-4 text-clay" aria-hidden="true" />
-          {profile.ratingCount > 0
-            ? `${profile.ratingAverage.toFixed(1)} from ${profile.ratingCount} review${profile.ratingCount === 1 ? "" : "s"}`
-            : "No reviews yet — ratings come only from customers after completed jobs"}
-        </span>
-      </section>
 
       <Panel
         title="Personal and contact details"

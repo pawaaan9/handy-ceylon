@@ -9,9 +9,9 @@ export function VerificationBanner({ email, next }: { email: string | null; next
   const href = next ? `${authRoutes.verifyEmail}?next=${encodeURIComponent(next)}` : authRoutes.verifyEmail;
   const Icon = email ? MailWarning : MailPlus;
   return (
-    <div className="flex flex-col gap-3 rounded-2xl border border-urgent/25 bg-urgent-soft p-4 sm:flex-row sm:items-center sm:justify-between">
+    <div className="flex flex-col gap-3 rounded-lg border border-urgent/25 bg-urgent-soft p-4 sm:flex-row sm:items-center sm:justify-between">
       <div className="flex gap-3">
-        <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-urgent text-urgent-foreground">
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-urgent text-urgent-foreground">
           <Icon className="size-5" aria-hidden="true" />
         </span>
         <p className="text-sm text-foreground">

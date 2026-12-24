@@ -63,7 +63,7 @@ function CustomerActions({ payment: p }: { payment: PaymentView }) {
   const { payable, pendingCash } = p;
   if (pendingCash) {
     return (
-      <div className="space-y-3 rounded-lg border border-urgent/30 bg-urgent-soft p-4">
+      <div className="space-y-3 rounded-md border border-urgent/30 bg-urgent-soft p-4">
         <p className="font-semibold text-foreground">Did you pay {formatLkr(pendingCash.amountLkr)} in cash?</p>
         <p className="text-sm text-muted-foreground">Your technician says you did. Only confirm if you handed over the money.</p>
         <div className="flex flex-wrap gap-2">
@@ -91,10 +91,10 @@ function CustomerActions({ payment: p }: { payment: PaymentView }) {
   return (
     <>
       {payable ? (
-        <div className="space-y-3 rounded-lg border border-primary/30 bg-brand-soft p-4">
+        <div className="space-y-3 rounded-md border border-primary/30 bg-brand-soft p-4">
           <div>
             <p className="text-sm text-muted-foreground">{paymentPurposeLabels[payable.purpose]} to pay now</p>
-            <p className="text-2xl font-bold text-foreground tabular-nums">{formatLkr(payable.amountLkr)}</p>
+            <p className="text-2xl font-semibold text-foreground tabular-nums">{formatLkr(payable.amountLkr)}</p>
           </div>
           {p.openCheckout?.processing ? (
             <FormAlert tone="info" title="Your payment is being processed">
@@ -161,7 +161,7 @@ function TechnicianActions({ payment: p }: { payment: PaymentView }) {
   return (
     <>
       {p.pendingCash ? (
-        <div className="space-y-3 rounded-lg border p-4">
+        <div className="space-y-3 rounded-md border p-4">
           <p className="text-sm text-foreground">
             You reported {formatLkr(p.pendingCash.amountLkr)} in cash. It counts once the customer confirms.
           </p>
@@ -197,7 +197,7 @@ export function SettlementSummary({ payment: p }: { payment: PaymentView }) {
   if (!p.settlement) return null;
   const { state, amounts, reference } = p.settlement;
   return (
-    <div className="rounded-lg border p-4 text-sm">
+    <div className="rounded-md border p-4 text-sm">
       <div className="flex justify-between gap-4 font-semibold text-foreground">
         <span>Technician&apos;s share</span>
         <span>{settlementStateLabels[state]}</span>

@@ -1,3 +1,4 @@
+import { Hammer, Undo2, Wallet } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -8,13 +9,13 @@ import { PageHeader, PageSkeleton, Panel } from "@/components/app-shell/page-hea
 import { Pager, SectionError } from "@/components/app-shell/states";
 import { FormAlert } from "@/components/forms/form-alert";
 import { getPaymentConfig } from "@/config/payments.server";
-import { AdminTable, Stack } from "@/features/admin/components/admin-ui";
+import { AdminTable, Stack, When } from "@/features/admin/components/admin-ui";
 import { listPaymentsPage, paymentStatuses, summarizePayments } from "@/features/admin/server/payments";
 import { requireRole } from "@/features/auth/server/dal";
 import { AccountPill, EnvironmentNotice, RefundPill } from "@/features/payments/components/payment-ui";
 import { listPaymentWork } from "@/features/payments/server/queries";
 import { accountStatusLabels } from "@/features/payments/types";
-import { formatDateTime, formatLkr } from "@/lib/format";
+import { formatLkr } from "@/lib/format";
 import { parsePageRequest } from "@/lib/pagination";
 
 export const metadata: Metadata = { title: "Payments" };
@@ -70,9 +71,10 @@ async function Content({ searchParams }: PageProps<"/admin/payments">) {
         </div>
       </Panel>
       <div className="grid gap-4 sm:grid-cols-3">
-        <StatTile label="Due now" value={summary ? formatLkr(summary.due.outstandingLkr) : "—"} tone="urgent" />
-        <StatTile label="Refunds owed" value={summary ? formatLkr(-summary.refund_due.outstandingLkr || 0) : "—"} tone="sand" />
+        <StatTile icon={Wallet} label="Due now" value={summary ? formatLkr(summary.due.outstandingLkr) : "—"} tone="urgent" />
+        <StatTile icon={Undo2} label="Refunds owed" value={summary ? formatLkr(-summary.refund_due.outstandingLkr || 0) : "—"} tone="sand" />
         <StatTile
+          icon={Hammer}
           label="Expected from jobs in progress"
           value={summary ? formatLkr(summary.awaiting_completion.outstandingLkr) : "—"}
           tone="primary"
@@ -147,7 +149,7 @@ async function Content({ searchParams }: PageProps<"/admin/payments">) {
                 <span key="p" className="tabular-nums">{formatLkr(p.paidLkr)}</span>,
                 <span key="b" className="font-semibold tabular-nums">{formatLkr(p.balanceLkr)}</span>,
                 <AccountPill key="s" status={p.status} />,
-                p.updatedAt ? formatDateTime(new Date(p.updatedAt)) : "—",
+                <When key="when" at={p.updatedAt} />,
               ],
             }))}
             empty={{ title: "No payment records here", description: "A record is created with every job." }}

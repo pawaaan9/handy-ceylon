@@ -1,16 +1,33 @@
+import type { LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
 
+import { IconTile, type TileTone } from "@/components/app-shell/dashboard-kit";
 import { SectionError } from "@/components/app-shell/states";
 import { UserFacingError } from "@/lib/errors";
 
 /** One figure, and in one line how it is counted. */
-export function Metric({ label, value, note, href }: { label: string; value: React.ReactNode; note: string; href?: string }) {
+export function Metric({
+  label,
+  value,
+  note,
+  href,
+  icon,
+  tone = "primary",
+}: {
+  label: string;
+  value: React.ReactNode;
+  note: string;
+  href?: string;
+  icon: LucideIcon;
+  tone?: TileTone;
+}) {
   return (
-    <div className="relative rounded-2xl border bg-card p-4 transition-colors sm:p-5 has-[a]:hover:border-primary/40 has-[a:focus-visible]:ring-3 has-[a:focus-visible]:ring-ring/50">
-      <dt className="text-sm font-medium text-foreground">
+    <div className="relative rounded-lg border bg-card p-4 transition-colors has-[a]:hover:border-primary/50 has-[a]:hover:bg-brand-soft/50 has-[a:focus-visible]:ring-3 has-[a:focus-visible]:ring-ring/50">
+      <dt className="flex items-center gap-2.5 text-sm font-medium text-muted-foreground">
+        <IconTile icon={icon} tone={tone} />
         {href ? (
-          <Link href={href} className="after:absolute after:inset-0 after:rounded-2xl focus-visible:outline-none">
+          <Link href={href} className="after:absolute after:inset-0 after:rounded-lg focus-visible:outline-none">
             {label}
           </Link>
         ) : (
@@ -18,15 +35,15 @@ export function Metric({ label, value, note, href }: { label: string; value: Rea
         )}
       </dt>
       <dd>
-        <span className="mt-1 block font-heading text-2xl font-bold break-words text-foreground sm:text-3xl">{value}</span>
-        <span className="mt-1.5 block text-xs text-muted-foreground">{note}</span>
+        <span className="mt-3 block text-2xl font-semibold tracking-tight break-words text-foreground tabular-nums">{value}</span>
+        <span className="mt-1 block text-xs text-muted-foreground">{note}</span>
       </dd>
     </div>
   );
 }
 
 export const MetricGrid = ({ children }: { children: React.ReactNode }) => (
-  <dl className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">{children}</dl>
+  <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">{children}</dl>
 );
 
 /** Named counts with a bar each, in the order given. The figures are always printed, so the bars never carry the meaning alone. */
@@ -42,7 +59,9 @@ export function BarList({ caption, rows }: { caption: string; rows: { key: strin
               {r.label}
             </th>
             <td aria-hidden="true" className="py-1.5">
-              <span className="block h-2.5 rounded-r-sm bg-primary" style={{ width: r.value === 0 ? 0 : `max(${(r.value / largest) * 100}%, 3px)` }} />
+              <span className="block h-3 overflow-hidden rounded-sm bg-muted">
+                <span className="anim-grow-x block h-full rounded-sm bg-primary" style={{ width: r.value === 0 ? 0 : `max(${(r.value / largest) * 100}%, 3px)` }} />
+              </span>
             </td>
             <td className="w-12 py-1.5 pl-3 text-right font-medium text-foreground tabular-nums">{r.value}</td>
           </tr>
@@ -58,7 +77,7 @@ export function BarList({ caption, rows }: { caption: string; rows: { key: strin
  */
 export function LoadedSection<T>({ name, load, children }: { name: string; load: () => Promise<T>; children: (data: T) => React.ReactNode }) {
   return (
-    <Suspense fallback={<div role="status" aria-label={`Loading ${name}`} className="h-40 animate-pulse rounded-2xl bg-muted" />}>
+    <Suspense fallback={<div role="status" aria-label={`Loading ${name}`} className="h-40 animate-pulse rounded-lg bg-muted" />}>
       <Loaded name={name} load={load}>
         {children}
       </Loaded>

@@ -1,0 +1,48 @@
+import {
+  Bell,
+  CalendarDays,
+  ChartNoAxesColumn,
+  ClipboardCheck,
+  ClipboardList,
+  Flag,
+  Hammer,
+  HardHat,
+  Layers,
+  LayoutDashboard,
+  LifeBuoy,
+  Mail,
+  MapPin,
+  ScrollText,
+  Settings,
+  Star,
+  UserRound,
+  Users,
+  Wallet,
+  Wrench,
+} from "lucide-react";
+
+import type { NavIcon } from "./nav-config";
+
+/** One icon per area of the app, used in the menu and at the top of its pages. */
+export const navIcons: Record<NavIcon, (props: { className?: string }) => React.ReactElement> = {
+  dashboard: (p) => <LayoutDashboard {...p} aria-hidden="true" />,
+  services: (p) => <Wrench {...p} aria-hidden="true" />,
+  requests: (p) => <ClipboardList {...p} aria-hidden="true" />,
+  addresses: (p) => <MapPin {...p} aria-hidden="true" />,
+  profile: (p) => <UserRound {...p} aria-hidden="true" />,
+  applications: (p) => <ClipboardCheck {...p} aria-hidden="true" />,
+  jobs: (p) => <Hammer {...p} aria-hidden="true" />,
+  technicians: (p) => <HardHat {...p} aria-hidden="true" />,
+  customers: (p) => <Users {...p} aria-hidden="true" />,
+  payments: (p) => <Wallet {...p} aria-hidden="true" />,
+  catalogue: (p) => <Layers {...p} aria-hidden="true" />,
+  calendar: (p) => <CalendarDays {...p} aria-hidden="true" />,
+  notifications: (p) => <Bell {...p} aria-hidden="true" />,
+  settings: (p) => <Settings {...p} aria-hidden="true" />,
+  reports: (p) => <Flag {...p} aria-hidden="true" />,
+  delivery: (p) => <Mail {...p} aria-hidden="true" />,
+  support: (p) => <LifeBuoy {...p} aria-hidden="true" />,
+  reviews: (p) => <Star {...p} aria-hidden="true" />,
+  finance: (p) => <ChartNoAxesColumn {...p} aria-hidden="true" />,
+  audit: (p) => <ScrollText {...p} aria-hidden="true" />,
+};

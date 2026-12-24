@@ -20,7 +20,7 @@ import { cn } from "@/lib/utils";
 export type HeaderLink = { href: string; label: string };
 
 const itemClass =
-  "relative z-10 inline-flex h-9 items-center rounded-full px-4 text-sm font-medium text-white/70 transition-colors hover:text-white focus-visible:ring-3 focus-visible:ring-white/30 focus-visible:outline-none";
+  "relative z-10 inline-flex h-9 items-center rounded-md px-4 text-sm font-medium text-white/70 transition-colors hover:text-white focus-visible:ring-3 focus-visible:ring-white/30 focus-visible:outline-none";
 
 /**
  * Desktop navigation on the navy capsule: items sit in a recessed track and a
@@ -54,13 +54,13 @@ export function ServicesMenu({
   return (
     <div
       ref={trackRef}
-      className="relative rounded-full bg-white/[0.06] p-1"
+      className="relative rounded-md bg-white/[0.06] p-1"
       onMouseLeave={() => setGlow(null)}
     >
       <span
         aria-hidden="true"
         className={cn(
-          "absolute top-1 bottom-1 rounded-full bg-white/12 transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]",
+          "absolute top-1 bottom-1 rounded-md bg-white/12 transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]",
           glow ? "opacity-100" : "opacity-0",
         )}
         style={glow ? { left: glow.left, width: glow.width } : undefined}
@@ -77,7 +77,7 @@ export function ServicesMenu({
             >
               Services
             </NavigationMenuTrigger>
-            <NavigationMenuContent className="text-foreground group-data-[viewport=false]/navigation-menu:mt-4 group-data-[viewport=false]/navigation-menu:rounded-2xl group-data-[viewport=false]/navigation-menu:shadow-[0_24px_60px_-24px_rgb(15_23_42/0.35)]">
+            <NavigationMenuContent className="text-foreground group-data-[viewport=false]/navigation-menu:mt-4 group-data-[viewport=false]/navigation-menu:rounded-lg">
               <div className="grid w-[46rem] grid-cols-[1fr_15rem] gap-2 p-2">
                 {categories.length > 0 ? (
                   <ul className="grid grid-cols-2 gap-1">
@@ -86,7 +86,7 @@ export function ServicesMenu({
                         <NavigationMenuLink asChild>
                           <Link
                             href={`/services/${category.id}`}
-                            className="flex items-start gap-3 rounded-xl p-3"
+                            className="flex items-start gap-3 rounded-lg p-3"
                           >
                             <CategoryMedia
                               category={category}
@@ -107,11 +107,11 @@ export function ServicesMenu({
                     ))}
                   </ul>
                 ) : (
-                  <p className="flex items-center rounded-xl bg-muted/50 p-6 text-sm text-muted-foreground">
+                  <p className="flex items-center rounded-lg bg-muted/50 p-6 text-sm text-muted-foreground">
                     Our service catalogue is being updated.
                   </p>
                 )}
-                <div className="flex flex-col justify-between rounded-xl bg-navy p-5 text-navy-foreground">
+                <div className="flex flex-col justify-between rounded-lg bg-navy p-5 text-navy-foreground">
                   <div>
                     <Search className="size-5 text-urgent" aria-hidden="true" />
                     <p className="mt-3 font-semibold">
@@ -126,7 +126,7 @@ export function ServicesMenu({
                     <NavigationMenuLink asChild>
                       <Link
                         href={routes.services}
-                        className="flex items-center justify-between rounded-lg bg-white px-3 py-2 text-sm font-semibold text-navy hover:bg-white/90"
+                        className="flex items-center justify-between rounded-md bg-white px-3 py-2 text-sm font-semibold text-navy hover:bg-white/90"
                       >
                         All services{" "}
                         <ArrowRight className="size-4" aria-hidden="true" />
@@ -135,7 +135,7 @@ export function ServicesMenu({
                     <NavigationMenuLink asChild>
                       <Link
                         href={routes.getAQuote}
-                        className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-white/85 hover:bg-white/10"
+                        className="flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium text-white/85 hover:bg-white/10"
                       >
                         <FileText className="size-4" aria-hidden="true" /> Get a
                         Quote

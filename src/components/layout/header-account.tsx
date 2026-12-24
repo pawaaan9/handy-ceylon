@@ -26,7 +26,7 @@ export async function HeaderAccount({ variant = "desktop" }: { variant?: "deskto
         asChild
         variant="outline"
         size="lg"
-        className={cn("gap-2 rounded-full pl-1", onNavyOutline, mobile ? "h-12 w-full justify-start" : "h-10")}
+        className={cn("gap-2 rounded-md pl-1", onNavyOutline, mobile ? "h-12 w-full justify-start" : "h-10")}
       >
         <Link href={href}>
           <Avatar className="size-7">
@@ -48,7 +48,7 @@ export async function HeaderAccount({ variant = "desktop" }: { variant?: "deskto
         variant={mobile ? "outline" : "ghost"}
         size="lg"
         className={cn(
-          "rounded-full",
+          "rounded-md",
           mobile ? cn("h-12", onNavyOutline) : "h-10 px-4 text-white/80 hover:bg-white/10 hover:text-white",
         )}
       >
@@ -58,7 +58,7 @@ export async function HeaderAccount({ variant = "desktop" }: { variant?: "deskto
         asChild
         variant="outline"
         size="lg"
-        className={cn("rounded-full", onNavySolid, mobile ? "h-12" : "hidden h-10 px-4 md:inline-flex")}
+        className={cn("rounded-md", onNavySolid, mobile ? "h-12" : "hidden h-10 px-4 md:inline-flex")}
       >
         <Link href={routes.signUp}>Sign up</Link>
       </Button>
@@ -70,7 +70,7 @@ export function HeaderAccountSkeleton({ variant = "desktop" }: { variant?: "desk
   return (
     <div
       aria-hidden="true"
-      className={cn("animate-pulse rounded-full bg-white/10", variant === "mobile" ? "h-12 w-full" : "h-10 w-40")}
+      className={cn("animate-pulse rounded-md bg-white/10", variant === "mobile" ? "h-12 w-full" : "h-10 w-40")}
     />
   );
 }

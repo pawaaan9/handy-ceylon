@@ -93,14 +93,22 @@ async function TechnicianCalendarContent() {
                 <li
                   key={date}
                   className={cn(
-                    "min-h-24 rounded-lg border p-2.5 text-sm",
+                    "rounded-md border p-2.5 text-sm max-sm:flex max-sm:items-center max-sm:gap-4 sm:min-h-24",
                     dayOff || !working ? "bg-muted/50" : "bg-card",
                     date === today && "ring-2 ring-primary/40",
                   )}
                 >
-                  <p className="font-semibold text-foreground">
-                    {weekdayLabels[weekdayOf(date)].slice(0, 3)}{" "}
-                    <span className="font-normal text-muted-foreground">{formatDate(`${date}T12:00:00+05:30`)}</span>
+                  <p className="max-sm:w-16 max-sm:shrink-0">
+                    <span className="flex items-baseline justify-between text-xs font-medium text-muted-foreground" aria-hidden="true">
+                      {weekdayLabels[weekdayOf(date)].slice(0, 3)}
+                      <span>{formatDate(`${date}T12:00:00+05:30`).split(" ")[0]}</span>
+                    </span>
+                    <span className="block text-lg font-semibold text-foreground tabular-nums" aria-hidden="true">
+                      {Number(date.slice(8))}
+                    </span>
+                    <span className="sr-only">
+                      {weekdayLabels[weekdayOf(date)]}, {formatDate(`${date}T12:00:00+05:30`)}
+                    </span>
                   </p>
                   {dayOff ? (
                     <p className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-urgent">
@@ -110,12 +118,12 @@ async function TechnicianCalendarContent() {
                     <p className="mt-1 text-xs text-muted-foreground">Not working</p>
                   ) : null}
                   {booked.length > 0 ? (
-                    <ul className="mt-2 space-y-1">
+                    <ul className="min-w-0 flex-1 space-y-1 sm:mt-2">
                       {booked.map((v) => (
                         <li key={v.timeSlot}>
                           <Link
                             href={`/technician/jobs/${v.bookingId}`}
-                            className="block rounded bg-brand-soft px-1.5 py-1 text-xs font-medium text-primary hover:underline"
+                            className="block rounded-sm bg-brand-soft px-1.5 py-1 text-xs font-medium text-primary hover:underline"
                           >
                             {v.timeSlot[0].toUpperCase() + v.timeSlot.slice(1)} · {v.title}
                           </Link>
@@ -186,7 +194,7 @@ function VisitList({ visits }: { visits: UpcomingVisitView[] }) {
                 {v.title} · {v.serviceName} · {v.city}, {v.district}
               </span>
             </span>
-            {v.status ? <BookingStatusBadge status={v.status} /> : null}
+            {v.status ? <BookingStatusBadge className="self-start sm:self-center" status={v.status} /> : null}
           </Link>
         </li>
       ))}

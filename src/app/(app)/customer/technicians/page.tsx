@@ -73,8 +73,8 @@ async function Content({ searchParams }: PageProps<"/customer/technicians">) {
             {context.map(([name, value]) => (
               <input key={name} type="hidden" name={name} value={value} />
             ))}
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-sand/60 px-4 py-3 text-sm text-muted-foreground">
-              <p>Tick up to {MAX_COMPARE} technicians to see them side by side.</p>
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-md bg-sand/60 px-4 py-3 text-sm text-muted-foreground">
+              <p>Switch on up to {MAX_COMPARE} technicians to see them side by side.</p>
               <Button type="submit" variant="outline" size="sm">
                 Compare selected
               </Button>

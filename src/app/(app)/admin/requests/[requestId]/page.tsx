@@ -4,7 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
-import { PageSkeleton, Panel } from "@/components/app-shell/page-header";
+import { PageHeader, PageSkeleton, Panel } from "@/components/app-shell/page-header";
 import { SectionError } from "@/components/app-shell/states";
 import { ActionForm } from "@/components/forms/action-form";
 import { TableScroll } from "@/components/ui/table-scroll";
@@ -73,25 +73,27 @@ async function Content({ params }: PageProps<"/admin/requests/[requestId]">) {
         All requests
       </Link>
 
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <div className="min-w-0">
-          <p className="text-sm font-semibold text-primary">{requestTypeLabel(request.mode)}</p>
-          <h1 className="mt-1 text-2xl font-bold break-words text-foreground sm:text-3xl">{request.title}</h1>
-          <p className="mt-1.5 text-muted-foreground">
+      <PageHeader
+        eyebrow={requestTypeLabel(request.mode)}
+        title={request.title}
+        description={
+          <>
             {request.categoryName}
             {request.subcategoryName ? ` › ${request.subcategoryName}` : ""} · {request.serviceName} · Request {request.id}
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <RequestStatusBadge status={request.status} className="px-3 py-1 text-sm" />
-          {request.bookingStatus ? <BookingStatusBadge status={request.bookingStatus} className="px-3 py-1 text-sm" /> : null}
-        </div>
-      </div>
+          </>
+        }
+        actions={
+          <>
+            <RequestStatusBadge status={request.status} />
+            {request.bookingStatus ? <BookingStatusBadge status={request.bookingStatus} /> : null}
+          </>
+        }
+      />
 
       {request.bookingId ? (
         <Link
           href={`/admin/jobs/${request.bookingId}`}
-          className="flex items-center justify-between gap-3 rounded-xl border border-primary/30 bg-brand-soft px-4 py-3 text-sm font-medium text-primary hover:underline"
+          className="flex items-center justify-between gap-3 rounded-lg border border-primary/30 bg-brand-soft px-4 py-3 text-sm font-medium text-primary hover:underline"
         >
           Open the job{assignedTechnician ? ` with ${assignedTechnician.name}` : ""} — status history, quotations and visit times
           <ArrowRight className="size-4 shrink-0" aria-hidden="true" />
@@ -246,7 +248,7 @@ async function Content({ params }: PageProps<"/admin/requests/[requestId]">) {
             <ol className="space-y-4">
               {request.history.map((event, i) => (
                 <li key={`${event.at}-${i}`} className="flex gap-3 text-sm">
-                  <span className="mt-1.5 size-2 shrink-0 rounded-full bg-primary" aria-hidden="true" />
+                  <span className="mt-1.5 size-2 shrink-0 rounded-[2px] bg-primary" aria-hidden="true" />
                   <div>
                     <p className="font-medium text-foreground">
                       {event.from === null

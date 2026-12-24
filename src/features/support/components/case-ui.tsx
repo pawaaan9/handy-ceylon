@@ -17,7 +17,7 @@ const tones: Record<CaseStatus, string> = {
 
 export function CaseStatusBadge({ status, forCustomer = false }: { status: CaseStatus; forCustomer?: boolean }) {
   return (
-    <span className={cn("inline-flex shrink-0 items-center rounded-full px-2.5 py-0.5 text-xs font-semibold", tones[status])}>
+    <span className={cn("inline-flex shrink-0 items-center rounded-sm px-2 py-0.5 text-xs font-semibold whitespace-nowrap", tones[status])}>
       {forCustomer && status === "waiting_for_customer" ? "Waiting for your answer" : caseStatusLabels[status]}
     </span>
   );
@@ -30,7 +30,7 @@ export const caseTopic = (c: Pick<CaseSummaryView, "kind" | "category">) =>
 /** The customer's own cases, each linking to its page. */
 export function CaseList({ cases }: { cases: CaseSummaryView[] }) {
   return (
-    <ul className="divide-y rounded-xl border bg-card">
+    <ul className="divide-y rounded-lg border bg-card">
       {cases.map((c) => (
         <li key={c.id}>
           <Link href={`/customer/support/${c.id}`} className="flex items-center gap-3 px-4 py-3.5 transition-colors hover:bg-muted/50">
@@ -74,7 +74,7 @@ export function CaseTimeline({ events }: { events: CaseEventView[] }) {
       {events.map((e) => (
         <li key={e.id} className="flex gap-3 text-sm">
           <span
-            className={cn("mt-1.5 size-2 shrink-0 rounded-full", e.by === "support" ? "bg-primary" : "bg-urgent")}
+            className={cn("mt-1.5 size-2 shrink-0 rounded-[2px]", e.by === "support" ? "bg-primary" : "bg-urgent")}
             aria-hidden="true"
           />
           <div className="min-w-0 flex-1 space-y-2">

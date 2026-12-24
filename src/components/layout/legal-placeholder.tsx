@@ -16,7 +16,7 @@ export function LegalPlaceholder({
     <>
       <PageHero eyebrow="Legal" title={title} />
       <Container className="max-w-3xl py-14 sm:py-16">
-        <p className="rounded-xl border border-urgent/25 bg-urgent-soft px-4 py-3 text-sm text-foreground">
+        <p className="rounded-lg border border-urgent/25 bg-urgent-soft px-4 py-3 text-sm text-foreground">
           Draft — the full {title} is being finalised and will be published here
           before Handy Ceylon launches.
         </p>

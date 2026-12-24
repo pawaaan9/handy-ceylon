@@ -5,7 +5,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
 import { Facts } from "@/components/app-shell/facts";
-import { PageSkeleton, Panel } from "@/components/app-shell/page-header";
+import { PageHeader, PageSkeleton, Panel } from "@/components/app-shell/page-header";
 import { FormAlert } from "@/components/forms/form-alert";
 import { Button } from "@/components/ui/button";
 import { requireRole } from "@/features/auth/server/dal";
@@ -60,13 +60,11 @@ async function TechnicianRequestContent({ params }: PageProps<"/technician/reque
         All requests
       </Link>
 
-      <div>
-        <p className="text-sm font-semibold text-primary">Get a Quote › {bookingModeLabels[request.mode]}</p>
-        <h1 className="mt-1 text-2xl font-bold break-words text-foreground sm:text-3xl">{request.title}</h1>
-        <p className="mt-1.5 text-muted-foreground">
-          {request.categoryName} · {request.serviceName}
-        </p>
-      </div>
+      <PageHeader
+        eyebrow={`Get a Quote › ${bookingModeLabels[request.mode]}`}
+        title={request.title}
+        description={`${request.categoryName} · ${request.serviceName}`}
+      />
 
       {request.bookingId ? (
         <FormAlert tone="success" title="The customer chose you">

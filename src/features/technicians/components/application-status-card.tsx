@@ -30,7 +30,7 @@ const icons = {
 export function ApplicationStatusBadge({ status }: { status: TechnicianApplicationStatus }) {
   const Icon = icons[status];
   return (
-    <span className={cn("inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold", tone[status])}>
+    <span className={cn("inline-flex items-center gap-1.5 rounded-sm px-2.5 py-1 text-xs font-semibold", tone[status])}>
       <Icon className="size-3.5" aria-hidden="true" />
       {applicationStatusLabels[status]}
     </span>

@@ -23,7 +23,7 @@ function subscribe(onChange: () => void) {
 }
 
 /**
- * Floating navy capsule. It sits just below the top of the page and, once the
+ * Floating navy box. It sits just below the top of the page and, once the
  * page scrolls, narrows and tightens so content shows around it.
  */
 export function HeaderFrame({
@@ -54,10 +54,10 @@ export function HeaderFrame({
       >
         <div
           className={cn(
-            "flex items-center justify-between gap-4 rounded-2xl border border-white/10 bg-navy pr-2 pl-4 text-navy-foreground transition-[height,box-shadow] duration-300",
+            "flex items-center justify-between gap-4 rounded-lg border border-white/10 bg-navy pr-2 pl-4 text-navy-foreground transition-[height] duration-300",
             scrolled
-              ? "h-14 shadow-[0_18px_40px_-16px_rgb(15_23_42/0.55)]"
-              : "h-16 shadow-[0_12px_32px_-20px_rgb(15_23_42/0.5)]",
+              ? "h-14"
+              : "h-16",
           )}
         >
           <Logo inverted />
@@ -72,7 +72,7 @@ export function HeaderFrame({
                 <Button
                   variant="ghost"
                   size="icon-lg"
-                  className="rounded-xl text-white hover:bg-white/10 hover:text-white lg:hidden"
+                  className="rounded-lg text-white hover:bg-white/10 hover:text-white lg:hidden"
                   aria-label="Open menu"
                 >
                   <Menu aria-hidden="true" />
@@ -81,7 +81,7 @@ export function HeaderFrame({
               <SheetContent
                 side="right"
                 showCloseButton={false}
-                className="gap-0 overflow-y-auto rounded-l-3xl border-none bg-navy text-navy-foreground data-[side=right]:w-[calc(100%-4rem)] data-[side=right]:sm:max-w-sm"
+                className="gap-0 overflow-y-auto rounded-l-lg border-none bg-navy text-navy-foreground data-[side=right]:w-[calc(100%-4rem)] data-[side=right]:sm:max-w-sm"
               >
                 <LinePattern className="text-white/[0.04]" />
                 <div className="relative flex h-16 shrink-0 items-center justify-between px-5">
@@ -97,7 +97,7 @@ export function HeaderFrame({
                     <Button
                       variant="ghost"
                       size="icon-lg"
-                      className="rounded-xl text-white hover:bg-white/10 hover:text-white"
+                      className="rounded-lg text-white hover:bg-white/10 hover:text-white"
                       aria-label="Close menu"
                     >
                       <X aria-hidden="true" />

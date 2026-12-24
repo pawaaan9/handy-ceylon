@@ -82,7 +82,7 @@ async function Content({ searchParams }: PageProps<"/admin/finance">) {
       </Panel>
 
       <section className="space-y-4" aria-labelledby="transactions">
-        <h2 id="transactions" className="text-lg font-semibold text-foreground">
+        <h2 id="transactions" className="text-base font-semibold text-foreground">
           Transactions
         </h2>
         <SearchForm action={basePath} name="reference" label="Find by reference" placeholder="Payment, refund or bank reference" value={reference} keep={filters} />

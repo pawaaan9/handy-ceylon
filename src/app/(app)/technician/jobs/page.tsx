@@ -41,16 +41,17 @@ async function TechnicianJobsContent({ searchParams }: PageProps<"/technician/jo
 
   return (
     <div className="mx-auto max-w-4xl space-y-6">
-      <PageHeader title="My jobs" description="Jobs you've taken on, most recently updated first." />
-      <FilterChips
-        label="Filter jobs"
-        basePath="/technician/jobs"
-        params={params}
-        param="status"
-        current={group}
-        defaultValue="active"
-        options={(["active", "completed", "cancelled", "all"] as const).map((g) => ({ value: g, label: groupLabels[g] }))}
-      />
+      <PageHeader title="My jobs" description="Jobs you've taken on, most recently updated first.">
+        <FilterChips
+          label="Filter jobs"
+          basePath="/technician/jobs"
+          params={params}
+          param="status"
+          current={group}
+          defaultValue="active"
+          options={(["active", "completed", "cancelled", "all"] as const).map((g) => ({ value: g, label: groupLabels[g] }))}
+        />
+      </PageHeader>
       {result === null ? (
         <SectionError>We couldn&apos;t load your jobs. Refresh the page to try again.</SectionError>
       ) : result.items.length === 0 ? (

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
-import { PageSkeleton, Panel } from "@/components/app-shell/page-header";
+import { PageHeader, PageSkeleton, Panel } from "@/components/app-shell/page-header";
 import { FormAlert } from "@/components/forms/form-alert";
 import { addressLines, formatPhone } from "@/features/addresses/format";
 import { requireRole } from "@/features/auth/server/dal";
@@ -108,25 +108,27 @@ async function RequestPageContent({ params, searchParams }: PageProps<"/customer
 
       {message ? <FormAlert tone="success" title={message.title}>{message.body}</FormAlert> : null}
 
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <div className="min-w-0">
-          <p className="text-sm font-semibold text-primary">{requestTypeLabel(request.mode)}</p>
-          <h1 className="mt-1 text-2xl font-bold break-words text-foreground sm:text-3xl">{request.title}</h1>
-          <p className="mt-1.5 text-muted-foreground">
+      <PageHeader
+        eyebrow={requestTypeLabel(request.mode)}
+        title={request.title}
+        description={
+          <>
             {request.categoryName}
             {request.subcategoryName ? ` › ${request.subcategoryName}` : ""} · {request.serviceName}
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-3">
-          {booking ? null : <RequestStatusBadge status={request.status} className="px-3 py-1 text-sm" />}
-          {request.canCancel ? <CancelRequestButton requestId={request.id} /> : null}
-        </div>
-      </div>
+          </>
+        }
+        actions={
+          <>
+            {booking ? null : <RequestStatusBadge status={request.status} />}
+            {request.canCancel ? <CancelRequestButton requestId={request.id} /> : null}
+          </>
+        }
+      />
 
       {waiting ? (
         <Panel>
           <div className="flex gap-4">
-            <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-urgent-soft text-urgent">
+            <span className="flex size-11 shrink-0 items-center justify-center rounded-md bg-urgent-soft text-urgent">
               <Radio className="size-5" aria-hidden="true" />
             </span>
             <div className="space-y-1 text-sm">
@@ -153,7 +155,7 @@ async function RequestPageContent({ params, searchParams }: PageProps<"/customer
 
       {offers ? (
         <section aria-labelledby="offers-title" className="space-y-3">
-          <h2 id="offers-title" className="text-lg font-semibold text-foreground">
+          <h2 id="offers-title" className="text-base font-semibold text-foreground">
             Visit offers ({offers.length})
           </h2>
           <p className="text-sm text-muted-foreground">
@@ -166,7 +168,7 @@ async function RequestPageContent({ params, searchParams }: PageProps<"/customer
 
       {quotations ? (
         <section aria-labelledby="quotes-title" className="space-y-3">
-          <h2 id="quotes-title" className="text-lg font-semibold text-foreground">
+          <h2 id="quotes-title" className="text-base font-semibold text-foreground">
             Quotations ({quotations.filter((q) => q.status === "submitted").length})
           </h2>
           <p className="text-sm text-muted-foreground">
@@ -181,7 +183,7 @@ async function RequestPageContent({ params, searchParams }: PageProps<"/customer
         <>
           <Link
             href={`/customer/bookings/${booking.id}`}
-            className="flex items-center justify-between gap-3 rounded-xl border border-primary/30 bg-brand-soft px-4 py-3 text-sm font-medium text-primary hover:underline"
+            className="flex items-center justify-between gap-3 rounded-lg border border-primary/30 bg-brand-soft px-4 py-3 text-sm font-medium text-primary hover:underline"
           >
             Open the booking page for this job
             <ArrowRight className="size-4 shrink-0" aria-hidden="true" />
@@ -216,7 +218,7 @@ async function RequestPageContent({ params, searchParams }: PageProps<"/customer
             ) : (
               <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
                 {request.attachments.map((a) => (
-                  <li key={a.storagePath} className="overflow-hidden rounded-lg border bg-muted/40">
+                  <li key={a.storagePath} className="overflow-hidden rounded-md border bg-muted/40">
                     {a.url && a.kind === "image" ? (
                       <a href={a.url} target="_blank" rel="noreferrer" className="block aspect-square">
                         {/* Short-lived signed URL to a private object; not optimisable by next/image. */}
@@ -298,7 +300,7 @@ async function RequestPageContent({ params, searchParams }: PageProps<"/customer
             <ol className="space-y-4">
               {request.history.map((event, i) => (
                 <li key={`${event.at}-${i}`} className="flex gap-3 text-sm">
-                  <span className="mt-1.5 size-2 shrink-0 rounded-full bg-primary" aria-hidden="true" />
+                  <span className="mt-1.5 size-2 shrink-0 rounded-[2px] bg-primary" aria-hidden="true" />
                   <div>
                     <p className="font-medium text-foreground">
                       {event.from === null ? "Request submitted" : `Status changed to ${requestStatusLabels[event.to].toLowerCase()}`}

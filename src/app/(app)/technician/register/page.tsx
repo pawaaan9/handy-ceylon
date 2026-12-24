@@ -4,7 +4,9 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
-import { WelcomeBanner } from "@/components/app-shell/dashboard-kit";
+import { DashboardHero } from "@/components/app-shell/dashboard-kit";
+import { CeylonScene } from "@/components/illustrations/ceylon-scene";
+import { partOfDay } from "@/lib/dates";
 import { PageHeader, Panel, PageSkeleton } from "@/components/app-shell/page-header";
 import { LinkEmailForm } from "@/features/auth/components/link-email-form";
 import { FormAlert } from "@/components/forms/form-alert";
@@ -45,9 +47,9 @@ async function TechnicianRegisterPageContent() {
   if (!user) {
     return (
       <div className="mx-auto max-w-3xl space-y-6">
-        <WelcomeBanner
+        <DashboardHero
           tone="navy"
-          photo="technicianToolBelt"
+          art={<CeylonScene scene="work" time={partOfDay()} progress={null} />}
           eyebrow="For skilled professionals"
           title="Become a Handy Ceylon technician"
           description="Join a network of verified home-service professionals across Sri Lanka."
@@ -165,9 +167,9 @@ async function TechnicianRegisterPageContent() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
-      <WelcomeBanner
+      <DashboardHero
         tone="navy"
-        photo="technicianToolBelt"
+        art={<CeylonScene scene="work" time={partOfDay()} progress={null} />}
         eyebrow="Technician application"
         title={application ? "Update your application" : "Tell us about your work"}
         description="Our team reviews every application before technician tools unlock."

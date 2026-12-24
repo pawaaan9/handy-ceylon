@@ -2,7 +2,7 @@
 
 import { collection, limit, onSnapshot, orderBy, query, where, type Timestamp } from "firebase/firestore";
 import { useRouter } from "next/navigation";
-import { createContext, use, useCallback, useEffect, useEffectEvent, useMemo, useState } from "react";
+import { createContext, use, useCallback, useEffect, useEffectEvent, useMemo, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 
 import { useClientAuth } from "@/features/auth/components/firebase-auth-provider";
@@ -55,9 +55,23 @@ export function LiveNotificationsProvider({ children }: { children: React.ReactN
   return <LiveContext value={value}>{children}</LiveContext>;
 }
 
+const noSubscription = () => () => {};
+
+/**
+ * The live list, once this part of the page has loaded in the browser. Parts of
+ * a page load at different times, and the listener can report before the last
+ * of them; until then they must show the server's number or the two won't match.
+ */
+function useLiveUnread(): UnreadNotification[] | null {
+  const { unread } = use(LiveContext);
+  const loaded = useSyncExternalStore(noSubscription, () => true, () => false);
+  return loaded ? unread : null;
+}
+
 /** The unread count to show, live when possible. */
 export function useUnreadCount(serverCount: number): number {
-  const { unread, watching } = use(LiveContext);
+  const { watching } = use(LiveContext);
+  const unread = useLiveUnread();
   if (!unread) return serverCount;
   // The listener reads a limited number, so past that trust the larger count.
   if (unread.length >= LIVE_LIMIT) return Math.max(serverCount, LIVE_LIMIT);
@@ -66,7 +80,7 @@ export function useUnreadCount(serverCount: number): number {
 
 /** Whether a conversation has messages this person hasn't seen. */
 export function useConversationUnread(conversationId: string, serverUnread: boolean): boolean {
-  const { unread } = use(LiveContext);
+  const unread = useLiveUnread();
   return unread ? unread.some((n) => n.type === "message" && n.entityId === conversationId) : serverUnread;
 }
 

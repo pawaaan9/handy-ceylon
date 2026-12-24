@@ -4,7 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
-import { PageSkeleton, Panel } from "@/components/app-shell/page-header";
+import { PageHeader, PageSkeleton, Panel } from "@/components/app-shell/page-header";
 import { Pager, SectionError } from "@/components/app-shell/states";
 import { Button } from "@/components/ui/button";
 import { requireRole } from "@/features/auth/server/dal";
@@ -65,38 +65,42 @@ async function Content({ params, searchParams }: PageProps<"/customer/technician
         <ArrowLeft className="size-4" aria-hidden="true" /> Back to technicians
       </Link>
 
-      <section className="flex flex-col gap-5 rounded-xl border bg-card p-5 sm:flex-row sm:items-start sm:p-6">
-        <TechnicianAvatar t={t} size="lg" />
-        <div className="min-w-0 flex-1 space-y-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-2xl font-bold text-foreground sm:text-3xl">{t.displayName}</h1>
-            <VerifiedBadge />
-          </div>
-          <p className="text-sm text-muted-foreground">
-            Based in {t.city}, {t.district}
-            {t.approvedAt ? ` · on Handy Ceylon since ${formatDate(t.approvedAt)}` : ""}
-          </p>
-          <div className="flex flex-wrap gap-x-5 gap-y-1 text-sm text-foreground">
-            <RatingSummary t={t} />
-            <span>{t.yearsOfExperience} years’ experience</span>
-            <span>{t.completedJobs > 0 ? `${t.completedJobs} job${t.completedJobs === 1 ? "" : "s"} completed on Handy Ceylon` : "No jobs completed on Handy Ceylon yet"}</span>
-          </div>
-          {t.online ? (
-            <p className="inline-flex items-center gap-1.5 rounded-full bg-urgent-soft px-3 py-1 text-sm font-semibold text-urgent">
-              <Radio className="size-4" aria-hidden="true" /> Online now for urgent jobs
+      <PageHeader
+        media={<TechnicianAvatar t={t} size="lg" />}
+        eyebrow="Technician"
+        title={t.displayName}
+        description={
+          <div className="space-y-2">
+            <p>
+              Based in {t.city}, {t.district}
+              {t.approvedAt ? ` · on Handy Ceylon since ${formatDate(t.approvedAt)}` : ""}
             </p>
-          ) : null}
-          <div className="flex flex-wrap gap-3 pt-1">
-            <Button asChild size="lg">
-              <Link href={requestHref}>Request a service</Link>
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              <VerifiedBadge />
+              {t.online ? (
+                <span className="inline-flex items-center gap-1 rounded-sm bg-urgent-soft px-2.5 py-0.5 text-xs font-semibold text-urgent">
+                  <Radio className="size-3.5" aria-hidden="true" /> Online now for urgent jobs
+                </span>
+              ) : null}
+            </div>
           </div>
-          <p className="text-xs text-muted-foreground">
-            Requests go to every verified technician who covers your service and district. Prices come in their offer or
-            quotation, and nothing is booked until you accept one.
-          </p>
+        }
+        actions={
+          <Button asChild size="lg">
+            <Link href={requestHref}>Request a service</Link>
+          </Button>
+        }
+      >
+        <div className="flex flex-wrap gap-x-5 gap-y-1 text-sm text-foreground">
+          <RatingSummary t={t} />
+          <span>{t.yearsOfExperience} years’ experience</span>
+          <span>{t.completedJobs > 0 ? `${t.completedJobs} job${t.completedJobs === 1 ? "" : "s"} completed on Handy Ceylon` : "No jobs completed on Handy Ceylon yet"}</span>
         </div>
-      </section>
+      </PageHeader>
+      <p className="text-sm text-muted-foreground">
+        Requests go to every verified technician who covers your service and district. Prices come in their offer or
+        quotation, and nothing is booked until you accept one.
+      </p>
 
       {t.bio ? (
         <Panel title="About">

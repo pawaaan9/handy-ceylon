@@ -4,7 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
-import { PageSkeleton, Panel } from "@/components/app-shell/page-header";
+import { PageHeader, PageSkeleton, Panel } from "@/components/app-shell/page-header";
 import { FormAlert } from "@/components/forms/form-alert";
 import { Button } from "@/components/ui/button";
 import { requireRole } from "@/features/auth/server/dal";
@@ -52,7 +52,7 @@ async function Content({ params, searchParams }: PageProps<"/customer/payments/[
       <Link href="/customer/payments" className="inline-flex items-center gap-1 text-sm font-medium text-muted-foreground hover:text-foreground">
         <ArrowLeft className="size-4" aria-hidden="true" /> All payments
       </Link>
-      <h1 className="text-2xl font-bold text-foreground sm:text-3xl">Payment</h1>
+      <PageHeader title="Payment" />
       <EnvironmentNotice environment={attempt.environment} />
       {message ? (
         <FormAlert tone={message.tone} title={message.title}>{message.body}</FormAlert>

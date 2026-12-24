@@ -283,6 +283,26 @@ export async function listEarnings(technicianUid: string, page: PageRequest): Pr
   });
 }
 
+/** Everything this technician has earned from jobs an administrator has settled. */
+export async function getSettledEarnings(technicianUid: string) {
+  const { environment: env } = getPaymentConfig();
+  const snap = await adminDb()
+    .collection(collections.settlements)
+    .where("technicianId", "==", technicianUid)
+    .select("environment", "collectedLkr", "commissionLkr", "technicianShareLkr")
+    .get();
+  const total = { jobs: 0, collectedLkr: 0, commissionLkr: 0, technicianShareLkr: 0 };
+  for (const d of snap.docs) {
+    const s = d.data() as Pick<SettlementDoc, "environment" | "collectedLkr" | "commissionLkr" | "technicianShareLkr">;
+    if (s.environment !== env) continue;
+    total.jobs += 1;
+    total.collectedLkr += s.collectedLkr;
+    total.commissionLkr += s.commissionLkr;
+    total.technicianShareLkr += s.technicianShareLkr;
+  }
+  return total;
+}
+
 /** What needs an administrator: refund requests, unfinished refunds and flagged payments. */
 export async function listPaymentWork(actor: AdminActor): Promise<{ refunds: RefundView[]; flagged: AttemptView[] }> {
   assertAdmin(actor);

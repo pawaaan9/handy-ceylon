@@ -40,9 +40,9 @@ export function HowItWorks() {
           <span aria-hidden="true" className="absolute top-7 right-[12.5%] left-[12.5%] hidden border-t-2 border-dashed lg:block" />
           {steps.map(({ icon: Icon, title, description }, index) => (
             <li key={title} className="relative flex flex-col items-center text-center">
-              <span className="relative flex size-14 items-center justify-center rounded-2xl border bg-background text-primary">
+              <span className="relative flex size-14 items-center justify-center rounded-md border bg-background text-primary">
                 <Icon className="size-6" aria-hidden="true" />
-                <span className="absolute -top-2 -right-2 flex size-6 items-center justify-center rounded-full bg-urgent text-xs font-bold text-urgent-foreground">
+                <span className="absolute -top-2 -right-2 flex size-6 items-center justify-center rounded-sm bg-urgent text-xs font-semibold text-urgent-foreground">
                   {index + 1}
                 </span>
               </span>

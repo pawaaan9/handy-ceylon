@@ -44,7 +44,7 @@ async function CategoryGrid() {
   const categories = result.status === "ok" ? result.catalogue.categories.slice(0, 8) : [];
   if (categories.length === 0) {
     return (
-      <p className="mt-12 rounded-2xl border border-dashed bg-card px-6 py-10 text-center text-muted-foreground">
+      <p className="mt-12 rounded-lg border border-dashed bg-card px-6 py-10 text-center text-muted-foreground">
         Our service catalogue is being updated. Please check back shortly.
       </p>
     );
@@ -55,7 +55,7 @@ async function CategoryGrid() {
         <li key={category.id}>
           <Link
             href={`/services/${category.id}`}
-            className="group flex h-full flex-col rounded-2xl border bg-card p-6 transition-colors hover:border-primary/40 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+            className="group flex h-full flex-col rounded-lg border bg-card p-6 transition-colors hover:border-primary/40 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
           >
             <CategoryMedia category={category} index={index} />
             <h3 className="mt-5 text-base font-semibold text-foreground">{category.name}</h3>
@@ -75,7 +75,7 @@ function CategoryGridSkeleton() {
   return (
     <div role="status" aria-label="Loading services" className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
       {Array.from({ length: 8 }, (_, i) => (
-        <div key={i} className="h-52 animate-pulse rounded-2xl bg-muted" />
+        <div key={i} className="h-52 animate-pulse rounded-lg bg-muted" />
       ))}
     </div>
   );

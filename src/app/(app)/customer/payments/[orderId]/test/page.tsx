@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
-import { PageSkeleton, Panel } from "@/components/app-shell/page-header";
+import { PageHeader, PageSkeleton, Panel } from "@/components/app-shell/page-header";
 import { getPaymentConfig } from "@/config/payments.server";
 import { requireRole } from "@/features/auth/server/dal";
 import { EnvironmentNotice } from "@/features/payments/components/payment-ui";
@@ -31,7 +31,7 @@ async function Content({ params }: PageProps<"/customer/payments/[orderId]/test"
   if (!attempt || attempt.environment !== "test") notFound();
   return (
     <div className="mx-auto max-w-2xl space-y-6">
-      <h1 className="text-2xl font-bold text-foreground sm:text-3xl">Test payment page</h1>
+      <PageHeader title="Test payment page" />
       <EnvironmentNotice environment="test" />
       <Panel title={formatLkr(attempt.amountLkr)} description={`${attempt.title} · Order ${attempt.id}`}>
         <TestCheckout orderId={attempt.id} />

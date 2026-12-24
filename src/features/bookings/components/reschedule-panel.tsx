@@ -58,7 +58,7 @@ export function ReschedulePanel({ booking, audience }: { booking: BookingView; a
   return (
     <div className="space-y-4">
       {pendingRequest ? (
-        <div className="rounded-lg border border-urgent/30 bg-urgent-soft p-4">
+        <div className="rounded-md border border-urgent/30 bg-urgent-soft p-4">
           <p className="font-semibold text-foreground">
             {pendingRequest.requestedBy === audience
               ? `You asked to move the visit — waiting for ${other}`
@@ -213,12 +213,12 @@ function RescheduleHistory({ reschedules }: { reschedules: RescheduleView[] }) {
       <p className="text-sm font-medium text-foreground">Earlier requests</p>
       <ul className="mt-2 space-y-2">
         {past.map((r) => (
-          <li key={r.id} className="rounded-lg border px-3 py-2 text-sm">
+          <li key={r.id} className="rounded-md border px-3 py-2 text-sm">
             <p className="text-foreground">
               {r.requestedBy === "customer" ? "Customer" : "Technician"} asked for {formatVisitSlot(r.to)}{" "}
               <span
                 className={cn(
-                  "ml-1 rounded-full px-2 py-0.5 text-xs font-semibold",
+                  "ml-1 rounded-sm px-2 py-0.5 text-xs font-semibold",
                   r.status === "approved" ? "bg-success/10 text-success" : "bg-muted text-muted-foreground",
                 )}
               >

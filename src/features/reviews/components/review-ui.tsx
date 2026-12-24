@@ -32,7 +32,7 @@ export function RatingBreakdown({ average, count, counts }: { average: number; c
   return (
     <div className="flex flex-wrap items-center gap-x-8 gap-y-4">
       <div>
-        <p className="text-4xl font-bold text-foreground tabular-nums">{average.toFixed(1)}</p>
+        <p className="text-4xl font-semibold text-foreground tabular-nums">{average.toFixed(1)}</p>
         <p className="text-sm text-muted-foreground">
           {count} review{count === 1 ? "" : "s"}
         </p>
@@ -46,8 +46,8 @@ export function RatingBreakdown({ average, count, counts }: { average: number; c
                 {n}
                 <Star className="size-3.5 fill-clay text-clay" aria-hidden="true" />
               </span>
-              <span className="h-2 flex-1 overflow-hidden rounded-full bg-muted" aria-hidden="true">
-                <span className="block h-full rounded-full bg-clay" style={{ width: `${(amount / count) * 100}%` }} />
+              <span className="h-2 flex-1 overflow-hidden rounded-sm bg-muted" aria-hidden="true">
+                <span className="block h-full rounded-sm bg-clay" style={{ width: `${(amount / count) * 100}%` }} />
               </span>
               <span className="w-8 text-right text-muted-foreground tabular-nums">
                 {amount}

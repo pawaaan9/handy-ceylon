@@ -90,7 +90,7 @@ async function CategoryContent({ params }: PageProps<"/services/[slug]">) {
         <div className="grid gap-8 lg:grid-cols-[1fr_20rem]">
           <div className="space-y-8">
             {groups.length === 0 ? (
-              <p className="rounded-xl border border-dashed bg-card px-6 py-10 text-center text-muted-foreground">
+              <p className="rounded-lg border border-dashed bg-card px-6 py-10 text-center text-muted-foreground">
                 Services for this category are being added. You can still
                 request a quote below.
               </p>
@@ -103,7 +103,7 @@ async function CategoryContent({ params }: PageProps<"/services/[slug]">) {
                   >
                     {group.name}
                   </h2>
-                  <ul className="mt-3 divide-y overflow-hidden rounded-2xl border bg-card">
+                  <ul className="mt-3 divide-y overflow-hidden rounded-lg border bg-card">
                     {group.services.map((s) => (
                       <li key={s.id} className="px-5 py-4">
                         <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
@@ -136,7 +136,7 @@ async function CategoryContent({ params }: PageProps<"/services/[slug]">) {
             )}
           </div>
 
-          <aside className="h-fit rounded-2xl border bg-card p-6 lg:sticky lg:top-24">
+          <aside className="h-fit rounded-lg border bg-card p-6 lg:sticky lg:top-24">
             <h2 className="font-semibold text-foreground">
               Need {category.name.toLowerCase()} help?
             </h2>
@@ -168,15 +168,15 @@ async function CategoryContent({ params }: PageProps<"/services/[slug]">) {
 function CategorySkeleton() {
   return (
     <Container className="py-12 sm:py-16" role="status" aria-label="Loading">
-      <div className="h-8 w-32 animate-pulse rounded bg-muted" />
+      <div className="h-8 w-32 animate-pulse rounded-sm bg-muted" />
       <div className="mt-6 flex gap-5">
-        <div className="size-16 animate-pulse rounded-2xl bg-muted" />
+        <div className="size-16 animate-pulse rounded-lg bg-muted" />
         <div className="flex-1 space-y-3">
-          <div className="h-9 w-64 animate-pulse rounded bg-muted" />
-          <div className="h-5 w-96 max-w-full animate-pulse rounded bg-muted" />
+          <div className="h-9 w-64 animate-pulse rounded-sm bg-muted" />
+          <div className="h-5 w-96 max-w-full animate-pulse rounded-sm bg-muted" />
         </div>
       </div>
-      <div className="mt-10 h-64 animate-pulse rounded-xl bg-muted" />
+      <div className="mt-10 h-64 animate-pulse rounded-lg bg-muted" />
     </Container>
   );
 }

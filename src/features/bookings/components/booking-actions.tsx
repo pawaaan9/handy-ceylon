@@ -72,7 +72,7 @@ export function BookingActions({ booking, audience }: { booking: BookingView; au
   return (
     <div className="space-y-4">
       {allowed.steps.includes("confirm_visit") ? (
-        <div className="rounded-lg border border-primary/30 bg-brand-soft p-4">
+        <div className="rounded-md border border-primary/30 bg-brand-soft p-4">
           <p className="font-semibold text-foreground">
             {booking.inspectionFeeLkr > 0
               ? `Inspection fee: ${formatLkr(booking.inspectionFeeLkr)}`
@@ -95,7 +95,7 @@ export function BookingActions({ booking, audience }: { booking: BookingView; au
       ) : null}
 
       {allowed.decideQuotationId ? (
-        <div className="rounded-lg border border-urgent/30 bg-urgent-soft p-4">
+        <div className="rounded-md border border-urgent/30 bg-urgent-soft p-4">
           <p className="font-semibold text-foreground">
             {allowed.quotationIsPriceChange ? "Approve the revised price?" : "Approve this quotation?"}
           </p>
@@ -165,7 +165,7 @@ export function BookingActions({ booking, audience }: { booking: BookingView; au
       ) : null}
 
       {allowed.submitQuotation && audience === "technician" ? (
-        <div className="rounded-lg border p-4">
+        <div className="rounded-md border p-4">
           <p className="font-semibold text-foreground">
             {allowed.quotationIsPriceChange
               ? "Scope or price changed? Send a revised quotation"

@@ -4,11 +4,10 @@ import { Suspense } from "react";
 import { FilterChips } from "@/components/app-shell/filter-chips";
 import { PageHeader, PageSkeleton } from "@/components/app-shell/page-header";
 import { Pager, SectionError } from "@/components/app-shell/states";
-import { AdminTable, Pill } from "@/features/admin/components/admin-ui";
+import { AdminTable, Pill, When } from "@/features/admin/components/admin-ui";
 import { requireRole } from "@/features/auth/server/dal";
 import { countOpenReports, listReportsPage } from "@/features/messages/server/moderation";
 import { reportDecisionLabels, reportReasonLabels } from "@/features/messages/types";
-import { formatDateTime } from "@/lib/format";
 import { parsePageRequest } from "@/lib/pagination";
 
 export const metadata: Metadata = { title: "Message reports" };
@@ -39,19 +38,20 @@ async function Content({ searchParams }: PageProps<"/admin/reports">) {
       <PageHeader
         title="Message reports"
         description="Conversations are private. You can open one only after its customer or technician reports it, and each opening is recorded."
-      />
-      <FilterChips
-        label="Filter reports"
-        basePath="/admin/reports"
-        params={params}
-        param="status"
-        current={status}
-        defaultValue="open"
-        options={[
-          { value: "open", label: "Waiting", count: open },
-          { value: "resolved", label: "Decided" },
-        ]}
-      />
+      >
+        <FilterChips
+          label="Filter reports"
+          basePath="/admin/reports"
+          params={params}
+          param="status"
+          current={status}
+          defaultValue="open"
+          options={[
+            { value: "open", label: "Waiting", count: open },
+            { value: "resolved", label: "Decided" },
+          ]}
+        />
+      </PageHeader>
       {result === null ? (
         <SectionError>We couldn&apos;t load reports. Refresh the page to try again.</SectionError>
       ) : (
@@ -65,7 +65,7 @@ async function Content({ searchParams }: PageProps<"/admin/reports">) {
               cells: [
                 reportReasonLabels[r.reason],
                 r.reporterRole === "customer" ? "The customer" : "The technician",
-                formatDateTime(new Date(r.createdAt)),
+                <When key="when" at={r.createdAt} />,
                 r.decision ? (
                   <Pill key="d" tone={r.decision === "no_action" ? "grey" : "red"}>
                     {reportDecisionLabels[r.decision]}

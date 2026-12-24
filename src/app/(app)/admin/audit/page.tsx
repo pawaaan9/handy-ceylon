@@ -46,15 +46,16 @@ async function Content({ searchParams }: PageProps<"/admin/audit">) {
 
   return (
     <div className="mx-auto max-w-4xl space-y-6">
-      <PageHeader title="Audit log" description="What administrators did, to which record, when and why. Entries can't be edited or deleted from here." />
-      <FilterChips
-        label="Filter by kind"
-        basePath={basePath}
-        params={kept}
-        param="group"
-        current={filters.group ?? "all"}
-        options={[{ value: "all", label: "Everything" }, ...auditGroups.map((g) => ({ value: g, label: auditGroupLabels[g] }))]}
-      />
+      <PageHeader title="Audit log" description="What administrators did, to which record, when and why. Entries can't be edited or deleted from here.">
+        <FilterChips
+          label="Filter by kind"
+          basePath={basePath}
+          params={kept}
+          param="group"
+          current={filters.group ?? "all"}
+          options={[{ value: "all", label: "Everything" }, ...auditGroups.map((g) => ({ value: g, label: auditGroupLabels[g] }))]}
+        />
+      </PageHeader>
       <form method="get" action={basePath} className="flex flex-wrap items-end gap-3 text-sm">
         {filters.group ? <input type="hidden" name="group" value={filters.group} /> : null}
         <label className="min-w-0 flex-1 basis-48 space-y-1.5">

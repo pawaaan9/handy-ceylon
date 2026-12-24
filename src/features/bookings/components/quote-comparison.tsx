@@ -13,8 +13,8 @@ type Threads = Record<string, ConversationView | null>;
 
 function EmptyResponses({ title, description }: { title: string; description: string }) {
   return (
-    <div className="flex flex-col items-center rounded-xl border border-dashed bg-card px-6 py-12 text-center">
-      <span className="flex size-12 items-center justify-center rounded-full bg-brand-soft text-primary">
+    <div className="flex flex-col items-center rounded-lg border border-dashed bg-card px-6 py-12 text-center">
+      <span className="flex size-12 items-center justify-center rounded-md bg-brand-soft text-primary">
         <Inbox className="size-6" aria-hidden="true" />
       </span>
       <h3 className="mt-4 font-semibold text-foreground">{title}</h3>
@@ -60,13 +60,13 @@ export function VisitOffersComparison({
       {offers.map((offer) => {
         const name = offer.technician?.displayName ?? "This technician";
         return (
-          <li key={offer.technicianId} className="space-y-4 rounded-xl border bg-card p-5">
+          <li key={offer.technicianId} className="space-y-4 rounded-lg border bg-card p-5">
             {offer.technician ? <TechnicianCard technician={offer.technician} compact /> : null}
             <div className="flex flex-wrap items-baseline justify-between gap-2 border-t pt-4">
               <p className="text-sm text-muted-foreground">
                 Visit fee <span className="text-xs">(visit and inspection only — repairs are quoted after)</span>
               </p>
-              <p className="text-2xl font-bold text-foreground tabular-nums">
+              <p className="text-2xl font-semibold text-foreground tabular-nums">
                 {offer.inspectionFeeLkr > 0 ? formatLkr(offer.inspectionFeeLkr) : "Free"}
               </p>
             </div>
@@ -116,12 +116,12 @@ export function RemoteQuotationsComparison({
         const name = q.technician?.displayName ?? "This technician";
         const selectable = canSelect && q.status === "submitted" && Boolean(q.technician?.verified);
         return (
-          <li key={q.id} className="space-y-4 rounded-xl border bg-card p-5">
+          <li key={q.id} className="space-y-4 rounded-lg border bg-card p-5">
             {q.technician ? <TechnicianCard technician={q.technician} compact /> : null}
             <div className="flex flex-wrap gap-x-6 gap-y-1 border-t pt-4 text-sm">
               <p>
                 <span className="text-muted-foreground">Total </span>
-                <span className="text-xl font-bold text-foreground tabular-nums">{formatLkr(q.totalLkr)}</span>
+                <span className="text-xl font-semibold text-foreground tabular-nums">{formatLkr(q.totalLkr)}</span>
               </p>
               {q.estimatedDurationHours ? (
                 <p className="inline-flex items-center gap-1.5 text-muted-foreground">

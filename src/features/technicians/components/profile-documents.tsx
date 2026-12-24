@@ -152,7 +152,7 @@ export function ProfileDocuments({
 
 function DocumentList({ documents, action }: { documents: DocumentLink[]; action?: (doc: DocumentLink) => React.ReactNode }) {
   return (
-    <ul className="mt-2 divide-y rounded-lg border">
+    <ul className="mt-2 divide-y rounded-md border">
       {documents.map((doc) => (
         <li key={doc.path} className="flex items-center gap-3 px-3 py-2.5 text-sm">
           <FileText className="size-4 shrink-0 text-primary" aria-hidden="true" />

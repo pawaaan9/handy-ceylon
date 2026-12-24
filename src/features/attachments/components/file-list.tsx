@@ -13,7 +13,7 @@ export function FileList({ files, label }: { files: AttachmentView[]; label: str
             href={f.href}
             target="_blank"
             rel="noreferrer"
-            className="flex max-w-full items-center gap-2 overflow-hidden rounded-lg border bg-muted/40 text-sm text-primary hover:underline"
+            className="flex max-w-full items-center gap-2 overflow-hidden rounded-md border bg-muted/40 text-sm text-primary hover:underline"
           >
             {isImageType(f.contentType) ? (
               // Access is checked per person, so these can't go through the shared image optimiser.

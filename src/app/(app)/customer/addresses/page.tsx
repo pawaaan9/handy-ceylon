@@ -51,11 +51,11 @@ async function AddressesPageContent({ searchParams }: PageProps<"/customer/addre
       ) : null}
 
       {addresses.length === 0 ? (
-        <div className="flex flex-col items-center rounded-xl border border-dashed bg-card px-6 py-16 text-center">
-          <span className="flex size-12 items-center justify-center rounded-full bg-brand-soft text-primary">
+        <div className="flex flex-col items-center rounded-lg border border-dashed bg-card px-6 py-16 text-center">
+          <span className="flex size-12 items-center justify-center rounded-md bg-brand-soft text-primary">
             <MapPinned className="size-6" aria-hidden="true" />
           </span>
-          <h2 className="mt-4 text-lg font-semibold text-foreground">No saved addresses yet</h2>
+          <h2 className="mt-4 text-base font-semibold text-foreground">No saved addresses yet</h2>
           <p className="mt-1 max-w-sm text-sm text-muted-foreground">
             Add your home or office so booking a technician takes seconds.
           </p>

@@ -1,10 +1,31 @@
-import { ClipboardList } from "lucide-react";
+import {
+  Ban,
+  CircleCheckBig,
+  ClipboardCheck,
+  ClipboardList,
+  Flag,
+  Hammer,
+  HardHat,
+  Hourglass,
+  LifeBuoy,
+  Send,
+  Star,
+  ThumbsDown,
+  ThumbsUp,
+  Undo2,
+  UserCheck,
+  Users,
+  Wallet,
+  type LucideIcon,
+} from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 
-import { SectionTitle, WelcomeBanner } from "@/components/app-shell/dashboard-kit";
+import { DashboardHero, IconTile, MoreLink, SectionTitle, type TileTone } from "@/components/app-shell/dashboard-kit";
 import { PageSkeleton, Panel } from "@/components/app-shell/page-header";
+import { TrendChart } from "@/components/app-shell/trend-chart";
+import { CeylonScene } from "@/components/illustrations/ceylon-scene";
 import { Button } from "@/components/ui/button";
 import { TableScroll } from "@/components/ui/table-scroll";
 import { paymentEnvironment } from "@/config/payments.server";
@@ -14,6 +35,8 @@ import { BarList, LoadedSection, Metric, MetricGrid } from "@/features/admin/com
 import { adminLinks } from "@/features/admin/links";
 import { getFinanceSummary } from "@/features/admin/server/finance";
 import {
+  getActivityTrend,
+  getAttention,
   getCaseMetrics,
   getCheckoutMetrics,
   getJobMetrics,
@@ -29,8 +52,8 @@ import { EnvironmentNotice } from "@/features/payments/components/payment-ui";
 import { attemptStatusLabels } from "@/features/payments/types";
 import { requestStatusLabels } from "@/features/requests/types";
 import { CaseStatusBadge } from "@/features/support/components/case-ui";
-import { countApplicationsByStatus } from "@/features/technicians/server/applications";
 import { parseDateRange } from "@/lib/date-range";
+import { partOfDay } from "@/lib/dates";
 import { formatDate, formatDateTime } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Admin dashboard" };
@@ -49,66 +72,88 @@ function once<T>(load: () => Promise<T>): () => Promise<T> {
   return () => (result ??= load());
 }
 
-const more = (href: string, label: string) => (
-  <Link href={href} className="shrink-0 text-sm font-medium text-primary hover:underline">
-    {label}
-  </Link>
-);
+const more = (href: string, label: string) => <MoreLink href={href}>{label}</MoreLink>;
+
+const trendSeries = [
+  { key: "requests", label: "Requests made", fill: "bg-chart-1" },
+  { key: "completed", label: "Jobs finished", fill: "bg-chart-2" },
+] as const;
+
+/** Each kind of event in the list of recent activity. */
+const activityIcons: Record<string, { icon: LucideIcon; tone: TileTone }> = {
+  "New customer": { icon: Users, tone: "primary" },
+  "Technician application": { icon: ClipboardCheck, tone: "sand" },
+  "New request": { icon: ClipboardList, tone: "primary" },
+  "Technician assigned": { icon: UserCheck, tone: "sand" },
+  "Job completed": { icon: CircleCheckBig, tone: "leaf" },
+  "Support case opened": { icon: LifeBuoy, tone: "urgent" },
+};
+const moneyIcon = { icon: Wallet, tone: "navy" } as const;
 
 async function Content({ searchParams }: PageProps<"/admin/dashboard">) {
   const user = await requireRole(["admin"], { from: "/admin/dashboard" });
   const range = parseDateRange(await searchParams);
-  const waiting = await countApplicationsByStatus(user).then(
-    (c) => c.pending + c.under_review,
-    () => null,
-  );
   const jobMetrics = once(() => getJobMetrics(user, range));
   const dates = range.preset === "custom" ? `from=${range.from}&to=${range.to}` : `range=${range.preset}`;
 
   return (
     <div className="space-y-8">
-      <WelcomeBanner
-        tone="navy"
-        photo="electricalPanel"
-        eyebrow="Administration"
-        title="Marketplace overview"
-        description={
-          waiting === null
-            ? "Everything here is counted from the database when you open the page."
-            : waiting === 0
-              ? "No technician applications are waiting for a decision."
-              : `${waiting} technician application${waiting === 1 ? " is" : "s are"} waiting for a decision.`
-        }
-        actions={
-          <Button asChild variant="urgent" size="xl">
-            <Link href="/admin/technician-applications">
-              <ClipboardList data-icon="inline-start" aria-hidden="true" />
-              Review applications
-            </Link>
-          </Button>
-        }
-      />
-      <DateRangeFilter basePath="/admin/dashboard" range={range} />
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-3">
+        <DashboardHero
+          className="xl:col-span-2"
+          tone="navy"
+          eyebrow="Administration"
+          title="Marketplace overview"
+          description="Everything here is counted from the database when you open the page."
+          art={<CeylonScene scene="city" time={partOfDay()} />}
+          actions={
+            <Button asChild variant="urgent" size="lg">
+              <Link href="/admin/technician-applications">
+                <ClipboardList data-icon="inline-start" aria-hidden="true" />
+                Review applications
+              </Link>
+            </Button>
+          }
+          toolbar={<DateRangeFilter basePath="/admin/dashboard" range={range} />}
+        />
+        <Panel title="Needs you" description="Waiting for an administrator right now.">
+          <LoadedSection name="what needs you" load={() => getAttention(user)}>
+            {(a) => <AttentionList counts={a} />}
+          </LoadedSection>
+        </Panel>
+      </div>
 
-      <section className="space-y-4">
+      <Panel title="Activity" description="Requests made and jobs finished in these dates.">
+        <LoadedSection name="activity" load={() => getActivityTrend(user, range)}>
+          {(points) => <TrendChart label="Requests made and jobs finished over time" series={trendSeries} points={points} />}
+        </LoadedSection>
+      </Panel>
+
+      <section className="space-y-3">
         <SectionTitle>People</SectionTitle>
         <LoadedSection name="people" load={() => getPeopleMetrics(user, range)}>
           {(p) => (
             <MetricGrid>
-              <Metric label="Customers" value={p.customers} note={`All customer accounts. ${p.newCustomers} joined in these dates.`} href="/admin/customers" />
+              <Metric icon={Users} label="Customers" value={p.customers} note={`All customer accounts. ${p.newCustomers} joined in these dates.`} href="/admin/customers" />
               <Metric
+                icon={HardHat}
+                tone="leaf"
                 label="Approved technicians"
                 value={p.approvedTechnicians}
                 note={`Approved and not suspended. ${p.newTechnicians} approved in these dates.`}
                 href="/admin/technicians"
               />
               <Metric
+                icon={ClipboardCheck}
+                tone="urgent"
                 label="Applications to decide"
                 value={p.waitingApplications}
                 note={`${p.applications.pending} new and ${p.applications.under_review} under review now.`}
                 href="/admin/technician-applications"
               />
               <Metric
+                icon={Hourglass}
+                tone="sand"
                 label="Waiting for applicants"
                 value={p.applications.info_requested}
                 note="Applications sent back for more information, now."
@@ -119,7 +164,7 @@ async function Content({ searchParams }: PageProps<"/admin/dashboard">) {
         </LoadedSection>
       </section>
 
-      <section className="grid gap-5 lg:grid-cols-2">
+      <section className="grid grid-cols-1 gap-5 lg:grid-cols-2">
         <Panel title="Service requests" description="Requests made in these dates, by booking method and where they stand now.">
           <LoadedSection name="requests" load={() => getRequestMetrics(user, range)}>
             {(counts) => <RequestTable counts={counts} />}
@@ -132,29 +177,31 @@ async function Content({ searchParams }: PageProps<"/admin/dashboard">) {
         </Panel>
       </section>
 
-      <section className="space-y-4">
+      <section className="space-y-3">
         <SectionTitle action={more("/admin/jobs", "All jobs")}>Bookings</SectionTitle>
         <LoadedSection name="bookings" load={jobMetrics}>
           {(jobs) => (
             <MetricGrid>
-              <Metric label="Active now" value={jobs.active} note="Not completed or cancelled, whatever the dates." href="/admin/jobs?status=active" />
-              <Metric label="Started" value={jobs.started} note="A technician was assigned in these dates." />
-              <Metric label="Completed" value={jobs.completed} note="Finished in these dates, whenever they started." href="/admin/jobs?status=completed" />
-              <Metric label="Cancelled" value={jobs.cancelled} note="Cancelled in these dates, by anyone." href="/admin/jobs?status=cancelled" />
+              <Metric icon={Hammer} label="Active now" value={jobs.active} note="Not completed or cancelled, whatever the dates." href="/admin/jobs?status=active" />
+              <Metric icon={UserCheck} tone="sand" label="Started" value={jobs.started} note="A technician was assigned in these dates." />
+              <Metric icon={CircleCheckBig} tone="leaf" label="Completed" value={jobs.completed} note="Finished in these dates, whenever they started." href="/admin/jobs?status=completed" />
+              <Metric icon={Ban} tone="urgent" label="Cancelled" value={jobs.cancelled} note="Cancelled in these dates, by anyone." href="/admin/jobs?status=cancelled" />
             </MetricGrid>
           )}
         </LoadedSection>
       </section>
 
-      <section className="space-y-4">
+      <section className="space-y-3">
         <SectionTitle>Quotations</SectionTitle>
         <LoadedSection name="quotations" load={() => getQuotationMetrics(user, range)}>
           {(q) => (
             <MetricGrid>
-              <Metric label="Sent" value={q.sent} note="In these dates. A revised version counts again." />
-              <Metric label="Accepted" value={q.accepted} note="By customers in these dates, whenever they were sent." />
-              <Metric label="Rejected" value={q.rejected} note="Turned down by customers in these dates." />
+              <Metric icon={Send} label="Sent" value={q.sent} note="In these dates. A revised version counts again." />
+              <Metric icon={ThumbsUp} tone="leaf" label="Accepted" value={q.accepted} note="By customers in these dates, whenever they were sent." />
+              <Metric icon={ThumbsDown} tone="urgent" label="Rejected" value={q.rejected} note="Turned down by customers in these dates." />
               <Metric
+                icon={Hourglass}
+                tone="sand"
                 label="Awaiting a decision"
                 value={q.waitingForCustomer}
                 note={`With customers now and still valid. ${q.waitingForRevision} more went back to technicians for changes.`}
@@ -164,7 +211,7 @@ async function Content({ searchParams }: PageProps<"/admin/dashboard">) {
         </LoadedSection>
       </section>
 
-      <section className="space-y-4">
+      <section className="space-y-3">
         <SectionTitle action={more(`/admin/finance?${dates}`, "Finance reports")}>Money</SectionTitle>
         <EnvironmentNotice environment={paymentEnvironment()} />
         <LoadedSection name="money" load={() => getFinanceSummary(user, range)}>
@@ -179,65 +226,72 @@ async function Content({ searchParams }: PageProps<"/admin/dashboard">) {
             </div>
           )}
         </LoadedSection>
-        <Panel title="Online checkouts" description="Checkouts opened in these dates, by where each stands now. Cash isn't included.">
-          <LoadedSection name="checkouts" load={() => getCheckoutMetrics(user, range)}>
-            {(c) => (
-              <div className="space-y-4">
-                <BarList caption="Online checkouts by status" rows={c.byStatus.map((s) => ({ key: s.status, label: attemptStatusLabels[s.status], value: s.count }))} />
-                <p className="border-t pt-4 text-sm text-muted-foreground">
-                  {c.openRefunds === 0 ? "No refunds are waiting for an administrator." : `${c.openRefunds} refund${c.openRefunds === 1 ? "" : "s"} still need${c.openRefunds === 1 ? "s" : ""} an administrator.`}{" "}
-                  <Link href="/admin/payments" className="font-medium text-primary hover:underline">
-                    Open payments
-                  </Link>
-                </p>
-              </div>
-            )}
-          </LoadedSection>
-        </Panel>
       </section>
 
-      <section className="grid items-start gap-5 lg:grid-cols-2">
-        <Panel title="Unresolved support cases" description="Longest waiting first, whatever the dates.">
-          <LoadedSection name="support cases" load={() => getCaseMetrics(user)}>
-            {(c) =>
-              c.unresolved === 0 ? (
-                <p className="text-sm text-muted-foreground">No cases are open.</p>
-              ) : (
-                <div className="space-y-4 text-sm">
-                  <ul className="divide-y">
-                    {c.oldest.map((k) => (
-                      <li key={k.id} className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1 py-2.5 first:pt-0">
-                        <div className="min-w-0">
-                          <Link href={adminLinks.supportCase(k.id)} className="font-medium break-words text-foreground hover:text-primary hover:underline">
-                            {k.topic}
-                          </Link>
-                          <p className="break-words text-muted-foreground">
-                            {k.title} · since {formatDate(k.createdAt)}
-                          </p>
-                        </div>
-                        <CaseStatusBadge status={k.status} />
-                      </li>
-                    ))}
-                  </ul>
-                  {more("/admin/support", c.unresolved > c.oldest.length ? `See all ${c.unresolved} unresolved cases` : "Open support cases")}
+      <section className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-5">
+          <Panel title="Unresolved support cases" description="Longest waiting first, whatever the dates.">
+            <LoadedSection name="support cases" load={() => getCaseMetrics(user)}>
+              {(c) =>
+                c.unresolved === 0 ? (
+                  <p className="text-sm text-muted-foreground">No cases are open.</p>
+                ) : (
+                  <div className="space-y-4 text-sm">
+                    <ul className="divide-y">
+                      {c.oldest.map((k) => (
+                        <li key={k.id} className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1 py-2.5 first:pt-0">
+                          <div className="min-w-0">
+                            <Link href={adminLinks.supportCase(k.id)} className="font-medium break-words text-foreground hover:text-primary hover:underline">
+                              {k.topic}
+                            </Link>
+                            <p className="break-words text-muted-foreground">
+                              {k.title} · since {formatDate(k.createdAt)}
+                            </p>
+                          </div>
+                          <CaseStatusBadge status={k.status} />
+                        </li>
+                      ))}
+                    </ul>
+                    {more("/admin/support", c.unresolved > c.oldest.length ? `See all ${c.unresolved} unresolved cases` : "Open support cases")}
+                  </div>
+                )
+              }
+            </LoadedSection>
+          </Panel>
+          <Panel title="Online checkouts" description="Checkouts opened in these dates, by where each stands now. Cash isn't included.">
+            <LoadedSection name="checkouts" load={() => getCheckoutMetrics(user, range)}>
+              {(c) => (
+                <div className="space-y-4">
+                  <BarList caption="Online checkouts by status" rows={c.byStatus.map((s) => ({ key: s.status, label: attemptStatusLabels[s.status], value: s.count }))} />
+                  <p className="border-t pt-4 text-sm text-muted-foreground">
+                    {c.openRefunds === 0 ? "No refunds are waiting for an administrator." : `${c.openRefunds} refund${c.openRefunds === 1 ? "" : "s"} still need${c.openRefunds === 1 ? "s" : ""} an administrator.`}{" "}
+                    <Link href="/admin/payments" className="font-medium text-primary hover:underline">
+                      Open payments
+                    </Link>
+                  </p>
                 </div>
-              )
-            }
-          </LoadedSection>
-        </Panel>
+              )}
+            </LoadedSection>
+          </Panel>
+        </div>
         <Panel title="Recent activity" description="The latest events across the marketplace, whatever the dates.">
-          <LoadedSection name="recent activity" load={() => getRecentActivity(user)}>
+          <LoadedSection name="recent activity" load={() => getRecentActivity(user, 8)}>
             {(items) =>
               items.length === 0 ? (
                 <p className="text-sm text-muted-foreground">Nothing has happened yet.</p>
               ) : (
-                <ol className="divide-y text-sm">
+                <ol className="text-sm">
                   {items.map((i) => (
-                    <li key={i.key} className="py-2.5 first:pt-0 last:pb-0">
-                      <Link href={i.href} className="font-medium break-words text-foreground hover:text-primary hover:underline">
-                        {i.what}: {i.detail}
-                      </Link>
-                      <p className="text-muted-foreground">{formatDateTime(new Date(i.at))}</p>
+                    <li key={i.key} className="group relative flex gap-3 pb-4 last:pb-0">
+                      {/* the line that joins one event to the next */}
+                      <span className="absolute top-9 bottom-0 left-[17px] w-0.5 bg-border group-last:hidden" aria-hidden="true" />
+                      <IconTile {...(activityIcons[i.what] ?? moneyIcon)} />
+                      <div className="min-w-0">
+                        <Link href={i.href} className="font-medium break-words text-foreground hover:text-primary hover:underline">
+                          {i.what}: {i.detail}
+                        </Link>
+                        <p className="text-muted-foreground">{formatDateTime(new Date(i.at))}</p>
+                      </div>
                     </li>
                   ))}
                 </ol>
@@ -247,6 +301,40 @@ async function Content({ searchParams }: PageProps<"/admin/dashboard">) {
         </Panel>
       </section>
     </div>
+  );
+}
+
+const attention: { key: keyof Awaited<ReturnType<typeof getAttention>>; label: string; href: string; icon: LucideIcon }[] = [
+  { key: "applications", label: "Technician applications", href: "/admin/technician-applications", icon: ClipboardCheck },
+  { key: "cases", label: "Support cases", href: "/admin/support", icon: LifeBuoy },
+  { key: "refunds", label: "Refunds to handle", href: "/admin/payments", icon: Undo2 },
+  { key: "reports", label: "Reported messages", href: "/admin/reports", icon: Flag },
+  { key: "reviews", label: "Reported reviews", href: "/admin/reviews", icon: Star },
+];
+
+function AttentionList({ counts }: { counts: Awaited<ReturnType<typeof getAttention>> }) {
+  return (
+    <ul className="space-y-2 text-sm">
+      {attention.map((a) => {
+        const n = counts[a.key];
+        return (
+          <li key={a.key}>
+            <Link
+              href={a.href}
+              className="flex items-center gap-3 rounded-md border p-2 pr-3 transition-colors outline-none hover:border-primary/50 hover:bg-brand-soft/50 focus-visible:ring-3 focus-visible:ring-ring/50"
+            >
+              <IconTile icon={a.icon} tone={n > 0 ? "urgent" : "leaf"} />
+              <span className="min-w-0 flex-1 font-medium text-foreground">{a.label}</span>
+              {n > 0 ? (
+                <span className="flex h-6 min-w-6 items-center justify-center rounded-sm bg-urgent px-1.5 text-xs font-semibold text-white tabular-nums">{n}</span>
+              ) : (
+                <span className="text-xs font-medium text-success">All done</span>
+              )}
+            </Link>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 

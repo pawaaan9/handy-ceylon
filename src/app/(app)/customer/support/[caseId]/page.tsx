@@ -4,7 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
-import { PageSkeleton, Panel } from "@/components/app-shell/page-header";
+import { PageHeader, PageSkeleton, Panel } from "@/components/app-shell/page-header";
 import { ActionForm } from "@/components/forms/action-form";
 import { FormAlert } from "@/components/forms/form-alert";
 import { requireRole } from "@/features/auth/server/dal";
@@ -41,18 +41,18 @@ async function Content({ params }: PageProps<"/customer/support/[caseId]">) {
       <Link href="/customer/support" className="inline-flex items-center gap-1 text-sm font-medium text-muted-foreground hover:text-foreground">
         <ArrowLeft className="size-4" aria-hidden="true" /> All cases
       </Link>
-      <div className="space-y-2">
-        <div className="flex flex-wrap items-center gap-3">
-          <h1 className="text-2xl font-bold text-foreground sm:text-3xl">{caseTopic(found)}</h1>
-          <CaseStatusBadge status={found.status} forCustomer />
-        </div>
-        <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
-          <Link href={`/customer/bookings/${found.bookingId}`} className="font-medium text-primary hover:underline">
-            {found.title}
-          </Link>
-          {found.bookingStatus ? <BookingStatusBadge status={found.bookingStatus} /> : null}
-        </p>
-      </div>
+      <PageHeader
+        title={caseTopic(found)}
+        description={
+          <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <Link href={`/customer/bookings/${found.bookingId}`} className="font-medium text-primary hover:underline">
+              {found.title}
+            </Link>
+            {found.bookingStatus ? <BookingStatusBadge status={found.bookingStatus} /> : null}
+          </p>
+        }
+        actions={<CaseStatusBadge status={found.status} forCustomer />}
+      />
 
       {found.status === "resolved" && found.resolution ? (
         <FormAlert tone="success" title={caseResolutionLabels[found.resolution]}>

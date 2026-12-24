@@ -28,7 +28,7 @@ export function AdminSearchForm({
 }) {
   const active = Boolean(values.q || values.mode || values.district || values.categoryId);
   return (
-    <form method="get" action={action} role="search" className="grid gap-3 rounded-xl border bg-card p-4 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_1fr]">
+    <form method="get" action={action} role="search" className="grid gap-3 rounded-lg border bg-card p-4 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_1fr]">
       {status ? <input type="hidden" name="status" value={status} /> : null}
       <div className="space-y-1.5 sm:col-span-2 lg:col-span-1">
         <label htmlFor="admin-q" className="text-sm font-medium text-foreground">

@@ -20,3 +20,11 @@ export function isRealDate(value: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   return addDays(value, 0) === value;
 }
+
+export type PartOfDay = "morning" | "afternoon" | "evening" | "night";
+
+/** What part of the day it is in Sri Lanka, for greetings. */
+export function partOfDay(now = new Date()): PartOfDay {
+  const hour = (now.getUTCHours() + 5 + (now.getUTCMinutes() >= 30 ? 1 : 0)) % 24;
+  return hour < 5 ? "night" : hour < 12 ? "morning" : hour < 16 ? "afternoon" : hour < 19 ? "evening" : "night";
+}

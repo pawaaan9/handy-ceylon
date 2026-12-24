@@ -5,7 +5,7 @@ import { FilterChips } from "@/components/app-shell/filter-chips";
 import { PageHeader, PageSkeleton } from "@/components/app-shell/page-header";
 import { Pager, SectionError } from "@/components/app-shell/states";
 import { AdminSearchForm } from "@/features/admin/components/admin-filters";
-import { AdminTable, Pill, Stack } from "@/features/admin/components/admin-ui";
+import { AdminTable, Pill, Stack, When } from "@/features/admin/components/admin-ui";
 import { hasNarrowingFilters, parseAdminRequestFilters } from "@/features/admin/filters";
 import { countAdminRequests, listAdminRequests } from "@/features/admin/server/operations";
 import { requireRole } from "@/features/auth/server/dal";
@@ -13,7 +13,6 @@ import { BookingStatusBadge } from "@/features/bookings/components/booking-displ
 import { bookingModeLabels, serviceRequestStatuses } from "@/features/bookings/types";
 import { getCatalogue } from "@/features/catalogue/server/queries";
 import { requestStatusLabels, urgencyOptions } from "@/features/requests/types";
-import { formatDateTime } from "@/lib/format";
 import { parsePageRequest } from "@/lib/pagination";
 
 export const metadata: Metadata = { title: "Service requests" };
@@ -49,19 +48,20 @@ async function Content({ searchParams }: PageProps<"/admin/requests">) {
       <PageHeader
         title="Service requests"
         description="Every request customers have submitted, newest first. Open one for its full history, responses and job."
-      />
-      <FilterChips
-        label="Filter requests by status"
-        basePath="/admin/requests"
-        params={params}
-        param="status"
-        current={filters.status ?? "all"}
-        options={(["all", ...serviceRequestStatuses] as const).map((s) => ({
-          value: s,
-          label: s === "all" ? "All" : requestStatusLabels[s],
-          count: counts?.[s],
-        }))}
-      />
+      >
+        <FilterChips
+          label="Filter requests by status"
+          basePath="/admin/requests"
+          params={params}
+          param="status"
+          current={filters.status ?? "all"}
+          options={(["all", ...serviceRequestStatuses] as const).map((s) => ({
+            value: s,
+            label: s === "all" ? "All" : requestStatusLabels[s],
+            count: counts?.[s],
+          }))}
+        />
+      </PageHeader>
       <AdminSearchForm
         action="/admin/requests"
         status={filters.status}
@@ -102,7 +102,7 @@ async function Content({ searchParams }: PageProps<"/admin/requests">) {
                     {requestStatusLabels[r.status]}
                   </Pill>
                 ),
-                r.createdAt ? formatDateTime(new Date(r.createdAt)) : "—",
+                <When key="when" at={r.createdAt} />,
               ],
             }))}
             empty={

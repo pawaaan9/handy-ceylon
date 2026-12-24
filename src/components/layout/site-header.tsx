@@ -66,12 +66,12 @@ async function MobileServices() {
           <li key={category.id}>
             <Link
               href={`/services/${category.id}`}
-              className="flex h-full flex-col items-center gap-2 rounded-2xl bg-white/[0.06] px-2 py-3 text-center text-xs font-medium text-white/85 transition-colors hover:bg-white/10"
+              className="flex h-full flex-col items-center gap-2 rounded-lg bg-white/[0.06] px-2 py-3 text-center text-xs font-medium text-white/85 transition-colors hover:bg-white/10"
             >
               <CategoryMedia
                 category={category}
                 index={index}
-                className="size-9 rounded-xl"
+                className="size-9 rounded-lg"
               />
               <span className="leading-tight">{category.name}</span>
             </Link>
@@ -99,7 +99,7 @@ function MobileMenu() {
                   </span>
                   <span className="text-sm text-white/55">{link.hint}</span>
                 </span>
-                <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-white/[0.06] text-white/70 transition-colors group-hover:bg-urgent group-hover:text-white">
+                <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-white/[0.06] text-white/70 transition-colors group-hover:bg-urgent group-hover:text-white">
                   <ArrowRight className="size-4" aria-hidden="true" />
                 </span>
               </Link>
@@ -112,7 +112,7 @@ function MobileMenu() {
         <MobileServices />
       </Suspense>
 
-      <div className="mt-auto space-y-3 rounded-3xl bg-white/[0.06] p-4">
+      <div className="mt-auto space-y-3 rounded-lg bg-white/[0.06] p-4">
         <Suspense fallback={<HeaderAccountSkeleton variant="mobile" />}>
           <HeaderAccount variant="mobile" />
         </Suspense>
@@ -121,14 +121,14 @@ function MobileMenu() {
             asChild
             variant="urgent"
             size="xl"
-            className="h-12 rounded-full"
+            className="h-12 rounded-md"
           >
             <Link href={routes.getHelpNow}>
               <Zap data-icon="inline-start" aria-hidden="true" />
               Get Help
             </Link>
           </Button>
-          <Button asChild size="xl" className="h-12 rounded-full">
+          <Button asChild size="xl" className="h-12 rounded-md">
             <Link href={routes.getAQuote}>
               <FileText data-icon="inline-start" aria-hidden="true" />
               Get a Quote
@@ -163,7 +163,7 @@ export function SiteHeader() {
               asChild
               variant="urgent"
               size="lg"
-              className="h-10 rounded-full px-4"
+              className="h-10 rounded-md px-4"
             >
               <Link href={routes.getHelpNow}>
                 <Zap data-icon="inline-start" aria-hidden="true" />
@@ -177,7 +177,7 @@ export function SiteHeader() {
             asChild
             variant="urgent"
             size="icon-lg"
-            className="rounded-xl"
+            className="rounded-lg"
             aria-label="Get Help Now"
           >
             <Link href={routes.getHelpNow}>

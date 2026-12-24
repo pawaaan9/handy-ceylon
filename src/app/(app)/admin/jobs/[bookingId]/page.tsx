@@ -4,7 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
-import { PageSkeleton, Panel } from "@/components/app-shell/page-header";
+import { PageHeader, PageSkeleton, Panel } from "@/components/app-shell/page-header";
 import { SectionError } from "@/components/app-shell/states";
 import { AuditList } from "@/features/admin/components/audit-list";
 import { listAuditFor } from "@/features/admin/server/audit";
@@ -44,18 +44,18 @@ async function Content({ params }: PageProps<"/admin/jobs/[bookingId]">) {
         <ArrowLeft className="size-4" aria-hidden="true" />
         All jobs
       </Link>
-      <div>
-        <p className="text-sm font-semibold text-primary">
-          {bookingModeLabels[booking.mode]} · {booking.serviceName}
-        </p>
-        <h1 className="mt-1 text-2xl font-bold break-words text-foreground sm:text-3xl">{booking.title}</h1>
-        <p className="mt-1.5 text-muted-foreground">
-          {booking.city}, {booking.district} · Job {booking.id} ·{" "}
-          <Link href={`/admin/requests/${booking.requestId}`} className="font-medium text-primary hover:underline">
-            View the request
-          </Link>
-        </p>
-      </div>
+      <PageHeader
+        eyebrow={`${bookingModeLabels[booking.mode]} · ${booking.serviceName}`}
+        title={booking.title}
+        description={
+          <>
+            {booking.city}, {booking.district} · Job {booking.id} ·{" "}
+            <Link href={`/admin/requests/${booking.requestId}`} className="font-medium text-primary hover:underline">
+              View the request
+            </Link>
+          </>
+        }
+      />
       <BookingPanel booking={booking} audience="admin" viewerUid={user.uid} />
       <Panel title="Admin history" description="What administrators did about this job, its money included.">
         {history === null ? <SectionError /> : <AuditList entries={history} />}

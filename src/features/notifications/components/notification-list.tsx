@@ -48,11 +48,11 @@ export function NotificationList({
 
   if (notifications.length === 0) {
     return (
-      <div className="flex flex-col items-center rounded-xl border border-dashed bg-card px-6 py-16 text-center">
-        <span className="flex size-12 items-center justify-center rounded-full bg-brand-soft text-primary">
+      <div className="flex flex-col items-center rounded-lg border border-dashed bg-card px-6 py-16 text-center">
+        <span className="flex size-12 items-center justify-center rounded-md bg-brand-soft text-primary">
           <Bell className="size-6" aria-hidden="true" />
         </span>
-        <h2 className="mt-4 text-lg font-semibold text-foreground">No notifications yet</h2>
+        <h2 className="mt-4 text-base font-semibold text-foreground">No notifications yet</h2>
         <p className="mt-1 max-w-sm text-sm text-muted-foreground">
           Updates about your requests, jobs, payments and account appear here.
         </p>
@@ -72,11 +72,11 @@ export function NotificationList({
         </Button>
       </div>
       {error ? <FormAlert tone="error">{error}</FormAlert> : null}
-      <ul className="divide-y overflow-hidden rounded-xl border bg-card">
+      <ul className="divide-y overflow-hidden rounded-lg border bg-card">
         {notifications.map((n) => (
           <li key={n.id} className={cn("flex gap-3 px-4 py-4 sm:px-5", !n.read && "bg-brand-soft/40")}>
             <span
-              className={cn("mt-2 size-2 shrink-0 rounded-full", n.read ? "bg-transparent" : "bg-urgent")}
+              className={cn("mt-2 size-2 shrink-0 rounded-[2px]", n.read ? "bg-transparent" : "bg-urgent")}
               aria-hidden="true"
             />
             <div className="min-w-0 flex-1">

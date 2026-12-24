@@ -112,7 +112,7 @@ export function PhoneAuthForm({ next, remember = false }: { next: string | null;
                     {/* Fixed Sri Lanka prefix: kept on one line and not selectable, so it reads as part of the field. */}
                     <span
                       title="Sri Lanka (+94)"
-                      className="inline-flex shrink-0 items-center gap-2 rounded-l-lg border border-r-0 border-input bg-muted px-3.5 text-sm font-semibold whitespace-nowrap text-foreground select-none"
+                      className="inline-flex shrink-0 items-center gap-2 rounded-l-md border border-r-0 border-input bg-muted px-3.5 text-sm font-semibold whitespace-nowrap text-foreground select-none"
                     >
                       <span aria-hidden="true" className="text-lg leading-none">🇱🇰</span>
                       <span>+94</span>

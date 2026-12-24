@@ -25,7 +25,7 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
   return (
     <LiveNotificationsProvider>
       <SkipLink />
-      <div className="flex min-h-dvh flex-1 bg-sand/40">
+      <div className="flex min-h-dvh flex-1 bg-sand/40 text-sm">
         <Suspense fallback={<AppSidebarSkeleton />}>
           <AppSidebar />
         </Suspense>

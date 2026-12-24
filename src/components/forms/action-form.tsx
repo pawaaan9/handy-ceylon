@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
+import { SwitchRow } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import type { ActionResult } from "@/lib/action-result";
 import { cn } from "@/lib/utils";
@@ -135,11 +136,8 @@ export function ActionFields({ formId, fields, errors }: { formId: string; field
     if (f.type === "rating") return <RatingField key={f.name} id={id} field={f} error={errors[f.name]} />;
     if (f.type === "checkbox") {
       return (
-        <div key={f.name}>
-          <label htmlFor={id} className="flex items-start gap-2.5 text-sm text-foreground">
-            <input id={id} type="checkbox" name={f.name} value="yes" aria-invalid={invalid} className="mt-0.5 size-4 shrink-0 accent-primary" />
-            {f.label}
-          </label>
+        <div key={f.name} className="space-y-1.5">
+          <SwitchRow id={id} name={f.name} value="yes" aria-invalid={invalid} label={f.label} />
           {invalid ? <FieldError>{errors[f.name]}</FieldError> : null}
         </div>
       );

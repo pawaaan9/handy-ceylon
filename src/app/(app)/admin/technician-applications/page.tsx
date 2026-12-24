@@ -42,19 +42,20 @@ async function ApplicationsPageContent({ searchParams }: PageProps<"/admin/techn
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Technician applications" description="People asking to work as technicians, newest first." />
-      <FilterChips
-        label="Filter by status"
-        basePath="/admin/technician-applications"
-        params={params}
-        param="status"
-        current={status ?? "all"}
-        defaultValue="pending"
-        options={[
-          ...technicianApplicationStatuses.map((s) => ({ value: s as string, label: applicationStatusLabels[s], count: counts?.[s] })),
-          { value: "all", label: "All" },
-        ]}
-      />
+      <PageHeader title="Technician applications" description="People asking to work as technicians, newest first.">
+        <FilterChips
+          label="Filter by status"
+          basePath="/admin/technician-applications"
+          params={params}
+          param="status"
+          current={status ?? "all"}
+          defaultValue="pending"
+          options={[
+            ...technicianApplicationStatuses.map((s) => ({ value: s as string, label: applicationStatusLabels[s], count: counts?.[s] })),
+            { value: "all", label: "All" },
+          ]}
+        />
+      </PageHeader>
       <SearchForm
         action="/admin/technician-applications"
         label="Search applications"
@@ -64,13 +65,13 @@ async function ApplicationsPageContent({ searchParams }: PageProps<"/admin/techn
       />
 
       {applications.length === 0 ? (
-        <div className="flex flex-col items-center rounded-xl border bg-card px-4 py-16 text-center">
+        <div className="flex flex-col items-center rounded-lg border bg-card px-4 py-16 text-center">
           <Inbox className="size-8 text-muted-foreground" aria-hidden="true" />
           <p className="mt-3 font-medium text-foreground">{emptyLabel}</p>
           <p className="mt-1 text-sm text-muted-foreground">{result.partial ? "None in this stretch. Use “Keep looking” below to search further." : search.q ? "Try different words, or look under “All”." : "New submissions will appear here."}</p>
         </div>
       ) : (
-        <ul className="divide-y overflow-hidden rounded-xl border bg-card">
+        <ul className="divide-y overflow-hidden rounded-lg border bg-card">
           {applications.map((app) => (
             <li key={app.uid}>
               <Link

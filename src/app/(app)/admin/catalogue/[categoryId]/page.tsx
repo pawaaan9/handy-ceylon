@@ -58,16 +58,14 @@ async function Content({ params }: PageProps<"/admin/catalogue/[categoryId]">) {
         <ArrowLeft className="size-4" aria-hidden="true" />
         All categories
       </Link>
-      <div className="flex items-start gap-4">
-        <CategoryMedia category={category} size="lg" />
-        <div className="min-w-0 flex-1">
-          <PageHeader
-            title={category.name}
-            description={category.description}
-            actions={<Pill tone={category.active ? "green" : "grey"}>{category.active ? "Live" : "Hidden"}</Pill>}
-          />
-        </div>
-      </div>
+      <PageHeader
+        media={
+          <CategoryMedia category={category} size="lg" className="border bg-card" />
+        }
+        title={category.name}
+        description={category.description}
+        actions={<Pill tone={category.active ? "green" : "grey"}>{category.active ? "Live" : "Hidden"}</Pill>}
+      />
 
       <div className="grid gap-5 lg:grid-cols-2">
         <Panel title="Details">

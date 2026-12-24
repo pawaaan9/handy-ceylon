@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cancelBooking, decideQuotation } from "@/features/bookings/server/repository";
 import { listPaymentsPage, summarizePayments } from "@/features/admin/server/payments";
 import { reportCash, respondToCash } from "@/features/payments/server/cash";
-import { getAdminPaymentRecords, getPaymentView, listEarnings, listOwnAttempts, listPaymentWork } from "@/features/payments/server/queries";
+import { getAdminPaymentRecords, getPaymentView, getSettledEarnings, listEarnings, listOwnAttempts, listPaymentWork } from "@/features/payments/server/queries";
 import { issueRefund, rejectRefundRequest, requestRefund, resolveRefund, resolveReview } from "@/features/payments/server/refunds";
 import { recordSettlement } from "@/features/payments/server/settlements";
 import { adminDb } from "@/lib/firebase/admin";
@@ -219,12 +219,15 @@ describe("settlement", () => {
     const job = await paidJob();
     const pending = (await listEarnings("tom", first)).items[0];
     expect(pending.position).toMatchObject({ state: "pending", amounts: { commissionLkr: 2750, technicianShareLkr: 24_750, payoutLkr: 24_750 } });
+    expect(await getSettledEarnings("tom")).toEqual({ jobs: 0, collectedLkr: 0, commissionLkr: 0, technicianShareLkr: 0 });
 
     const input = { bookingId: job.bookingId, expectedPayoutLkr: 24_750, reference: "BANK-1", note: null };
     await expect(recordSettlement(root, { ...input, expectedPayoutLkr: 27_500 })).rejects.toThrow(/amount has changed/);
     const results = await Promise.allSettled([recordSettlement(root, input), recordSettlement(root, input)]);
     expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
     expect((await listEarnings("tom", first)).items[0]).toMatchObject({ position: { state: "settled" }, reference: "BANK-1" });
+    expect(await getSettledEarnings("tom")).toEqual({ jobs: 1, collectedLkr: 27_500, commissionLkr: 2750, technicianShareLkr: 24_750 });
+    expect((await getSettledEarnings("someone-else")).jobs).toBe(0);
 
     const customerView = (await getPaymentView(job.customer, job.bookingId))!;
     expect(customerView.settlement).toBeNull();

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
-import { PageSkeleton, Panel } from "@/components/app-shell/page-header";
+import { PageHeader, PageSkeleton, Panel } from "@/components/app-shell/page-header";
 import { FormAlert } from "@/components/forms/form-alert";
 import { addressLines, formatPhone } from "@/features/addresses/format";
 import { requireRole } from "@/features/auth/server/dal";
@@ -61,12 +61,7 @@ async function TechnicianJobContent({ params, searchParams }: PageProps<"/techni
         </FormAlert>
       ) : null}
 
-      <div>
-        <p className="text-sm font-semibold text-urgent">
-          {bookingModeLabels[booking.mode]} · {booking.serviceName}
-        </p>
-        <h1 className="mt-1 text-2xl font-bold break-words text-foreground sm:text-3xl">{booking.title}</h1>
-      </div>
+      <PageHeader eyebrow={`${bookingModeLabels[booking.mode]} · ${booking.serviceName}`} title={booking.title} />
 
       <div className="grid gap-5 lg:grid-cols-[1.5fr_1fr]">
         <BookingPanel booking={booking} audience="technician" viewerUid={user.uid} />

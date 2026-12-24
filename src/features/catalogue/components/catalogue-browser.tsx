@@ -7,6 +7,7 @@ import { useDeferredValue, useEffect, useId, useMemo, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { SlidingGroup, slidingItem } from "@/components/ui/sliding-group";
 import { cn } from "@/lib/utils";
 
 import { searchCatalogue } from "../search";
@@ -78,26 +79,21 @@ export function CatalogueBrowser({ catalogue }: { catalogue: Catalogue }) {
           ) : null}
         </div>
 
-        <div role="group" aria-label="Filter by category" className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
-          {[{ id: null, name: "All services" }, ...catalogue.categories].map((c) => {
-            const active = category === c.id;
-            return (
+        <div className="-mx-1 overflow-x-auto px-1">
+          <SlidingGroup active={category ?? "all"} role="group" aria-label="Filter by category">
+            {[{ id: null, name: "All services" }, ...catalogue.categories].map((c) => (
               <button
                 key={c.id ?? "all"}
                 type="button"
-                aria-pressed={active}
+                aria-pressed={category === c.id}
+                data-active={category === c.id}
                 onClick={() => setCategory(c.id)}
-                className={cn(
-                  "shrink-0 rounded-full border px-3.5 py-1.5 text-sm font-medium transition-colors focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
-                  active
-                    ? "border-primary bg-primary text-primary-foreground"
-                    : "bg-background text-muted-foreground hover:text-foreground",
-                )}
+                className={cn(slidingItem(category === c.id), "h-9 px-3.5 text-sm")}
               >
                 {c.name}
               </button>
-            );
-          })}
+            ))}
+          </SlidingGroup>
         </div>
       </div>
 
@@ -108,7 +104,7 @@ export function CatalogueBrowser({ catalogue }: { catalogue: Catalogue }) {
       </p>
 
       {results.length === 0 ? (
-        <div className="flex flex-col items-center rounded-xl border border-dashed bg-card px-6 py-14 text-center">
+        <div className="flex flex-col items-center rounded-lg border border-dashed bg-card px-6 py-14 text-center">
           <SearchX className="size-8 text-muted-foreground" aria-hidden="true" />
           <p className="mt-3 font-semibold text-foreground">No services match “{query}”</p>
           <p className="mt-1 text-sm text-muted-foreground">Try a different word, or browse all categories.</p>
@@ -119,11 +115,11 @@ export function CatalogueBrowser({ catalogue }: { catalogue: Catalogue }) {
       ) : (
         <ul className="space-y-4">
           {results.map(({ category: c, services }) => (
-            <li key={c.id} className="rounded-xl border bg-card p-5 sm:p-6">
+            <li key={c.id} className="rounded-lg border bg-card p-5 sm:p-6">
               <div className="flex items-start gap-4">
                 <CategoryMedia category={c} index={catalogue.categories.findIndex((x) => x.id === c.id)} />
                 <div className="min-w-0 flex-1">
-                  <h2 className="text-lg font-semibold text-foreground">
+                  <h2 className="text-base font-semibold text-foreground">
                     <Link href={`/services/${c.id}`} className="hover:text-primary">
                       {c.name}
                     </Link>

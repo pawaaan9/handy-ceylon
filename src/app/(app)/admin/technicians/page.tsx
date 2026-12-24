@@ -44,19 +44,20 @@ async function Content({ searchParams }: PageProps<"/admin/technicians">) {
       <PageHeader
         title="Technicians"
         description="Approved technician accounts, their coverage and live availability. New technicians come from approved applications."
-      />
-      <FilterChips
-        label="Filter technicians"
-        basePath="/admin/technicians"
-        params={params}
-        param="status"
-        current={filter}
-        options={technicianFilters.map((f) => ({
-          value: f,
-          label: f === "all" ? "All" : f[0].toUpperCase() + f.slice(1),
-          count: counts?.[f],
-        }))}
-      />
+      >
+        <FilterChips
+          label="Filter technicians"
+          basePath="/admin/technicians"
+          params={params}
+          param="status"
+          current={filter}
+          options={technicianFilters.map((f) => ({
+            value: f,
+            label: f === "all" ? "All" : f[0].toUpperCase() + f.slice(1),
+            count: counts?.[f],
+          }))}
+        />
+      </PageHeader>
       <SearchForm
         action="/admin/technicians"
         label="Search technicians"

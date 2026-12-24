@@ -18,7 +18,7 @@ export function NotificationBell({ href, unread }: { href: string; unread: numbe
         {count > 0 ? (
           <span
             aria-hidden="true"
-            className="absolute -top-0.5 -right-0.5 min-w-5 rounded-full bg-urgent px-1 text-center text-[11px] leading-5 font-semibold text-urgent-foreground tabular-nums"
+            className="absolute -top-0.5 -right-0.5 min-w-5 rounded-sm bg-urgent px-1 text-center text-[11px] leading-5 font-semibold text-urgent-foreground tabular-nums"
           >
             {formatUnread(count)}
           </span>

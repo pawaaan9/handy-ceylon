@@ -4,7 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
-import { PageSkeleton, Panel } from "@/components/app-shell/page-header";
+import { PageHeader, PageSkeleton, Panel } from "@/components/app-shell/page-header";
 import { ActionForm } from "@/components/forms/action-form";
 import { FormAlert } from "@/components/forms/form-alert";
 import { requireRole } from "@/features/auth/server/dal";
@@ -47,15 +47,11 @@ async function Content({ params }: PageProps<"/admin/support/[caseId]">) {
       <Link href="/admin/support" className="inline-flex items-center gap-1 text-sm font-medium text-muted-foreground hover:text-foreground">
         <ArrowLeft className="size-4" aria-hidden="true" /> All cases
       </Link>
-      <div className="space-y-2">
-        <div className="flex flex-wrap items-center gap-3">
-          <h1 className="text-2xl font-bold text-foreground sm:text-3xl">{caseTopic(found)}</h1>
-          <CaseStatusBadge status={found.status} />
-        </div>
-        <p className="text-sm text-muted-foreground">
-          {found.title} · opened {formatDateTime(new Date(found.createdAt))} · {found.assignedTo ? `handled by ${found.assignedTo.name}` : "nobody has taken it yet"}
-        </p>
-      </div>
+      <PageHeader
+        title={caseTopic(found)}
+        description={`${found.title} · opened ${formatDateTime(new Date(found.createdAt))} · ${found.assignedTo ? `handled by ${found.assignedTo.name}` : "nobody has taken it yet"}`}
+        actions={<CaseStatusBadge status={found.status} />}
+      />
 
       <div className="grid gap-5 lg:grid-cols-[1.5fr_1fr]">
         <div className="min-w-0 space-y-5">
@@ -85,8 +81,8 @@ async function Content({ params }: PageProps<"/admin/support/[caseId]">) {
               />
             </Panel>
           ) : null}
-          <section className="rounded-xl border border-dashed border-primary/40 bg-brand-soft/40 p-5 sm:p-6">
-            <h2 className="flex items-center gap-2 text-lg font-semibold text-foreground">
+          <section className="rounded-lg border border-dashed border-primary/40 bg-brand-soft/40 p-5 sm:p-6">
+            <h2 className="flex items-center gap-2 text-base font-semibold text-foreground">
               <Lock className="size-4" aria-hidden="true" /> Internal notes
             </h2>
             <p className="mt-1 text-sm text-muted-foreground">Only administrators can ever see these.</p>

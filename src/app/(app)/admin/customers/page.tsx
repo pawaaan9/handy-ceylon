@@ -39,19 +39,20 @@ async function Content({ searchParams }: PageProps<"/admin/customers">) {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Customers" description="Everyone who has signed up, newest first." />
-      <FilterChips
-        label="Filter customers"
-        basePath="/admin/customers"
-        params={params}
-        param="status"
-        current={filter}
-        options={customerFilters.map((f) => ({
-          value: f,
-          label: f === "all" ? "All" : f[0].toUpperCase() + f.slice(1),
-          count: counts?.[f],
-        }))}
-      />
+      <PageHeader title="Customers" description="Everyone who has signed up, newest first.">
+        <FilterChips
+          label="Filter customers"
+          basePath="/admin/customers"
+          params={params}
+          param="status"
+          current={filter}
+          options={customerFilters.map((f) => ({
+            value: f,
+            label: f === "all" ? "All" : f[0].toUpperCase() + f.slice(1),
+            count: counts?.[f],
+          }))}
+        />
+      </PageHeader>
       <SearchForm
         action="/admin/customers"
         label="Search customers"

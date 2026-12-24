@@ -3,8 +3,7 @@
 import { useState } from "react";
 
 import { FormAlert } from "@/components/forms/form-alert";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Field, FieldLabel } from "@/components/ui/field";
+import { SwitchRow } from "@/components/ui/switch";
 
 import { OrDivider } from "./auth-shell";
 import { GoogleButton } from "./google-button";
@@ -29,12 +28,12 @@ export function LoginPanel({ next, notice }: { next: string | null; notice: stri
           <PhoneAuthForm next={next} remember={remember} />
         )}
       </div>
-      <Field orientation="horizontal">
-        <Checkbox id="remember" checked={remember} onCheckedChange={(c) => setRemember(c === true)} />
-        <FieldLabel htmlFor="remember" className="font-normal">
-          Keep me signed in for 14 days
-        </FieldLabel>
-      </Field>
+      <SwitchRow
+        id="remember"
+        label="Keep me signed in for 14 days"
+        checked={remember}
+        onChange={(event) => setRemember(event.target.checked)}
+      />
     </div>
   );
 }

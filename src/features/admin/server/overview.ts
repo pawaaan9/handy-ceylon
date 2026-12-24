@@ -6,12 +6,15 @@ import { paymentEnvironment } from "@/config/payments.server";
 import { bookingModes, bookingStatuses, finishedBookingStatuses, type BookingMode, type BookingStatus, type ServiceRequestStatus } from "@/features/bookings/types";
 import { attemptStatuses, ledgerTypeLabels, type AttemptStatus } from "@/features/payments/types";
 import { requestLifetimeHours } from "@/features/requests/types";
+import { countOpenReports } from "@/features/messages/server/moderation";
+import { countReportedReviews } from "@/features/reviews/server/moderation";
+import { countOpenCases } from "@/features/support/server/admin";
 import { openCaseStatuses, supportCategoryLabels, type CaseStatus } from "@/features/support/types";
 import { countApplicationsByStatus } from "@/features/technicians/server/applications";
 import { adminDb } from "@/lib/firebase/admin";
 import { collections, subcollections } from "@/lib/firestore/collections";
 import type { BookingDoc, CustomerDoc, LedgerEntryDoc, ServiceRequestDoc, SupportCaseDoc, TechnicianApplicationDoc } from "@/lib/firestore/models";
-import type { DateRange } from "@/lib/date-range";
+import { trendSteps, type DateRange } from "@/lib/date-range";
 import { formatLkr } from "@/lib/format";
 
 import { countsIn } from "../finance";
@@ -104,6 +107,36 @@ export async function getQuotationMetrics(actor: AdminActor, range: DateRange) {
   return { sent, accepted, rejected, waitingForCustomer, waitingForRevision };
 }
 
+/** How many requests were made and jobs finished in each step of the dates, for the activity chart. */
+export async function getActivityTrend(actor: AdminActor, range: DateRange) {
+  assertAdmin(actor);
+  return Promise.all(
+    trendSteps(range).map(async (step) => {
+      const [requests, completed] = await Promise.all([
+        count(between(col(collections.serviceRequests), "createdAt", step)),
+        count(between(col(collections.bookings), "completedAt", step)),
+      ]);
+      return { label: step.label, requests, completed };
+    }),
+  );
+}
+
+const refundsToHandle = () =>
+  count(col(collections.refunds).where("environment", "==", paymentEnvironment()).where("status", "in", ["requested", "processing", "needs_review"]));
+
+/** What is waiting for an administrator right now, whatever the dates. */
+export async function getAttention(actor: AdminActor) {
+  assertAdmin(actor);
+  const [applications, cases, refunds, reports, reviews] = await Promise.all([
+    countApplicationsByStatus(actor),
+    countOpenCases(actor),
+    refundsToHandle(),
+    countOpenReports(actor),
+    countReportedReviews(actor),
+  ]);
+  return { applications: applications.pending + applications.under_review, cases, refunds, reports, reviews };
+}
+
 /** Online checkouts started between the dates, by where each stands now, plus refunds that still need someone. */
 export async function getCheckoutMetrics(actor: AdminActor, range: DateRange) {
   assertAdmin(actor);
@@ -112,7 +145,7 @@ export async function getCheckoutMetrics(actor: AdminActor, range: DateRange) {
     byKey(attemptStatuses, (s) =>
       count(between(col(collections.paymentAttempts).where("environment", "==", env).where("status", "==", s), "createdAt", range)),
     ),
-    count(col(collections.refunds).where("environment", "==", env).where("status", "in", ["requested", "processing", "needs_review"])),
+    refundsToHandle(),
   ]);
   return { byStatus: attemptStatuses.map((status): { status: AttemptStatus; count: number } => ({ status, count: byStatus[status] })), openRefunds };
 }

@@ -1,3 +1,4 @@
+import { SplitBar } from "@/components/app-shell/dashboard-kit";
 import { AdminTable, Stack } from "@/features/admin/components/admin-ui";
 import { ledgerTypeLabels } from "@/features/payments/types";
 import { formatDateTime, formatLkr } from "@/lib/format";
@@ -30,30 +31,52 @@ function Statement({ rows }: { rows: { label: string; note: string; value: strin
 
 /** What customers paid, less what went back to them. */
 export const CustomerMoney = ({ summary: s }: { summary: FinanceSummary }) => (
-  <Statement
-    rows={[
-      { label: "Online payments", note: `${plural(s.online.count, "payment")} confirmed by the payment provider`, value: formatLkr(s.online.lkr) },
-      { label: "Cash payments", note: `${plural(s.cash.count, "payment")} the customer confirmed. Technicians hold this money.`, value: formatLkr(s.cash.lkr) },
-      { label: "Gross customer payments", note: "Online and cash together, before anything went back", value: formatLkr(s.gross.lkr), total: true },
-      { label: "Refunds", note: `${plural(s.refunds.count, "refund")} confirmed as made`, value: less(s.refunds.lkr) },
-      { label: "Reversed by banks", note: `${plural(s.reversals.count, "payment")} the customer's bank took back`, value: less(s.reversals.lkr) },
-      { label: "Net customer payments", note: "Still shared between technicians and Handy Ceylon", value: s.netLkr < 0 ? less(-s.netLkr) : formatLkr(s.netLkr), total: true },
-    ]}
-  />
+  <div className="space-y-5">
+    {s.gross.lkr > 0 ? (
+      <SplitBar
+        label="How customers paid"
+        parts={[
+          { label: "Online", value: s.online.lkr, text: formatLkr(s.online.lkr), tone: "primary" },
+          { label: "Cash", value: s.cash.lkr, text: formatLkr(s.cash.lkr), tone: "sand" },
+        ]}
+      />
+    ) : null}
+    <Statement
+      rows={[
+        { label: "Online payments", note: `${plural(s.online.count, "payment")} confirmed by the payment provider`, value: formatLkr(s.online.lkr) },
+        { label: "Cash payments", note: `${plural(s.cash.count, "payment")} the customer confirmed. Technicians hold this money.`, value: formatLkr(s.cash.lkr) },
+        { label: "Gross customer payments", note: "Online and cash together, before anything went back", value: formatLkr(s.gross.lkr), total: true },
+        { label: "Refunds", note: `${plural(s.refunds.count, "refund")} confirmed as made`, value: less(s.refunds.lkr) },
+        { label: "Reversed by banks", note: `${plural(s.reversals.count, "payment")} the customer's bank took back`, value: less(s.reversals.lkr) },
+        { label: "Net customer payments", note: "Still shared between technicians and Handy Ceylon", value: s.netLkr < 0 ? less(-s.netLkr) : formatLkr(s.netLkr), total: true },
+      ]}
+    />
+  </div>
 );
 
 /** Who earned what, counted only once a job is settled. */
 export const EarnedMoney = ({ summary: s }: { summary: FinanceSummary }) => (
-  <Statement
-    rows={[
-      { label: "Settled jobs", note: "Jobs an administrator settled between these dates", value: String(s.settled.jobs) },
-      { label: "Collected for those jobs", note: "Whenever the customer paid it", value: formatLkr(s.settled.collectedLkr) },
-      { label: "Platform revenue", note: "Handy Ceylon's commission on those jobs, before its own costs", value: formatLkr(s.settled.commissionLkr), total: true },
-      { label: "Technician earnings", note: "The rest, which belongs to the technicians", value: formatLkr(s.settled.technicianLkr), total: true },
-      { label: "Paid out to technicians", note: "Their earnings, less any cash they already held", value: formatLkr(s.settled.paidOutLkr) },
-      { label: "Commission received from technicians", note: "For jobs paid in cash", value: formatLkr(s.settled.receivedLkr) },
-    ]}
-  />
+  <div className="space-y-5">
+    {s.settled.commissionLkr + s.settled.technicianLkr > 0 ? (
+      <SplitBar
+        label="How the money from settled jobs was shared"
+        parts={[
+          { label: "Technicians", value: s.settled.technicianLkr, text: formatLkr(s.settled.technicianLkr), tone: "primary" },
+          { label: "Handy Ceylon", value: s.settled.commissionLkr, text: formatLkr(s.settled.commissionLkr), tone: "urgent" },
+        ]}
+      />
+    ) : null}
+    <Statement
+      rows={[
+        { label: "Settled jobs", note: "Jobs an administrator settled between these dates", value: String(s.settled.jobs) },
+        { label: "Collected for those jobs", note: "Whenever the customer paid it", value: formatLkr(s.settled.collectedLkr) },
+        { label: "Platform revenue", note: "Handy Ceylon's commission on those jobs, before its own costs", value: formatLkr(s.settled.commissionLkr), total: true },
+        { label: "Technician earnings", note: "The rest, which belongs to the technicians", value: formatLkr(s.settled.technicianLkr), total: true },
+        { label: "Paid out to technicians", note: "Their earnings, less any cash they already held", value: formatLkr(s.settled.paidOutLkr) },
+        { label: "Commission received from technicians", note: "For jobs paid in cash", value: formatLkr(s.settled.receivedLkr) },
+      ]}
+    />
+  </div>
 );
 
 export function TransactionTable({ rows, empty }: { rows: TransactionRow[]; empty: { title: string; description: string } }) {

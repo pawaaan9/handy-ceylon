@@ -53,24 +53,22 @@ async function Content({ params }: PageProps<"/admin/technicians/[uid]">) {
         <ArrowLeft className="size-4" aria-hidden="true" />
         All technicians
       </Link>
-      <div className="flex items-center gap-4">
-        <Avatar className="size-16 border">
-          <AvatarImage src={t.photoURL ?? undefined} alt="" className="object-cover" />
-          <AvatarFallback>{initials(t.displayName)}</AvatarFallback>
-        </Avatar>
-        <div className="min-w-0 flex-1">
-          <PageHeader
-            title={t.displayName}
-            description={`${t.city}, ${t.district} · technician since ${t.approvedAt ? formatDate(t.approvedAt) : "an unknown date"}`}
-            actions={
-              <>
-                <Pill tone={suspended ? "red" : "green"}>{verificationStatusLabels[t.verificationStatus]}</Pill>
-                <Pill tone={t.availability === "online" ? "green" : "grey"}>{t.availability === "online" ? "Online" : "Offline"}</Pill>
-              </>
-            }
-          />
-        </div>
-      </div>
+      <PageHeader
+        media={
+          <Avatar className="size-14 border">
+            <AvatarImage src={t.photoURL ?? undefined} alt="" className="object-cover" />
+            <AvatarFallback>{initials(t.displayName)}</AvatarFallback>
+          </Avatar>
+        }
+        title={t.displayName}
+        description={`${t.city}, ${t.district} · technician since ${t.approvedAt ? formatDate(t.approvedAt) : "an unknown date"}`}
+        actions={
+          <>
+            <Pill tone={suspended ? "red" : "green"}>{verificationStatusLabels[t.verificationStatus]}</Pill>
+            <Pill tone={t.availability === "online" ? "green" : "grey"}>{t.availability === "online" ? "Online" : "Offline"}</Pill>
+          </>
+        }
+      />
 
       <Panel
         title="Verification"

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { customRange, parseDateRange, rangeText } from "./date-range";
+import { customRange, parseDateRange, rangeText, trendSteps } from "./date-range";
 
 /** 24 December 2026, 01:00 in Sri Lanka — still the 23rd in UTC. */
 const now = new Date("2026-12-23T19:30:00Z");
@@ -45,5 +45,25 @@ describe("parseDateRange", () => {
   it("names the dates", () => {
     expect(rangeText({ from: "2026-12-24", to: "2026-12-24" })).toMatch(/24/);
     expect(rangeText({ from: "2026-12-01", to: "2026-12-24" })).toMatch(/ to /);
+  });
+});
+
+describe("trendSteps", () => {
+  const steps = (params: Record<string, string>) => trendSteps(parseDateRange(params, new Date("2026-12-24T06:00:00Z")));
+  it("covers the whole range once, without gaps", () => {
+    for (const params of [{ range: "today" }, { range: "7d" }, { range: "30d" }, { range: "90d" }, { from: "2026-01-01", to: "2026-12-24" }] as Record<string, string>[]) {
+      const range = parseDateRange(params, new Date("2026-12-24T06:00:00Z"));
+      const list = trendSteps(range);
+      expect(list.length).toBeLessThanOrEqual(15);
+      expect(list[0].start).toEqual(range.start);
+      expect(list.at(-1)!.end).toEqual(range.end);
+      list.slice(1).forEach((s, i) => expect(s.start).toEqual(list[i].end));
+      expect(new Set(list.map((s) => s.label)).size).toBe(list.length);
+    }
+  });
+  it("names hours, days or spans of days in Sri Lankan time", () => {
+    expect(steps({ range: "today" }).map((s) => s.label)).toEqual(["12 AM", "3 AM", "6 AM", "9 AM", "12 PM", "3 PM", "6 PM", "9 PM"]);
+    expect(steps({ range: "7d" }).map((s) => s.label)).toEqual(["Dec 18", "Dec 19", "Dec 20", "Dec 21", "Dec 22", "Dec 23", "Dec 24"]);
+    expect(steps({ range: "30d" })[0].label).toBe("Nov 25 – Nov 26");
   });
 });

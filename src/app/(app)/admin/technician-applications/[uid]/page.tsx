@@ -61,21 +61,19 @@ async function ApplicationDetailPageContent({
         </Link>
       </Button>
 
-      <div className="flex items-center gap-4">
-        <Avatar className="size-16 border">
-          <AvatarImage src={application.photoURL} alt="" className="object-cover" />
-          <AvatarFallback>{initials(application.displayName)}</AvatarFallback>
-        </Avatar>
-        <div className="min-w-0 flex-1">
-          <PageHeader
-            title={application.displayName}
-            description={`Submitted ${formatDate(application.submittedAt)}${
-              application.submissionCount > 1 ? ` · resubmission #${application.submissionCount}` : ""
-            }`}
-            actions={<ApplicationStatusBadge status={application.applicationStatus} />}
-          />
-        </div>
-      </div>
+      <PageHeader
+        media={
+          <Avatar className="size-14 border">
+            <AvatarImage src={application.photoURL} alt="" className="object-cover" />
+            <AvatarFallback>{initials(application.displayName)}</AvatarFallback>
+          </Avatar>
+        }
+        title={application.displayName}
+        description={`Submitted ${formatDate(application.submittedAt)}${
+          application.submissionCount > 1 ? ` · resubmission #${application.submissionCount}` : ""
+        }`}
+        actions={<ApplicationStatusBadge status={application.applicationStatus} />}
+      />
 
       {application.applicationStatus === "info_requested" && application.requestedInformation ? (
         <Panel title="Documents requested" description="Waiting for the applicant to resubmit.">

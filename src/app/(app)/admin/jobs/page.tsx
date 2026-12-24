@@ -5,7 +5,7 @@ import { FilterChips } from "@/components/app-shell/filter-chips";
 import { PageHeader, PageSkeleton } from "@/components/app-shell/page-header";
 import { Pager, SectionError } from "@/components/app-shell/states";
 import { AdminSearchForm } from "@/features/admin/components/admin-filters";
-import { AdminTable, Pill, Stack } from "@/features/admin/components/admin-ui";
+import { AdminTable, Pill, Stack, When } from "@/features/admin/components/admin-ui";
 import { adminJobGroups, hasNarrowingFilters, parseAdminJobFilters, type AdminJobGroup } from "@/features/admin/filters";
 import { countAdminJobs, listAdminJobs } from "@/features/admin/server/operations";
 import { requireRole } from "@/features/auth/server/dal";
@@ -13,7 +13,7 @@ import { BookingStatusBadge } from "@/features/bookings/components/booking-displ
 import { formatVisitSlot } from "@/features/bookings/components/visit-slot";
 import { bookingModeLabels } from "@/features/bookings/types";
 import { getCatalogue } from "@/features/catalogue/server/queries";
-import { formatDateTime, formatLkr } from "@/lib/format";
+import { formatLkr } from "@/lib/format";
 import { parsePageRequest } from "@/lib/pagination";
 
 export const metadata: Metadata = { title: "Jobs" };
@@ -51,15 +51,16 @@ async function Content({ searchParams }: PageProps<"/admin/jobs">) {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Jobs" description="Bookings between customers and technicians, most recently updated first." />
-      <FilterChips
-        label="Filter jobs"
-        basePath="/admin/jobs"
-        params={params}
-        param="status"
-        current={filters.group ?? "all"}
-        options={(["all", ...adminJobGroups] as const).map((g) => ({ value: g, label: groupLabels[g], count: counts?.[g] }))}
-      />
+      <PageHeader title="Jobs" description="Bookings between customers and technicians, most recently updated first.">
+        <FilterChips
+          label="Filter jobs"
+          basePath="/admin/jobs"
+          params={params}
+          param="status"
+          current={filters.group ?? "all"}
+          options={(["all", ...adminJobGroups] as const).map((g) => ({ value: g, label: groupLabels[g], count: counts?.[g] }))}
+        />
+      </PageHeader>
       <AdminSearchForm
         action="/admin/jobs"
         status={filters.group}
@@ -105,7 +106,7 @@ async function Content({ searchParams }: PageProps<"/admin/jobs">) {
                   <BookingStatusBadge status={j.status} />
                   {j.pendingReschedule ? <Pill tone="orange">New time asked</Pill> : null}
                 </span>,
-                j.updatedAt ? formatDateTime(new Date(j.updatedAt)) : "—",
+                <When key="when" at={j.updatedAt} />,
               ],
             }))}
             empty={

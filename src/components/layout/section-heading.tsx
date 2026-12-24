@@ -25,15 +25,15 @@ export function SectionHeading({
         className,
       )}
     >
-      <p className="inline-flex items-center gap-2 rounded-full bg-brand-soft px-3 py-1 text-xs font-semibold tracking-wide text-primary uppercase">
-        <span className="size-1.5 rounded-full bg-primary" aria-hidden="true" />
+      <p className="inline-flex items-center gap-2 rounded-sm bg-brand-soft px-3 py-1 text-xs font-semibold tracking-wide text-primary uppercase">
+        <span className="size-1.5 rounded-[2px] bg-primary" aria-hidden="true" />
         {eyebrow}
       </p>
-      <h2 id={id} className="mt-4 text-3xl leading-tight font-bold text-foreground sm:text-[2.6rem]">
+      <h2 id={id} className="mt-3 text-2xl leading-tight font-semibold text-foreground sm:text-4xl">
         {title}
       </h2>
       {description ? (
-        <p className="mt-4 text-base leading-relaxed text-muted-foreground sm:text-lg">
+        <p className="mt-4 text-base leading-relaxed text-muted-foreground">
           {description}
         </p>
       ) : null}

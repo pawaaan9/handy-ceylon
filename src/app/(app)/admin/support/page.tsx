@@ -4,12 +4,11 @@ import { Suspense } from "react";
 import { FilterChips } from "@/components/app-shell/filter-chips";
 import { PageHeader, PageSkeleton } from "@/components/app-shell/page-header";
 import { Pager, SectionError } from "@/components/app-shell/states";
-import { AdminTable, Stack } from "@/features/admin/components/admin-ui";
+import { AdminTable, Stack, When } from "@/features/admin/components/admin-ui";
 import { requireRole } from "@/features/auth/server/dal";
 import { CaseStatusBadge, caseTopic } from "@/features/support/components/case-ui";
 import { countOpenCases, listCasesPage } from "@/features/support/server/admin";
 import { caseResolutionLabels, supportCategories, supportCategoryLabels } from "@/features/support/types";
-import { formatDateTime } from "@/lib/format";
 import { parsePageRequest } from "@/lib/pagination";
 
 export const metadata: Metadata = { title: "Support cases" };
@@ -43,30 +42,31 @@ async function Content({ searchParams }: PageProps<"/admin/support">) {
       <PageHeader
         title="Support cases"
         description="Problems customers reported, and jobs where the customer didn't agree the work was finished."
-      />
-      <div className="space-y-3">
-        <FilterChips
-          label="Filter cases"
-          basePath="/admin/support"
-          params={params}
-          param="status"
-          current={group}
-          defaultValue="open"
-          options={[
-            { value: "open", label: "Open" },
-            { value: "mine", label: "Mine" },
-            { value: "resolved", label: "Resolved" },
-          ]}
-        />
-        <FilterChips
-          label="Filter by topic"
-          basePath="/admin/support"
-          params={params}
-          param="category"
-          current={category ?? "all"}
-          options={[{ value: "all", label: "Every topic" }, ...supportCategories.map((value) => ({ value, label: supportCategoryLabels[value] }))]}
-        />
-      </div>
+      >
+        <div className="space-y-3">
+          <FilterChips
+            label="Filter cases"
+            basePath="/admin/support"
+            params={params}
+            param="status"
+            current={group}
+            defaultValue="open"
+            options={[
+              { value: "open", label: "Open" },
+              { value: "mine", label: "Mine" },
+              { value: "resolved", label: "Resolved" },
+            ]}
+          />
+          <FilterChips
+            label="Filter by topic"
+            basePath="/admin/support"
+            params={params}
+            param="category"
+            current={category ?? "all"}
+            options={[{ value: "all", label: "Every topic" }, ...supportCategories.map((value) => ({ value, label: supportCategoryLabels[value] }))]}
+          />
+        </div>
+      </PageHeader>
       {waiting !== undefined && group === "open" ? (
         <p className="text-sm text-muted-foreground">
           {waiting === 0 ? "Nothing is waiting for an administrator." : `${waiting} waiting for an administrator.`}
@@ -85,7 +85,7 @@ async function Content({ searchParams }: PageProps<"/admin/support">) {
               cells: [
                 caseTopic(c),
                 c.title,
-                formatDateTime(new Date(c.updatedAt)),
+                <When key="when" at={c.updatedAt} />,
                 c.assignedToName ?? "Nobody yet",
                 <Stack key="s" main={<CaseStatusBadge status={c.status} />} sub={c.resolution ? caseResolutionLabels[c.resolution] : undefined} />,
               ],

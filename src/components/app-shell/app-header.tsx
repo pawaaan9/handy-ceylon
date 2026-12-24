@@ -2,7 +2,6 @@ import { LifeBuoy, Zap } from "lucide-react";
 import Link from "next/link";
 import { cache } from "react";
 
-import { LinePattern } from "@/components/illustrations/line-pattern";
 import { Logo } from "@/components/layout/logo";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -69,18 +68,17 @@ export async function AppSidebar() {
   const account = sidebarAccount(user);
   return (
     <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col overflow-hidden bg-navy text-navy-foreground lg:flex">
-      <LinePattern className="text-white/[0.04]" />
-      <div className="relative flex h-16 items-center px-5">
+      <div className="flex h-16 items-center px-5">
         <Logo inverted href={user?.role ? roleHomes[user.role] : "/"} />
       </div>
       {user?.role === "admin" ? (
-        <p className="relative px-5 text-xs font-semibold tracking-wider text-urgent uppercase">Admin panel</p>
+        <p className="px-5 text-xs font-semibold tracking-wider text-sand-strong uppercase">Admin panel</p>
       ) : null}
-      <div className="relative flex-1 overflow-y-auto px-3 py-4">
+      <div className="flex-1 overflow-y-auto px-3 py-4">
         <AppNav items={items} tone="dark" badges={badges} />
       </div>
       {user?.role === "customer" ? (
-        <div className="relative m-3 rounded-2xl bg-white/[0.07] p-4">
+        <div className="mx-3 rounded-lg border border-white/10 bg-white/[0.07] p-4">
           <LifeBuoy className="size-5 text-urgent" aria-hidden="true" />
           <p className="mt-2 text-sm font-semibold">Something broken?</p>
           <p className="mt-1 text-xs text-white/65">Get a verified technician to your door.</p>
@@ -93,7 +91,7 @@ export async function AppSidebar() {
         </div>
       ) : null}
       {account ? (
-        <div className="relative">
+        <div>
           <SidebarAccount account={account} tone="dark" />
         </div>
       ) : null}
@@ -151,7 +149,7 @@ export function AppHeaderSkeleton() {
       <div className="lg:invisible">
         <Logo />
       </div>
-      <Skeleton className="h-9 w-32 rounded-lg" />
+      <Skeleton className="h-9 w-32 rounded-md" />
     </header>
   );
 }

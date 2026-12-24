@@ -10,7 +10,7 @@ import { toast } from "sonner";
 import { FormAlert } from "@/components/forms/form-alert";
 import { FormDialog, FormDialogFooter, useFormDialog } from "@/components/forms/form-dialog";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
+import { CheckTile } from "@/components/ui/checkbox";
 import { Field, FieldDescription, FieldError, FieldLabel, FieldLegend, FieldSet } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { formatDate } from "@/lib/format";
@@ -89,18 +89,11 @@ function ScheduleForm({ defaultValues }: { defaultValues: TechnicianScheduleForm
         render={({ field, fieldState }) => (
           <FieldSet data-invalid={fieldState.invalid}>
             <FieldLegend variant="label">Working days</FieldLegend>
-            <div className="mt-1 grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-4">
+            <div className="mt-1 grid grid-cols-2 gap-2 sm:grid-cols-4">
               {weekdays.map((d) => (
-                <Field key={d} orientation="horizontal">
-                  <Checkbox
-                    id={`day-${d}`}
-                    checked={field.value.includes(d)}
-                    onCheckedChange={() => field.onChange(toggle(field.value, d))}
-                  />
-                  <FieldLabel htmlFor={`day-${d}`} className="font-normal">
-                    {weekdayLabels[d]}
-                  </FieldLabel>
-                </Field>
+                <CheckTile key={d} id={`day-${d}`} checked={field.value.includes(d)} onCheckedChange={() => field.onChange(toggle(field.value, d))}>
+                  {weekdayLabels[d]}
+                </CheckTile>
               ))}
             </div>
             <FieldError errors={[fieldState.error]} />
@@ -150,7 +143,7 @@ function ScheduleForm({ defaultValues }: { defaultValues: TechnicianScheduleForm
             {field.value.length > 0 ? (
               <ul className="mt-2 flex flex-wrap gap-2">
                 {[...field.value].sort().map((date) => (
-                  <li key={date} className="inline-flex items-center gap-1 rounded-full border bg-card py-1 pr-1 pl-3 text-sm">
+                  <li key={date} className="inline-flex items-center gap-1 rounded-md border bg-card py-1 pr-1 pl-3 text-sm">
                     {formatDate(`${date}T12:00:00+05:30`)}
                     <Button
                       type="button"

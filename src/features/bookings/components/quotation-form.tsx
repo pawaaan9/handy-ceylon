@@ -42,7 +42,7 @@ function LineItemsEditor({ control, idPrefix }: { control: Control<LineItemsValu
     <fieldset className="@container space-y-3">
       <legend className="mb-2 text-sm font-medium text-foreground">Items</legend>
       {fields.map((item, index) => (
-        <div key={item.id} className="grid gap-3 rounded-lg border bg-background p-3 @2xl:grid-cols-[9rem_1fr_5rem_8rem_auto] @2xl:items-start">
+        <div key={item.id} className="grid gap-3 rounded-md border bg-background p-3 @2xl:grid-cols-[9rem_1fr_5rem_8rem_auto] @2xl:items-start">
           <Controller
             control={control}
             name={`lineItems.${index}.kind`}

@@ -45,7 +45,7 @@ export async function BookingPanel({
     <div className="min-w-0 space-y-5">
       <Panel>
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-lg font-semibold text-foreground">
+          <h2 className="text-base font-semibold text-foreground">
             Job status <span className="font-normal text-muted-foreground">· {bookingModeLabels[booking.mode]}</span>
           </h2>
           <BookingStatusBadge status={booking.status} className="px-3 py-1 text-sm" />
@@ -163,7 +163,7 @@ export async function BookingPanel({
         <ol className="space-y-3">
           {booking.history.map((event, i) => (
             <li key={`${event.at}-${i}`} className="flex gap-3 text-sm">
-              <span className="mt-1.5 size-2 shrink-0 rounded-full bg-primary" aria-hidden="true" />
+              <span className="mt-1.5 size-2 shrink-0 rounded-[2px] bg-primary" aria-hidden="true" />
               <div>
                 <p className="font-medium text-foreground">
                   {event.from === event.to ? "Visit time" : bookingStatusLabels[event.to]}{" "}

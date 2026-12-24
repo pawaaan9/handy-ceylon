@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldError, FieldLabel, FieldLegend, FieldSet } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
+import { Radio } from "@/components/ui/radio";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import { AddAddressDialog } from "@/features/addresses/components/address-dialog";
@@ -139,8 +140,8 @@ export function RequestForm(props: Props) {
   if (!isClient) {
     return (
       <div role="status" aria-label="Loading form" className="space-y-4">
-        <div className="h-2 animate-pulse rounded-full bg-muted" />
-        <div className="h-96 animate-pulse rounded-xl bg-muted" />
+        <div className="h-2 animate-pulse rounded-sm bg-muted" />
+        <div className="h-96 animate-pulse rounded-lg bg-muted" />
       </div>
     );
   }
@@ -306,7 +307,7 @@ function RequestFormSteps(props: Props) {
       <ol className="hidden gap-2 sm:flex" aria-label="Progress">
         {steps.map((s, i) => (
           <li key={s.id} className="flex flex-1 flex-col gap-2" aria-current={i === step ? "step" : undefined}>
-            <span className={cn("h-1.5 rounded-full", i <= step ? "bg-primary" : "bg-muted")} aria-hidden="true" />
+            <span className={cn("h-1.5 rounded-sm", i <= step ? "bg-primary" : "bg-muted")} aria-hidden="true" />
             <span
               className={cn(
                 "flex items-center gap-1.5 text-xs font-medium",
@@ -331,7 +332,7 @@ function RequestFormSteps(props: Props) {
         </FormAlert>
       ) : null}
 
-      <section className="rounded-xl border bg-card p-5 sm:p-6" aria-labelledby="request-step-title">
+      <section className="rounded-lg border bg-card p-4 sm:p-5" aria-labelledby="request-step-title">
         <p className="text-sm font-medium text-muted-foreground">
           Step {step + 1} of {steps.length}
         </p>
@@ -922,20 +923,13 @@ function ChoiceCard({
   return (
     <label
       className={cn(
-        "flex cursor-pointer gap-3 rounded-xl border bg-background transition-colors hover:border-primary/40 has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-ring/50",
+        "flex cursor-pointer gap-3 rounded-lg border bg-card transition-colors duration-300 hover:border-primary/40 has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-ring/50",
         compact ? "p-3.5" : "p-4",
         checked && (tone === "urgent" ? "border-urgent bg-urgent-soft" : "border-primary bg-brand-soft"),
         invalid && !checked && "border-destructive/50",
       )}
     >
-      <input
-        ref={inputRef}
-        type="radio"
-        name={name}
-        checked={checked}
-        onChange={onSelect}
-        className={cn("mt-0.5 size-4 shrink-0", tone === "urgent" ? "accent-urgent" : "accent-primary")}
-      />
+      <Radio ref={inputRef} name={name} checked={checked} onChange={onSelect} tone={tone} />
       <span className="min-w-0">
         {eyebrow ? (
           <span
@@ -956,7 +950,7 @@ function ChoiceCard({
 
 function ReviewSection({ title, onEdit, children }: { title: string; onEdit: () => void; children: React.ReactNode }) {
   return (
-    <div className="rounded-lg border p-4">
+    <div className="rounded-md border p-4">
       <div className="flex items-center justify-between gap-3">
         <h3 className="font-semibold text-foreground">{title}</h3>
         <Button type="button" variant="ghost" size="sm" onClick={onEdit} aria-label={`Edit ${title.toLowerCase()}`}>

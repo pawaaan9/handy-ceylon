@@ -110,7 +110,7 @@ export function FormDialog({
             if (changed.current || busy.current) event.preventDefault();
           }}
         >
-          <div className="space-y-1 border-b py-4 pr-12 pl-5 sm:pl-6">
+          <div className="space-y-0.5 border-b py-4 pr-14 pl-5 sm:pl-6">
             <DialogTitle className="break-words">{title}</DialogTitle>
             {description ? (
               <DialogDescription asChild>

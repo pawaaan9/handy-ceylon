@@ -65,7 +65,7 @@ const sourceLabels: Record<DocumentView["source"], string> = { application: "Sen
 export function DocumentList({ documents }: { documents: DocumentView[] }) {
   if (documents.length === 0) return <p className="text-sm text-muted-foreground">No documents attached.</p>;
   return (
-    <ul className="divide-y rounded-lg border">
+    <ul className="divide-y rounded-md border">
       {documents.map((doc) => (
         <li key={doc.href} className="flex items-center gap-3 px-3 py-2.5 text-sm">
           <FileText className="size-4 shrink-0 text-primary" aria-hidden="true" />

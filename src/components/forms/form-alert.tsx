@@ -24,7 +24,7 @@ export function FormAlert({
     <div
       role={tone === "error" ? "alert" : "status"}
       aria-live="polite"
-      className={cn("flex gap-3 rounded-lg border px-3.5 py-3 text-sm", toneClass, className)}
+      className={cn("flex gap-3 rounded-md border px-3.5 py-3 text-sm", toneClass, className)}
     >
       <Icon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
       <div className="min-w-0 space-y-1">

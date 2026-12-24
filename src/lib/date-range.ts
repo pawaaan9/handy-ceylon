@@ -72,6 +72,26 @@ export function customRange(from: string, to: string, today = colomboToday()): D
   return make("custom", from, to);
 }
 
+export type TrendStep = { start: Date; end: Date; label: string };
+
+const shortDay = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "Asia/Colombo" });
+const shortHour = new Intl.DateTimeFormat("en-US", { hour: "numeric", timeZone: "Asia/Colombo" });
+const HOUR = 3_600_000;
+
+/** Cuts a range into at most `most` equal steps of whole days (three-hour steps for a single day), for a chart over time. */
+export function trendSteps(range: Pick<DateRange, "start" | "end">, most = 15): TrendStep[] {
+  const [start, end] = [range.start.getTime(), range.end.getTime()];
+  const days = Math.round((end - start) / (24 * HOUR));
+  const size = days <= 1 ? 3 * HOUR : Math.ceil(days / most) * 24 * HOUR;
+  return Array.from({ length: Math.ceil((end - start) / size) }, (_, i) => {
+    const from = new Date(start + i * size);
+    const to = new Date(Math.min(end, from.getTime() + size));
+    const last = new Date(to.getTime() - 1);
+    const label = days <= 1 ? shortHour.format(from) : size === 24 * HOUR || shortDay.format(from) === shortDay.format(last) ? shortDay.format(from) : `${shortDay.format(from)} – ${shortDay.format(last)}`;
+    return { start: from, end: to, label };
+  });
+}
+
 type Params = Record<string, string | string[] | undefined>;
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v)?.trim() || null;
 

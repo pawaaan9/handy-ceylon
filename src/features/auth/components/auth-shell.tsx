@@ -62,7 +62,7 @@ export function AuthShell({
           <Logo />
           <Link
             href={routes.home}
-            className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm font-medium text-muted-foreground transition-colors hover:border-foreground/20 hover:text-foreground"
+            className="inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-sm font-medium text-muted-foreground transition-colors hover:border-foreground/20 hover:text-foreground"
           >
             <ArrowLeft className="size-4" aria-hidden="true" />
             <span className="hidden sm:inline">Back to home</span>
@@ -72,7 +72,7 @@ export function AuthShell({
 
         <main id="main" className="flex flex-1 justify-center px-5 py-10 sm:px-10 lg:items-center lg:px-14">
           <div className="w-full max-w-[26rem]">
-            <h1 className="text-[2rem] leading-tight font-bold text-foreground">{title}</h1>
+            <h1 className="text-3xl leading-tight font-semibold text-foreground">{title}</h1>
             {description ? <p className="mt-2 leading-relaxed text-muted-foreground">{description}</p> : null}
             <div className="mt-8">{children}</div>
             {footer ? <div className="mt-8 border-t pt-6 text-sm text-muted-foreground">{footer}</div> : null}
@@ -90,8 +90,8 @@ export function AuthShell({
         </footer>
       </div>
 
-      <aside className="relative hidden h-full p-3 lg:order-first lg:block">
-        <div className="relative h-full overflow-hidden rounded-[1.75rem] bg-navy">
+      <aside className="relative hidden h-full lg:order-first lg:block">
+        <div className="relative h-full overflow-hidden border-r bg-navy">
           <Image
             src={photo.src}
             alt={photo.alt}
@@ -103,17 +103,17 @@ export function AuthShell({
           />
           <div aria-hidden="true" className="absolute inset-0 bg-navy/25" />
 
-          <div className="absolute top-6 left-6 inline-flex items-center gap-2 rounded-full bg-white/95 px-3 py-1.5 text-xs font-semibold text-navy">
+          <div className="absolute top-6 left-6 inline-flex items-center gap-2 rounded-md bg-white/95 px-3 py-1.5 text-xs font-semibold text-navy">
             <BadgeCheck className="size-4 text-primary" aria-hidden="true" />
             Verified professionals
           </div>
 
-          <div className="absolute inset-x-6 bottom-6 rounded-2xl bg-navy/90 p-7 text-navy-foreground backdrop-blur-sm xl:p-8">
-            <p className="max-w-md text-2xl leading-snug font-semibold xl:text-[1.7rem]">{panel.title}</p>
+          <div className="absolute inset-x-6 bottom-6 rounded-lg border border-white/10 bg-navy p-6 text-navy-foreground xl:p-7">
+            <p className="max-w-md text-2xl leading-snug font-semibold">{panel.title}</p>
             <ul className="mt-5 grid gap-2.5 text-sm xl:grid-cols-3 xl:gap-4">
               {panel.points.map((point) => (
                 <li key={point} className="flex items-start gap-2 text-white/85">
-                  <span className="mt-0.5 flex size-4.5 shrink-0 items-center justify-center rounded-full bg-primary">
+                  <span className="mt-0.5 flex size-4.5 shrink-0 items-center justify-center rounded-sm bg-primary">
                     <Check className="size-3 text-white" aria-hidden="true" />
                   </span>
                   {point}
@@ -131,11 +131,11 @@ export function AuthShellSkeleton() {
   return (
     <div className="flex min-h-dvh items-center justify-center px-5" role="status" aria-label="Loading">
       <div className="w-full max-w-md space-y-5">
-        <div className="h-9 w-56 animate-pulse rounded bg-muted" />
-        <div className="h-4 w-72 animate-pulse rounded bg-muted" />
-        <div className="h-11 animate-pulse rounded-lg bg-muted" />
-        <div className="h-11 animate-pulse rounded-lg bg-muted" />
-        <div className="h-11 animate-pulse rounded-lg bg-muted" />
+        <div className="h-9 w-56 animate-pulse rounded-sm bg-muted" />
+        <div className="h-4 w-72 animate-pulse rounded-sm bg-muted" />
+        <div className="h-11 animate-pulse rounded-md bg-muted" />
+        <div className="h-11 animate-pulse rounded-md bg-muted" />
+        <div className="h-11 animate-pulse rounded-md bg-muted" />
       </div>
     </div>
   );

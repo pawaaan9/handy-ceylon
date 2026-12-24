@@ -39,20 +39,21 @@ async function Content({ searchParams }: PageProps<"/admin/reviews">) {
       <PageHeader
         title="Reviews"
         description="Take down a review only when it breaks the rules, never because it's critical. Nobody can change what a customer wrote."
-      />
-      <FilterChips
-        label="Filter reviews"
-        basePath="/admin/reviews"
-        params={params}
-        param="status"
-        current={filter}
-        defaultValue="reported"
-        options={[
-          { value: "reported", label: "Reported", count: reported },
-          { value: "published", label: "Published" },
-          { value: "hidden", label: "Taken down" },
-        ]}
-      />
+      >
+        <FilterChips
+          label="Filter reviews"
+          basePath="/admin/reviews"
+          params={params}
+          param="status"
+          current={filter}
+          defaultValue="reported"
+          options={[
+            { value: "reported", label: "Reported", count: reported },
+            { value: "published", label: "Published" },
+            { value: "hidden", label: "Taken down" },
+          ]}
+        />
+      </PageHeader>
       {result === null ? (
         <SectionError>We couldn&apos;t load reviews. Refresh the page to try again.</SectionError>
       ) : (

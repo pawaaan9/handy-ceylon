@@ -62,7 +62,7 @@ export function VerifyEmailPanel({ email, next }: { email: string; next: string 
 
   return (
     <div className="space-y-5">
-      <div className="flex gap-3 rounded-lg border bg-muted/50 p-4 text-sm">
+      <div className="flex gap-3 rounded-md border bg-muted/50 p-4 text-sm">
         <MailCheck className="mt-0.5 size-5 shrink-0 text-primary" aria-hidden="true" />
         <p className="leading-relaxed text-muted-foreground">
           We sent a verification link to <strong className="text-foreground">{email}</strong>. Open

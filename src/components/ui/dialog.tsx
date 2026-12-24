@@ -50,7 +50,10 @@ function DialogContent({
       <DialogPrimitive.Content
         data-slot="dialog-content"
         className={cn(
-          "fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100dvh-1.5rem)] w-[calc(100%-1.5rem)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-xl bg-popover text-popover-foreground shadow-lg ring-1 ring-foreground/10 duration-100 outline-none data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
+          // A sheet that rises from the bottom on phones, a centred box on larger screens.
+          "fixed z-50 flex flex-col overflow-hidden border bg-popover text-sm text-popover-foreground shadow-lg outline-none data-open:animate-in data-closed:animate-out",
+          "max-sm:inset-x-0 max-sm:bottom-0 max-sm:max-h-[92dvh] max-sm:rounded-t-lg max-sm:duration-200 max-sm:data-open:slide-in-from-bottom max-sm:data-closed:slide-out-to-bottom",
+          "sm:top-1/2 sm:left-1/2 sm:max-h-[calc(100dvh-1.5rem)] sm:w-[calc(100%-1.5rem)] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-lg sm:duration-100 sm:data-open:fade-in-0 sm:data-open:zoom-in-95 sm:data-closed:fade-out-0 sm:data-closed:zoom-out-95",
           className
         )}
         {...props}
@@ -58,8 +61,8 @@ function DialogContent({
         {children}
         <DialogClose asChild>
           <Button
-            variant="ghost"
-            className="absolute top-3 right-3"
+            variant="outline"
+            className="absolute top-3 right-4 text-muted-foreground"
             size="icon-sm"
           >
             <XIcon />
@@ -78,7 +81,7 @@ function DialogTitle({
   return (
     <DialogPrimitive.Title
       data-slot="dialog-title"
-      className={cn("font-heading text-lg font-semibold text-foreground", className)}
+      className={cn("font-heading text-base font-semibold text-foreground", className)}
       {...props}
     />
   )

@@ -52,7 +52,7 @@ export async function CompletionPanel({
       >
         <div className="space-y-5">
           {allowed.answerCompletionId ? (
-            <div className="space-y-4 rounded-lg border border-urgent/30 bg-urgent-soft p-4">
+            <div className="space-y-4 rounded-md border border-urgent/30 bg-urgent-soft p-4">
               <div>
                 <p className="font-semibold text-foreground">{disputed ? "Has the problem been sorted out?" : "Is the job finished?"}</p>
                 <p className="mt-1 text-sm text-muted-foreground">
@@ -183,7 +183,7 @@ function CompletionItem({ completion: c }: { completion: CompletionView }) {
           {c.number > 1 ? `Request ${c.number}` : "Completion request"}
           <span className="font-normal text-muted-foreground"> · {formatDateTime(new Date(c.requestedAt))}</span>
         </p>
-        <span className={cn("rounded-full px-2.5 py-0.5 text-xs font-semibold", tones[c.status])}>{completionStatusLabels[c.status]}</span>
+        <span className={cn("rounded-sm px-2.5 py-0.5 text-xs font-semibold", tones[c.status])}>{completionStatusLabels[c.status]}</span>
       </div>
       <p className="break-words whitespace-pre-line text-foreground">{c.notes}</p>
       <p className="text-muted-foreground">Agreed price at the time: {formatLkr(c.agreedTotalLkr)}</p>

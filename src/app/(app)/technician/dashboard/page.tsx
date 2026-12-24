@@ -9,21 +9,28 @@ import {
   Hammer,
   Inbox,
   Settings,
+  Star,
   UserRound,
 } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 
-import { ActionTile, SectionTitle, StatTile, WelcomeBanner } from "@/components/app-shell/dashboard-kit";
+import { ActionTile, DashboardHero, MoreLink, Pipeline, SectionTitle } from "@/components/app-shell/dashboard-kit";
 import { PageSkeleton } from "@/components/app-shell/page-header";
 import { VerificationBanner } from "@/components/app-shell/verification-banner";
 import { FormAlert } from "@/components/forms/form-alert";
+import { CeylonScene } from "@/components/illustrations/ceylon-scene";
+import { Button } from "@/components/ui/button";
 import { requireRole } from "@/features/auth/server/dal";
-import { BookingStatusBadge, formatVisitSlot } from "@/features/bookings/components/booking-display";
+import { BookingStatusBadge, bookingStage, formatVisitSlot } from "@/features/bookings/components/booking-display";
+import { ModeTile } from "@/features/bookings/components/mode-tile";
 import { AvailabilityToggle } from "@/features/bookings/components/technician-request-actions";
 import { bookingModeLabels, quotationStatusLabels, type QuotationStatus } from "@/features/bookings/types";
 import type { BookingSummaryView } from "@/features/bookings/views";
+import { timeSlotLabels, timeSlots } from "@/features/requests/types";
+import { weekdayOf } from "@/features/technicians/availability";
+import { weekdayLabels, type Weekday } from "@/features/technicians/types";
 import {
   CompletionCard,
   EmptyState,
@@ -31,11 +38,15 @@ import {
   VerificationPanel,
 } from "@/features/technicians/components/workspace-ui";
 import { getWorkspaceOverview, type QuotationActivityView } from "@/features/technicians/server/overview";
-import { getTechnicianProfileView } from "@/features/technicians/server/workspace";
+import { getTechnicianProfileView, type UpcomingVisitView } from "@/features/technicians/server/workspace";
+import { addDays, colomboToday, partOfDay } from "@/lib/dates";
 import { formatDateTime, formatLkr } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Technician dashboard" };
+
+const greetings = { morning: "Good morning", afternoon: "Good afternoon", evening: "Good evening", night: "Good evening" } as const;
+const shortWeekday = (date: string) => weekdayLabels[weekdayOf(date)].slice(0, 3);
 
 export default function TechnicianDashboardPage() {
   return (
@@ -74,27 +85,54 @@ async function TechnicianDashboardPageContent() {
     (quotations.ok ? quotations.data.awaiting.length : 0) +
     (jobs.ok ? jobs.data.awaitingDecision.filter((j) => j.status === "awaiting_customer_approval").length : 0);
 
-  return (
-    <div className="space-y-8">
-      <WelcomeBanner
-        tone="navy"
-        photo="technicianToolBelt"
-        eyebrow="Technician dashboard"
-        title={`Welcome, ${user.displayName.split(" ")[0]}`}
-        description={
-          active
-            ? "Your technician account is verified. Here's what needs your attention today."
-            : "Your technician account is suspended. Jobs are paused until Handy Ceylon reinstates it."
-        }
-      />
-      {!user.emailVerified ? <VerificationBanner email={user.email} /> : null}
-      {!active ? (
-        <VerificationPanel status={profile.verificationStatus} approvedAt={profile.approvedAt} suspension={profile.suspension} />
-      ) : null}
+  const time = partOfDay();
+  const nextVisit = upcomingVisits.ok ? upcomingVisits.data[0] : undefined;
+  const current = jobs.ok ? (jobs.data.activeWork[0] ?? jobs.data.awaitingDecision[0] ?? jobs.data.assigned[0]) : undefined;
+  const stage = current ? bookingStage(current) : null;
 
-      <div className={cn("grid gap-5", profile.completion.percent < 100 && "lg:grid-cols-[1.3fr_1fr]")}>
-        <section className="rounded-2xl border bg-card p-5">
-          <h2 className="font-semibold text-foreground">Availability</h2>
+  return (
+    <div className="space-y-5">
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-3">
+        <DashboardHero
+          className="xl:col-span-2"
+          tone="navy"
+          eyebrow="Technician dashboard"
+          title={`${greetings[time]}, ${user.displayName.split(" ")[0]}`}
+          description={
+            !active
+              ? "Your technician account is suspended. Jobs are paused until Handy Ceylon reinstates it."
+              : stage && current
+                ? `“${current.title}” is at “${stage.label}”.`
+                : "Your account is verified and ready for the next job."
+          }
+          art={<CeylonScene scene="work" time={time} progress={stage ? stage.index / (stage.count - 1) : null} />}
+          actions={
+            current ? (
+              <Button asChild variant="urgent" size="lg">
+                <Link href={`/technician/jobs/${current.id}`}>
+                  Open this job
+                  <ArrowRight data-icon="inline-end" aria-hidden="true" />
+                </Link>
+              </Button>
+            ) : (
+              <Button asChild variant="urgent" size="lg">
+                <Link href="/technician/requests">
+                  <Inbox data-icon="inline-start" aria-hidden="true" />
+                  See job requests
+                </Link>
+              </Button>
+            )
+          }
+          stats={[
+            { icon: Star, tone: "sand", label: "Rating", value: profile.ratingCount > 0 ? `${profile.ratingAverage.toFixed(1)} (${profile.ratingCount})` : "None yet", href: "/technician/reviews" },
+            { icon: CircleCheckBig, tone: "leaf", label: "Completed", value: profile.completedJobs, href: "/technician/jobs?status=completed" },
+            { icon: CalendarDays, tone: "primary", label: "Visits", value: upcomingVisits.ok ? upcomingVisits.data.length : "—", href: "/technician/calendar" },
+            { icon: Bell, tone: "urgent", label: "Unread", value: notifications.ok ? notifications.data.unread : "—", href: "/technician/notifications" },
+          ]}
+        />
+
+        <section className="flex flex-col rounded-lg border bg-card p-4 sm:p-5">
+          <h2 className="text-base font-semibold text-foreground">Urgent jobs</h2>
           <div className="mt-3">
             {active ? (
               <AvailabilityToggle availability={profile.availability} />
@@ -102,26 +140,65 @@ async function TechnicianDashboardPageContent() {
               <p className="text-sm text-muted-foreground">You&apos;re offline while your account is suspended.</p>
             )}
           </div>
-          <p className="mt-3 text-sm text-muted-foreground">
-            Online means you can take Get Help Now jobs right now. Visit times follow your{" "}
-            <Link href="/technician/calendar" className="font-medium text-primary hover:underline">
-              working days and hours
-            </Link>
-            .
-          </p>
+          <p className="mt-2 text-sm text-muted-foreground">Online means you can take Get Help Now jobs right now.</p>
+          <div className="mt-auto pt-5">
+            <h3 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">Next visit</h3>
+            {nextVisit ? (
+              <Link
+                href={`/technician/jobs/${nextVisit.bookingId}`}
+                className="group mt-2 flex items-stretch overflow-hidden rounded-md border transition-colors outline-none hover:border-primary/50 focus-visible:ring-3 focus-visible:ring-ring/50"
+              >
+                <span className="flex w-16 shrink-0 flex-col items-center justify-center bg-primary py-2.5 text-white">
+                  <span className="text-xs font-medium">{shortWeekday(nextVisit.date)}</span>
+                  <span className="text-xl leading-6 font-semibold tabular-nums">{Number(nextVisit.date.slice(8))}</span>
+                </span>
+                <span className="min-w-0 flex-1 border-l-2 border-dashed px-3 py-2.5">
+                  <span className="block truncate font-medium text-foreground">{nextVisit.title}</span>
+                  <span className="block truncate text-sm text-muted-foreground">
+                    {timeSlotLabels[nextVisit.timeSlot]} · {nextVisit.city}
+                  </span>
+                </span>
+              </Link>
+            ) : (
+              <p className="mt-2 rounded-md border border-dashed px-3 py-3 text-sm text-muted-foreground">
+                {upcomingVisits.ok ? "No visits booked yet." : "Your visits couldn't load. Refresh to try again."}
+              </p>
+            )}
+          </div>
+        </section>
+      </div>
+
+      {!user.emailVerified ? <VerificationBanner email={user.email} /> : null}
+      {!active ? (
+        <VerificationPanel status={profile.verificationStatus} approvedAt={profile.approvedAt} suspension={profile.suspension} />
+      ) : null}
+
+      <Pipeline
+        label="Your work, step by step"
+        steps={[
+          { icon: Inbox, label: "Requests for you", count: requests.ok ? openRequests.length : null, href: "/technician/requests", tone: "urgent" },
+          { icon: FileClock, label: "Waiting on customers", count: awaitingCount, href: "/technician/jobs" },
+          { icon: CalendarDays, label: "Assigned to you", count: jobs.ok ? jobs.data.assigned.length : null, href: "/technician/jobs" },
+          { icon: Hammer, label: "Work under way", count: jobs.ok ? jobs.data.activeWork.length : null, href: "/technician/jobs" },
+          { icon: CircleCheckBig, label: "Completed", count: profile.completedJobs, href: "/technician/jobs?status=completed", tone: "navy" },
+        ]}
+      />
+
+      <div className={cn("grid gap-5", profile.completion.percent < 100 && "xl:grid-cols-[1.9fr_1fr]", "grid-cols-1")}>
+        <section className="flex min-w-0 flex-col rounded-lg border bg-card p-4 sm:p-5">
+          <SectionTitle action={<MoreLink href="/technician/calendar">Calendar</MoreLink>}>Your next seven days</SectionTitle>
+          {upcomingVisits.ok ? (
+            <WeekStrip visits={upcomingVisits.data} workingDays={profile.workingDays} daysOff={profile.unavailableDates} />
+          ) : (
+            <div className="mt-4">
+              <SectionError />
+            </div>
+          )}
         </section>
         {profile.completion.percent < 100 ? <CompletionCard {...profile.completion} /> : null}
       </div>
 
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
-        <StatTile label="Open requests for you" value={requests.ok ? openRequests.length : "—"} tone="urgent" />
-        <StatTile label="Upcoming visits" value={upcomingVisits.ok ? upcomingVisits.data.length : "—"} tone="primary" />
-        <StatTile label="Waiting on customers" value={awaitingCount} tone="sand" />
-        <StatTile label="Active work" value={jobs.ok ? jobs.data.activeWork.length : "—"} tone="leaf" />
-        <StatTile label="Completed jobs" value={profile.completedJobs} tone="navy" />
-      </div>
-
-      <div className="grid gap-5 lg:grid-cols-2">
+      <div className="gap-5 space-y-5 lg:columns-2">
         <DashboardSection
           title="Incoming requests"
           href="/technician/requests"
@@ -144,9 +221,10 @@ async function TechnicianDashboardPageContent() {
                 <li key={r.id}>
                   <Link
                     href={r.mode === "urgent" ? "/technician/requests?type=urgent" : `/technician/requests/${r.id}`}
-                    className="flex items-start justify-between gap-3 rounded-md py-3 hover:bg-muted/40 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+                    className="flex items-start justify-between gap-x-3 gap-y-1.5 rounded-md py-3 hover:bg-muted/40 max-sm:flex-wrap focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
                   >
-                    <span className="min-w-0">
+                    <ModeTile mode={r.mode} />
+                    <span className="min-w-0 flex-1">
                       <span className="block truncate font-medium text-foreground">{r.title}</span>
                       <span className="block text-sm text-muted-foreground">
                         {r.serviceName} · {r.city}, {r.district}
@@ -154,7 +232,7 @@ async function TechnicianDashboardPageContent() {
                     </span>
                     <span
                       className={cn(
-                        "shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold",
+                        "shrink-0 rounded-sm px-2.5 py-0.5 text-xs font-semibold",
                         r.mode === "urgent" ? "bg-urgent-soft text-urgent" : "bg-brand-soft text-primary",
                       )}
                     >
@@ -182,7 +260,7 @@ async function TechnicianDashboardPageContent() {
                     <li key={`${v.date}_${v.timeSlot}`}>
                       <Link
                         href={`/technician/jobs/${v.bookingId}`}
-                        className="flex items-start gap-3 rounded-lg border p-3 hover:border-primary/40 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+                        className="flex items-start gap-3 rounded-md border p-3 hover:border-primary/40 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
                       >
                         <CalendarDays className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
                         <span className="min-w-0">
@@ -287,9 +365,6 @@ async function TechnicianDashboardPageContent() {
             </div>
           )}
         </DashboardSection>
-      </div>
-
-      <div className="grid gap-5 lg:grid-cols-[1.2fr_1fr]">
         <DashboardSection
           title={notifications.ok && notifications.data.unread > 0 ? `Notifications (${notifications.data.unread} unread)` : "Notifications"}
           href="/technician/notifications"
@@ -307,7 +382,7 @@ async function TechnicianDashboardPageContent() {
                 <li key={n.id} className="py-3">
                   <Link href={n.link ?? "/technician/notifications"} className="group block">
                     <span className="flex items-center gap-2">
-                      {!n.read ? <span className="size-2 shrink-0 rounded-full bg-urgent" aria-label="Unread" /> : null}
+                      {!n.read ? <span className="size-2 shrink-0 rounded-[2px] bg-urgent" aria-label="Unread" /> : null}
                       <span className="font-medium text-foreground group-hover:underline">{n.title}</span>
                     </span>
                     <span className="mt-0.5 block text-xs text-muted-foreground">{formatDateTime(new Date(n.createdAt))}</span>
@@ -317,13 +392,64 @@ async function TechnicianDashboardPageContent() {
             </ul>
           )}
         </DashboardSection>
-        <div className="grid gap-4 sm:grid-cols-3 lg:grid-cols-1">
+        <div className="grid break-inside-avoid gap-3">
           <ActionTile href="/technician/profile" icon={UserRound} tone="primary" title="Profile and services" description="Bio, services, districts, credentials and documents." />
           <ActionTile href="/technician/calendar" icon={CalendarDays} tone="leaf" title="Calendar and availability" description="Working days, hours, days off and booked visits." />
           <ActionTile href="/technician/settings" icon={Settings} tone="sand" title="Account settings" description="Email, sign-in and account status." />
         </div>
       </div>
     </div>
+  );
+}
+
+/** The coming week as seven boxes, each with its morning, afternoon and evening. */
+function WeekStrip({ visits, workingDays, daysOff }: { visits: UpcomingVisitView[]; workingDays: Weekday[]; daysOff: string[] }) {
+  const today = colomboToday();
+  return (
+    <>
+      <ol className="mt-4 grid flex-1 grid-cols-7 gap-1.5 sm:gap-2">
+        {Array.from({ length: 7 }, (_, i) => addDays(today, i)).map((date, i) => {
+          const off = daysOff.includes(date) || (workingDays.length > 0 && !workingDays.includes(weekdayOf(date)));
+          const booked = visits.filter((v) => v.date === date);
+          return (
+            <li
+              key={date}
+              className={cn("anim-rise flex flex-col items-center rounded-md border px-1 pt-2.5 pb-2", off ? "bg-muted" : "bg-card", i === 0 && "border-primary ring-1 ring-primary")}
+              style={{ animationDelay: `${i * 45}ms` }}
+            >
+              <span className="text-xs font-medium text-muted-foreground">{shortWeekday(date)}</span>
+              <span className="text-lg font-semibold text-foreground tabular-nums">{Number(date.slice(8))}</span>
+              <span className="mt-2 grid w-full max-w-16 flex-1 gap-1" aria-hidden="true">
+                {timeSlots.map((slot) => (
+                  <span key={slot} className={cn("min-h-2.5 rounded-[3px]", booked.some((v) => v.timeSlot === slot) ? "bg-urgent" : off ? "bg-border" : "bg-brand-soft")} />
+                ))}
+              </span>
+              <span className="mt-2 text-center text-xs leading-4 text-muted-foreground">
+                {booked.length > 0 ? (
+                  <span className="font-semibold text-urgent">
+                    {booked.length}
+                    <span className="max-sm:sr-only"> visit{booked.length === 1 ? "" : "s"}</span>
+                  </span>
+                ) : off ? (
+                  "Off"
+                ) : (
+                  "Free"
+                )}
+              </span>
+            </li>
+          );
+        })}
+      </ol>
+      <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-xs text-muted-foreground">
+        <li>Each day: morning, afternoon, evening.</li>
+        <li className="flex items-center gap-1.5">
+          <span className="h-2 w-4 rounded-[2px] bg-urgent" aria-hidden="true" /> Booked
+        </li>
+        <li className="flex items-center gap-1.5">
+          <span className="h-2 w-4 rounded-[2px] border border-primary/30 bg-brand-soft" aria-hidden="true" /> Free
+        </li>
+      </ul>
+    </>
   );
 }
 
@@ -339,17 +465,8 @@ function DashboardSection({
   children: React.ReactNode;
 }) {
   return (
-    <section className="rounded-2xl border bg-card p-5 sm:p-6">
-      <SectionTitle
-        action={
-          <Link href={href} className="inline-flex shrink-0 items-center gap-1 text-sm font-medium text-primary hover:underline">
-            {linkLabel}
-            <ArrowRight className="size-4" aria-hidden="true" />
-          </Link>
-        }
-      >
-        {title}
-      </SectionTitle>
+    <section className="break-inside-avoid rounded-lg border bg-card p-4 sm:p-5">
+      <SectionTitle action={<MoreLink href={href}>{linkLabel}</MoreLink>}>{title}</SectionTitle>
       <div className="mt-4">{children}</div>
     </section>
   );
@@ -363,7 +480,7 @@ function JobList({ jobs }: { jobs: BookingSummaryView[] }) {
         <li key={j.id}>
           <Link
             href={`/technician/jobs/${j.id}`}
-            className="flex items-start justify-between gap-3 rounded-md py-3 hover:bg-muted/40 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+            className="flex items-start justify-between gap-x-3 gap-y-1.5 rounded-md py-3 hover:bg-muted/40 max-sm:flex-wrap focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
           >
             <span className="min-w-0">
               <span className="block truncate font-medium text-foreground">{j.title}</span>
@@ -385,13 +502,13 @@ function ActivityRow({ href, title, detail, badge }: { href: string; title: stri
     <li>
       <Link
         href={href}
-        className="flex items-start justify-between gap-3 rounded-md py-3 hover:bg-muted/40 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+        className="flex items-start justify-between gap-x-3 gap-y-1.5 rounded-md py-3 hover:bg-muted/40 max-sm:flex-wrap focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
       >
         <span className="min-w-0">
           <span className="block truncate font-medium text-foreground">{title}</span>
           <span className="block text-sm text-muted-foreground">{detail}</span>
         </span>
-        <span className="shrink-0 rounded-full bg-sand px-2.5 py-0.5 text-xs font-semibold text-urgent">{badge}</span>
+        <span className="shrink-0 rounded-sm bg-sand px-2.5 py-0.5 text-xs font-semibold text-urgent">{badge}</span>
       </Link>
     </li>
   );
@@ -411,7 +528,7 @@ function DecisionRow({ quotation: q }: { quotation: QuotationActivityView }) {
     <li>
       <Link
         href={q.bookingId ? `/technician/jobs/${q.bookingId}` : `/technician/requests/${q.requestId}`}
-        className="flex items-start justify-between gap-3 rounded-md py-3 hover:bg-muted/40 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+        className="flex items-start justify-between gap-x-3 gap-y-1.5 rounded-md py-3 hover:bg-muted/40 max-sm:flex-wrap focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
       >
         <span className="flex min-w-0 gap-2">
           <Icon className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
@@ -422,7 +539,7 @@ function DecisionRow({ quotation: q }: { quotation: QuotationActivityView }) {
             </span>
           </span>
         </span>
-        <span className={cn("shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold", decisionTones[q.status] ?? "bg-muted")}>
+        <span className={cn("shrink-0 rounded-sm px-2.5 py-0.5 text-xs font-semibold", decisionTones[q.status] ?? "bg-muted")}>
           {quotationStatusLabels[q.status]}
         </span>
       </Link>

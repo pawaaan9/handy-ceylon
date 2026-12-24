@@ -154,7 +154,7 @@ export function AttachmentUploader({
             const isVideo = attachmentKind(a.contentType) === "video";
             const preview = previews[a.storagePath];
             return (
-              <li key={a.storagePath} className="flex items-center gap-3 rounded-lg border bg-card p-2.5">
+              <li key={a.storagePath} className="flex items-center gap-3 rounded-md border bg-card p-2.5">
                 <span className="relative flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-md bg-muted text-muted-foreground">
                   {preview ? (
                     // Local object URL of the file just uploaded; not optimisable by next/image.
@@ -185,14 +185,14 @@ export function AttachmentUploader({
             );
           })}
           {uploads.map((u) => (
-            <li key={u.id} className="flex items-center gap-3 rounded-lg border border-dashed bg-card p-2.5">
+            <li key={u.id} className="flex items-center gap-3 rounded-md border border-dashed bg-card p-2.5">
               <span className="flex size-12 shrink-0 items-center justify-center rounded-md bg-muted">
                 <Spinner aria-hidden="true" />
               </span>
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm font-medium text-foreground">{u.name}</span>
                 <span
-                  className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-muted"
+                  className="mt-1.5 block h-1.5 overflow-hidden rounded-sm bg-muted"
                   role="progressbar"
                   aria-label={`Uploading ${u.name}`}
                   aria-valuemin={0}

@@ -8,7 +8,6 @@ import { Controller, useForm } from "react-hook-form";
 import { FormAlert } from "@/components/forms/form-alert";
 import { FormDialogFooter, useFormDialog } from "@/components/forms/form-dialog";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import {
   Field,
   FieldDescription,
@@ -20,6 +19,7 @@ import {
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
+import { SwitchRow } from "@/components/ui/switch";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import { sriLankaDistricts } from "@/features/bookings/schemas";
@@ -204,16 +204,12 @@ export function AddressForm(props: Props) {
           control={form.control}
           name="makeDefault"
           render={({ field }) => (
-            <Field orientation="horizontal">
-              <Checkbox
-                id="makeDefault"
-                checked={field.value}
-                onCheckedChange={(checked) => field.onChange(checked === true)}
-              />
-              <FieldLabel htmlFor="makeDefault" className="font-normal">
-                Use as my default address
-              </FieldLabel>
-            </Field>
+            <SwitchRow
+              id="makeDefault"
+              label="Use as my default address"
+              checked={field.value}
+              onChange={(event) => field.onChange(event.target.checked)}
+            />
           )}
         />
       )}

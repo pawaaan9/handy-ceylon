@@ -7,7 +7,7 @@ import { Controller, useForm, useWatch } from "react-hook-form";
 
 import { FormAlert } from "@/components/forms/form-alert";
 import { SubmitButton } from "@/components/forms/submit-button";
-import { Checkbox } from "@/components/ui/checkbox";
+import { CheckTile } from "@/components/ui/checkbox";
 import {
   Field,
   FieldDescription,
@@ -188,18 +188,11 @@ export function TechnicianApplicationForm({
             render={({ field, fieldState }) => (
               <FieldSet data-invalid={fieldState.invalid}>
                 <FieldLegend variant="label">Services you offer</FieldLegend>
-                <div className="grid gap-x-4 gap-y-3 sm:grid-cols-2">
+                <div className="grid gap-2 sm:grid-cols-2">
                   {categories.map((category) => (
-                    <Field key={category.id} orientation="horizontal">
-                      <Checkbox
-                        id={`category-${category.id}`}
-                        checked={field.value.includes(category.id)}
-                        onCheckedChange={() => field.onChange(toggle(field.value, category.id))}
-                      />
-                      <FieldLabel htmlFor={`category-${category.id}`} className="font-normal">
-                        {category.name}
-                      </FieldLabel>
-                    </Field>
+                    <CheckTile key={category.id} id={`category-${category.id}`} checked={field.value.includes(category.id)} onCheckedChange={() => field.onChange(toggle(field.value, category.id))}>
+                      {category.name}
+                    </CheckTile>
                   ))}
                 </div>
                 <FieldError errors={[fieldState.error]} />
@@ -290,18 +283,11 @@ export function TechnicianApplicationForm({
             render={({ field, fieldState }) => (
               <FieldSet data-invalid={fieldState.invalid}>
                 <FieldLegend variant="label">Districts you can travel to</FieldLegend>
-                <div className="grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-3 lg:grid-cols-4">
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
                   {sriLankaDistricts.map((d) => (
-                    <Field key={d} orientation="horizontal">
-                      <Checkbox
-                        id={`area-${d}`}
-                        checked={field.value.includes(d)}
-                        onCheckedChange={() => field.onChange(toggle(field.value, d))}
-                      />
-                      <FieldLabel htmlFor={`area-${d}`} className="font-normal">
-                        {d}
-                      </FieldLabel>
-                    </Field>
+                    <CheckTile key={d} id={`area-${d}`} checked={field.value.includes(d)} onCheckedChange={() => field.onChange(toggle(field.value, d))}>
+                      {d}
+                    </CheckTile>
                   ))}
                 </div>
                 <FieldError errors={[fieldState.error]} />

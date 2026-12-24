@@ -22,8 +22,8 @@ export function SidebarAccount({ account, tone }: { account: SidebarAccountInfo;
   const [confirming, setConfirming] = useState(false);
   const dark = tone === "dark";
   return (
-    <div className={cn("space-y-3 border-t p-3", dark ? "border-white/10" : "border-border")}>
-      <div className="flex items-center gap-3 px-1">
+    <div className={cn("m-3 space-y-2.5 rounded-md border p-2.5", dark ? "border-white/10 bg-white/[0.05]" : "bg-muted/50")}>
+      <div className="flex items-center gap-2.5">
         <Avatar className="size-9">
           {account.photoURL ? <AvatarImage src={account.photoURL} alt="" className="object-cover" /> : null}
           <AvatarFallback className="bg-brand-soft text-xs font-semibold text-primary">
@@ -35,7 +35,7 @@ export function SidebarAccount({ account, tone }: { account: SidebarAccountInfo;
             {account.name || "Your account"}
           </p>
           <p className={cn("truncate text-xs", dark ? "text-white/60" : "text-muted-foreground")}>{account.contact}</p>
-          <p className="text-[11px] font-semibold tracking-wide text-urgent uppercase">{account.roleLabel}</p>
+          <p className={cn("text-[11px] font-semibold tracking-wide uppercase", dark ? "text-sand-strong" : "text-urgent")}>{account.roleLabel}</p>
         </div>
       </div>
       <Button

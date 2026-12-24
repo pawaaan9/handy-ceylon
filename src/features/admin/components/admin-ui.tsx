@@ -1,8 +1,10 @@
 import { Inbox } from "lucide-react";
 import Link from "next/link";
 
-import { cn } from "@/lib/utils";
+import { EmptyState } from "@/components/app-shell/states";
 import { TableScroll } from "@/components/ui/table-scroll";
+import { formatDateTime } from "@/lib/format";
+import { cn } from "@/lib/utils";
 
 /** Filter chips that link to `?{param}=value` on the same page. */
 export function FilterTabs({
@@ -19,23 +21,23 @@ export function FilterTabs({
   options: { value: string; label: string; count?: number }[];
 }) {
   return (
-    <nav aria-label={label} className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1">
+    <nav aria-label={label} className="-mx-1 overflow-x-auto px-1">
+      <div className="inline-flex gap-0.5 rounded-md border bg-card p-0.5">
       {options.map((o) => (
         <Link
           key={o.value}
           href={o.value === "all" ? basePath : `${basePath}?${param}=${o.value}`}
           aria-current={o.value === current ? "page" : undefined}
           className={cn(
-            "shrink-0 rounded-full border px-3.5 py-1.5 text-sm font-medium transition-colors",
-            o.value === current
-              ? "border-primary bg-primary text-primary-foreground"
-              : "bg-card text-muted-foreground hover:text-foreground",
+            "flex h-8 shrink-0 items-center rounded-sm px-3 text-sm font-medium whitespace-nowrap transition-colors",
+            o.value === current ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground",
           )}
         >
           {o.label}
           {o.count !== undefined ? <span className="ml-1.5 tabular-nums">{o.count}</span> : null}
         </Link>
       ))}
+      </div>
     </nav>
   );
 }
@@ -60,23 +62,19 @@ export function AdminTable({
 }) {
   if (rows.length === 0) {
     return (
-      <div className="flex flex-col items-center rounded-xl border border-dashed bg-card px-6 py-16 text-center">
-        <span className="flex size-12 items-center justify-center rounded-full bg-brand-soft text-primary">
-          <Inbox className="size-6" aria-hidden="true" />
-        </span>
-        <p className="mt-4 font-semibold text-foreground">{empty.title}</p>
-        <p className="mt-1 max-w-sm text-sm text-muted-foreground">{empty.description}</p>
-      </div>
+      <EmptyState icon={Inbox} title={empty.title} className="py-14">
+        {empty.description}
+      </EmptyState>
     );
   }
   return (
-    <TableScroll label={caption} className="rounded-xl border bg-card">
+    <TableScroll label={caption} className="rounded-lg border bg-card">
       <table className="w-full min-w-[44rem] text-left text-sm">
         <caption className="sr-only">{caption}</caption>
         <thead className="border-b bg-muted/40 text-xs text-muted-foreground">
           <tr>
             {columns.map((c) => (
-              <th key={c.label} scope="col" className={cn("px-4 py-3 font-medium", c.className)}>
+              <th key={c.label} scope="col" className={cn("px-3 py-3 font-medium first:pl-4 last:pr-4", c.className)}>
                 {c.label}
               </th>
             ))}
@@ -86,7 +84,7 @@ export function AdminTable({
           {rows.map((row) => (
             <tr key={row.key} className={cn("align-top", row.href && "transition-colors hover:bg-muted/40")}>
               {row.cells.map((cell, i) => (
-                <td key={i} className={cn("px-4 py-3", columns[i]?.className)}>
+                <td key={i} className={cn("px-3 py-3 first:pl-4 last:pr-4", columns[i]?.className)}>
                   {i === 0 && row.href ? (
                     <Link href={row.href} className="font-medium text-foreground hover:text-primary hover:underline">
                       {cell}
@@ -114,7 +112,7 @@ const pillTones = {
 
 export function Pill({ tone, children }: { tone: keyof typeof pillTones; children: React.ReactNode }) {
   return (
-    <span className={cn("inline-flex shrink-0 items-center rounded-full px-2.5 py-0.5 text-xs font-semibold", pillTones[tone])}>
+    <span className={cn("inline-flex shrink-0 items-center rounded-sm px-2 py-0.5 text-xs font-semibold whitespace-nowrap", pillTones[tone])}>
       {children}
     </span>
   );
@@ -128,4 +126,11 @@ export function Stack({ main, sub }: { main: React.ReactNode; sub?: React.ReactN
       {sub ? <div className="mt-0.5 text-xs text-muted-foreground">{sub}</div> : null}
     </div>
   );
+}
+
+/** A date with its time underneath, so the column stays narrow. */
+export function When({ at }: { at: string | null }) {
+  if (!at) return "—";
+  const [, date, time] = /^(.*), (.*)$/.exec(formatDateTime(new Date(at)))!;
+  return <Stack main={<span className="whitespace-nowrap">{date}</span>} sub={<span className="whitespace-nowrap">{time}</span>} />;
 }

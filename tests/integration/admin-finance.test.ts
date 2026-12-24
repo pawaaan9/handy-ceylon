@@ -6,6 +6,8 @@ import { reportKinds } from "@/features/admin/reports";
 import { listAuditFor } from "@/features/admin/server/audit";
 import { exportReport, findTransactions, getFinanceSummary, listTransactionsPage } from "@/features/admin/server/finance";
 import {
+  getActivityTrend,
+  getAttention,
   getCaseMetrics,
   getCheckoutMetrics,
   getJobMetrics,
@@ -190,6 +192,11 @@ describe("dashboard", () => {
     expect(activity.map((a) => a.at)).toEqual(activity.map((a) => a.at).toSorted().reverse());
     expect(activity.find((a) => a.what === "Job completed")?.href).toBe(`/admin/jobs/${job.bookingId}`);
 
+    const trend = await getActivityTrend(root, range);
+    expect(trend.reduce((n, s) => n + s.requests, 0)).toBe(1);
+    expect(trend.reduce((n, s) => n + s.completed, 0)).toBe(1);
+    expect(await getAttention(root)).toEqual({ applications: 1, cases: 0, refunds: 0, reports: 0, reviews: 0 });
+
     const old = lastYear();
     expect(await getPeopleMetrics(root, old)).toMatchObject({ customers: 1, newCustomers: 0, newTechnicians: 0 });
     expect(await getJobMetrics(root, old)).toMatchObject({ started: 0, completed: 0 });
@@ -227,6 +234,8 @@ describe("dashboard", () => {
       () => getQuotationMetrics(actor, range),
       () => getCheckoutMetrics(actor, range),
       () => getCaseMetrics(actor),
+      () => getActivityTrend(actor, range),
+      () => getAttention(actor),
       () => getRecentActivity(actor),
       () => getFinanceSummary(actor, range),
       () => listTransactionsPage(actor, { range, type: null }, first),

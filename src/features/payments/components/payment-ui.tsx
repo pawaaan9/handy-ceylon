@@ -43,7 +43,7 @@ export const RefundPill = ({ status }: { status: RefundStatus }) => <Pill tone={
 export function EnvironmentNotice({ environment }: { environment: PaymentEnvironment }) {
   if (environment === "live") return null;
   return (
-    <p role="note" className="flex gap-2 rounded-lg border border-dashed border-urgent/50 bg-urgent-soft px-3 py-2.5 text-sm text-foreground">
+    <p role="note" className="flex gap-2 rounded-md border border-dashed border-urgent/50 bg-urgent-soft px-3 py-2.5 text-sm text-foreground">
       <FlaskConical className="mt-0.5 size-4 shrink-0 text-urgent" aria-hidden="true" />
       <span>
         <span className="font-semibold">{environment === "sandbox" ? "PayHere sandbox." : "Test mode."}</span> Online payments here are

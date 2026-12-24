@@ -44,15 +44,16 @@ async function Content({ searchParams }: PageProps<"/customer/bookings">) {
       <PageHeader
         title="My bookings"
         description="Jobs a technician has taken on for you, most recently updated first."
-      />
-      <FilterChips
-        label="Filter bookings"
-        basePath="/customer/bookings"
-        params={params}
-        param="status"
-        current={group}
-        options={bookingGroups.map((g) => ({ value: g, label: groupLabels[g] }))}
-      />
+      >
+        <FilterChips
+          label="Filter bookings"
+          basePath="/customer/bookings"
+          params={params}
+          param="status"
+          current={group}
+          options={bookingGroups.map((g) => ({ value: g, label: groupLabels[g] }))}
+        />
+      </PageHeader>
       {result === null ? (
         <SectionError>We couldn&apos;t load your bookings. Refresh the page to try again.</SectionError>
       ) : result.items.length === 0 ? (

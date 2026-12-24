@@ -15,7 +15,7 @@ export function FinalCta() {
         <div className="relative grid items-center gap-8 overflow-hidden rounded-[2rem] bg-primary px-7 py-12 text-primary-foreground sm:px-12 lg:grid-cols-[1.2fr_1fr]">
           <LinePattern className="text-white/[0.07]" />
           <div className="relative">
-            <h2 id="final-cta-title" className="text-3xl font-bold sm:text-4xl">
+            <h2 id="final-cta-title" className="text-3xl font-semibold sm:text-4xl">
               Something needs fixing at home?
             </h2>
             <p className="mt-3 max-w-lg text-white/80">
@@ -37,7 +37,7 @@ export function FinalCta() {
               </Button>
             </div>
           </div>
-          <div className="relative hidden h-full min-h-72 overflow-hidden rounded-3xl lg:block">
+          <div className="relative hidden h-full min-h-72 overflow-hidden rounded-lg lg:block">
             <Image
               src={photos.plumberBathroom.src}
               alt={photos.plumberBathroom.alt}

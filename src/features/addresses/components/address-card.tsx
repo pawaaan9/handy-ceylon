@@ -8,7 +8,7 @@ export function AddressCard({ address }: { address: AddressView }) {
   return (
     <article
       aria-labelledby={`address-${address.id}`}
-      className="flex flex-col rounded-xl border bg-card p-5 data-[default=true]:border-primary/40"
+      className="flex flex-col rounded-lg border bg-card p-5 data-[default=true]:border-primary/40"
       data-default={address.isDefault}
     >
       <div className="flex items-start justify-between gap-3">
@@ -16,7 +16,7 @@ export function AddressCard({ address }: { address: AddressView }) {
           {address.label}
         </h2>
         {address.isDefault ? (
-          <span className="rounded-full bg-brand-soft px-2.5 py-0.5 text-xs font-semibold text-primary">
+          <span className="rounded-sm bg-brand-soft px-2.5 py-0.5 text-xs font-semibold text-primary">
             Default
           </span>
         ) : null}

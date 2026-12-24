@@ -5,6 +5,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
 import { sriLankaDistricts } from "@/features/bookings/schemas";
 import { addDays, colomboToday } from "@/lib/dates";
 import { formatLkr, initials } from "@/lib/format";
@@ -49,7 +50,7 @@ export function scheduleSummary(t: Pick<DirectoryTechnicianView, "workingDays" |
 
 export function TechnicianAvatar({ t, size = "md" }: { t: Pick<DirectoryTechnicianView, "photoURL" | "displayName">; size?: "md" | "lg" }) {
   return (
-    <Avatar className={cn("shrink-0 border", size === "lg" ? "size-20" : "size-14")}>
+    <Avatar className={cn("shrink-0 border bg-card", size === "lg" ? "size-20" : "size-14")}>
       {t.photoURL ? <AvatarImage src={t.photoURL} alt="" className="object-cover" /> : null}
       <AvatarFallback className="bg-brand-soft text-lg font-semibold text-primary">{initials(t.displayName)}</AvatarFallback>
     </Avatar>
@@ -58,7 +59,7 @@ export function TechnicianAvatar({ t, size = "md" }: { t: Pick<DirectoryTechnici
 
 export function VerifiedBadge() {
   return (
-    <span className="inline-flex items-center gap-1 rounded-full bg-success/10 px-2.5 py-0.5 text-xs font-semibold text-success">
+    <span className="inline-flex items-center gap-1 rounded-sm bg-success/10 px-2.5 py-0.5 text-xs font-semibold text-success">
       <BadgeCheck className="size-3.5" aria-hidden="true" />
       Verified by Handy Ceylon
     </span>
@@ -79,19 +80,19 @@ export function DirectoryCard({
 }) {
   const profileHref = `/customer/technicians/${t.uid}`;
   return (
-    <article className="rounded-xl border bg-card p-4 sm:p-5" aria-labelledby={`tech-${t.uid}`}>
+    <article className="rounded-lg border bg-card p-4 sm:p-5" aria-labelledby={`tech-${t.uid}`}>
       <div className="flex gap-4">
         <TechnicianAvatar t={t} />
         <div className="min-w-0 flex-1 space-y-2">
           <div className="flex flex-wrap items-center gap-2">
-            <h2 id={`tech-${t.uid}`} className="text-lg font-semibold text-foreground">
+            <h2 id={`tech-${t.uid}`} className="text-base font-semibold text-foreground">
               <Link href={profileHref} className="hover:underline">
                 {t.displayName}
               </Link>
             </h2>
             <VerifiedBadge />
             {t.online ? (
-              <span className="inline-flex items-center gap-1 rounded-full bg-urgent-soft px-2.5 py-0.5 text-xs font-semibold text-urgent">
+              <span className="inline-flex items-center gap-1 rounded-sm bg-urgent-soft px-2.5 py-0.5 text-xs font-semibold text-urgent">
                 <Radio className="size-3.5" aria-hidden="true" />
                 Online for urgent jobs
               </span>
@@ -133,8 +134,8 @@ export function DirectoryCard({
               <Link href={profileHref}>View profile</Link>
             </Button>
             {compareName ? (
-              <label className="inline-flex cursor-pointer items-center gap-2 text-sm text-foreground">
-                <input type="checkbox" name={compareName} value={t.uid} className="size-4 accent-primary" />
+              <label className="inline-flex cursor-pointer items-center gap-2 text-sm font-medium text-foreground">
+                <Switch name={compareName} value={t.uid} />
                 Compare
               </label>
             ) : null}
@@ -163,7 +164,7 @@ export function DirectoryFilterForm({
   const shown = filters.categoryId ? services.filter((s) => s.categoryId === filters.categoryId) : [];
   const active = Object.values(filters).some(Boolean);
   return (
-    <form method="get" action={action} className="grid gap-3 rounded-xl border bg-card p-4 sm:grid-cols-2 lg:grid-cols-3">
+    <form method="get" action={action} className="grid gap-3 rounded-lg border bg-card p-4 sm:grid-cols-2 lg:grid-cols-3">
       <Labelled id="dir-category" label="Service category">
         <NativeSelect id="dir-category" name="category" defaultValue={filters.categoryId ?? ""}>
           <option value="">Any category</option>

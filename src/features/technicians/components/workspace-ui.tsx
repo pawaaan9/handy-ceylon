@@ -1,6 +1,7 @@
-import { BadgeCheck, CircleCheck, CircleDashed, ShieldAlert } from "lucide-react";
+import { BadgeCheck, CircleCheck, CircleDashed, Plus, ShieldAlert } from "lucide-react";
 import Link from "next/link";
 
+import { Ring } from "@/components/app-shell/dashboard-kit";
 import { cn } from "@/lib/utils";
 import { formatDate } from "@/lib/format";
 
@@ -17,7 +18,7 @@ export function VerificationBadge({ status, className }: { status: VerificationS
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold",
+        "inline-flex items-center gap-1.5 rounded-sm px-2.5 py-1 text-xs font-semibold",
         approved ? "bg-success/10 text-success" : "bg-destructive/10 text-destructive",
         className,
       )}
@@ -40,7 +41,7 @@ export function VerificationPanel({
 }) {
   if (status === "suspended") {
     return (
-      <div role="alert" className="rounded-2xl border border-destructive/30 bg-destructive/5 p-5">
+      <div role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 p-5">
         <div className="flex flex-wrap items-center gap-2">
           <VerificationBadge status={status} />
           {suspension?.at ? <span className="text-sm text-muted-foreground">since {formatDate(suspension.at)}</span> : null}
@@ -54,7 +55,7 @@ export function VerificationPanel({
     );
   }
   return (
-    <div className="flex flex-wrap content-start items-center gap-3 rounded-2xl border bg-card p-5">
+    <div className="flex flex-wrap content-start items-center gap-3 rounded-lg border bg-card p-5">
       <VerificationBadge status={status} />
       <p className="text-sm text-muted-foreground">
         Approved by the Handy Ceylon team{approvedAt ? ` on ${formatDate(approvedAt)}` : ""}. Only administrators can
@@ -68,22 +69,15 @@ export function VerificationPanel({
 export function CompletionCard({ percent, items }: { percent: number; items: CompletionItem[] }) {
   const missing = items.filter((i) => !i.done);
   return (
-    <section aria-labelledby="completion-title" className="rounded-2xl border bg-card p-5">
-      <div className="flex items-baseline justify-between gap-3">
-        <h2 id="completion-title" className="font-semibold text-foreground">
-          Profile completion
-        </h2>
-        <span className="font-heading text-2xl font-bold text-foreground tabular-nums">{percent}%</span>
-      </div>
-      <div
-        className="mt-3 h-2 overflow-hidden rounded-full bg-muted"
-        role="progressbar"
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={percent}
-        aria-labelledby="completion-title"
-      >
-        <div className={cn("h-full rounded-full", percent === 100 ? "bg-success" : "bg-primary")} style={{ width: `${percent}%` }} />
+    <section aria-labelledby="completion-title" className="rounded-lg border bg-card p-4 sm:p-5">
+      <div className="flex items-center gap-4">
+        <Ring percent={percent} label="Profile completion" />
+        <div>
+          <h2 id="completion-title" className="text-base font-semibold text-foreground">
+            Profile completion
+          </h2>
+          <p className="mt-0.5 text-sm text-muted-foreground">{items.length - missing.length} of {items.length} done. Full profiles are easier to choose.</p>
+        </div>
       </div>
       {missing.length === 0 ? (
         <p className="mt-3 flex items-center gap-2 text-sm text-success">
@@ -91,25 +85,20 @@ export function CompletionCard({ percent, items }: { percent: number; items: Com
           Your profile is complete.
         </p>
       ) : (
-        <ul className="mt-4 space-y-2 text-sm">
-          {items.map((item) => (
-            <li key={item.key} className="flex items-center gap-2">
-              {item.done ? (
-                <CircleCheck className="size-4 shrink-0 text-success" aria-hidden="true" />
-              ) : (
-                <CircleDashed className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-              )}
-              {item.done ? (
-                <span className="text-muted-foreground">
+        <ul className="mt-4 grid gap-2 text-sm">
+          {missing.map((item) => (
+            <li key={item.key}>
+              <Link
+                href={item.href}
+                className="group flex items-center gap-2.5 rounded-md border border-dashed px-3 py-2 font-medium text-primary transition-colors outline-none hover:border-primary/50 hover:bg-brand-soft focus-visible:ring-3 focus-visible:ring-ring/50"
+              >
+                <CircleDashed className="size-4 shrink-0 transition-transform duration-500 group-hover:rotate-90" aria-hidden="true" />
+                <span className="flex-1">
+                  <span className="sr-only">Add: </span>
                   {item.label}
-                  <span className="sr-only"> (done)</span>
                 </span>
-              ) : (
-                <Link href={item.href} className="font-medium text-primary hover:underline">
-                  {item.label}
-                  <span className="sr-only"> (missing — add it)</span>
-                </Link>
-              )}
+                <Plus className="size-4 shrink-0" aria-hidden="true" />
+              </Link>
             </li>
           ))}
         </ul>

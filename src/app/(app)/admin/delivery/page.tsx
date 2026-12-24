@@ -1,12 +1,14 @@
+import { BellRing, Mail, MessageCircle, MessageSquareText, type LucideIcon } from "lucide-react";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
+import { IconTile } from "@/components/app-shell/dashboard-kit";
 import { FilterChips } from "@/components/app-shell/filter-chips";
 import { PageHeader, PageSkeleton, Panel } from "@/components/app-shell/page-header";
 import { Pager, SectionError } from "@/components/app-shell/states";
 import { ActionForm } from "@/components/forms/action-form";
 import { getMessagingConfig } from "@/config/messaging.server";
-import { AdminTable, Pill, Stack } from "@/features/admin/components/admin-ui";
+import { AdminTable, Pill, Stack, When } from "@/features/admin/components/admin-ui";
 import { requireRole } from "@/features/auth/server/dal";
 import { TestEmailButton } from "@/features/notifications/components/test-email-button";
 import { retryDeliveryAction } from "@/features/notifications/server/actions";
@@ -22,6 +24,7 @@ const states = {
   problem: { tone: "red", label: "Not working" },
   off: { tone: "grey", label: "Off" },
 } as const;
+const channelIcons = { email: Mail, sms: MessageSquareText, whatsapp: MessageCircle, push: BellRing } as const satisfies Record<(typeof channelNames)[number], LucideIcon>;
 const statusTones: Record<DeliveryStatus, "green" | "blue" | "orange" | "grey" | "red"> = {
   queued: "orange",
   sending: "blue",
@@ -60,13 +63,14 @@ async function Content({ searchParams }: PageProps<"/admin/delivery">) {
         description="Notifications always appear inside Handy Ceylon. Channels that are on also send them outside it."
       />
       <Panel title="Channels">
-        <ul className="divide-y">
+        <ul className="grid gap-3 sm:grid-cols-2">
           {channelNames.map((name) => {
             const c = channels[name];
             return (
-              <li key={name} className="space-y-3 py-4 first:pt-0 last:pb-0">
+              <li key={name} className="space-y-3 rounded-md border p-3.5">
                 <div className="flex items-center gap-3">
-                  <p className="font-medium text-foreground">{channelLabels[name]}</p>
+                  <IconTile icon={channelIcons[name]} tone={c.state === "ready" ? "leaf" : c.state === "problem" ? "urgent" : "sand"} />
+                  <p className="flex-1 font-medium text-foreground">{channelLabels[name]}</p>
                   <Pill tone={states[c.state].tone}>{states[c.state].label}</Pill>
                 </div>
                 {c.problems.length > 0 ? (
@@ -126,7 +130,7 @@ async function Content({ searchParams }: PageProps<"/admin/delivery">) {
                     .filter(Boolean)
                     .join(" ")}
                 />,
-                formatDateTime(new Date(d.createdAt)),
+                <When key="when" at={d.createdAt} />,
                 d.status === "failed" ? (
                   <ActionForm key="r" action={retryDeliveryAction} values={{ id: d.id }} openLabel="Try again" title="Send this email again" submitLabel="Send now" tone="outline" />
                 ) : null,
