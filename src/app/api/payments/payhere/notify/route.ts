@@ -1,6 +1,6 @@
 import { getPaymentConfig } from "@/config/payments.server";
 import { applyProviderEvent } from "@/features/payments/server/events";
-import { parseNotification } from "@/features/payments/server/providers/payhere";
+import { CALLBACK_READY, parseNotification } from "@/features/payments/server/providers/payhere";
 
 /**
  * PayHere's server-to-server callback (notify_url). This — not the customer
@@ -37,6 +37,8 @@ export async function POST(request: Request) {
   if (body === null) return reply(413, "Too large");
 
   const parsed = parseNotification(new URLSearchParams(body), config.payhere);
+  // This app asking itself, before a payment, whether one could be recorded here.
+  if (!parsed.ok && parsed.isCheck) return reply(200, CALLBACK_READY);
   if (!parsed.ok) {
     console.warn("[payments] rejected a callback:", parsed.reason);
     return reply(400, "Invalid notification");

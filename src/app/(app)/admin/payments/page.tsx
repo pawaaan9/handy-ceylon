@@ -13,6 +13,7 @@ import { AdminTable, Stack, When } from "@/features/admin/components/admin-ui";
 import { listPaymentsPage, paymentStatuses, summarizePayments } from "@/features/admin/server/payments";
 import { requireRole } from "@/features/auth/server/dal";
 import { AccountPill, EnvironmentNotice, RefundPill } from "@/features/payments/components/payment-ui";
+import { checkCallback } from "@/features/payments/server/callback-check";
 import { listPaymentWork } from "@/features/payments/server/queries";
 import { accountStatusLabels } from "@/features/payments/types";
 import { formatLkr } from "@/lib/format";
@@ -25,6 +26,18 @@ export default function AdminPaymentsPage(props: PageProps<"/admin/payments">) {
     <Suspense fallback={<PageSkeleton />}>
       <Content {...props} />
     </Suspense>
+  );
+}
+
+/** Whether PayHere's confirmations can be recorded. Without them, paid jobs stay "due". */
+async function Confirmations() {
+  const check = await checkCallback();
+  if (!check) return null;
+  if (check.state !== "broken") return <p>{check.problem ?? `PayHere's confirmations arrive at ${check.site}.`}</p>;
+  return (
+    <FormAlert tone="error" title="PayHere's confirmations aren't being recorded">
+      {check.problem}
+    </FormAlert>
   );
 }
 
@@ -68,6 +81,9 @@ async function Content({ searchParams }: PageProps<"/admin/payments">) {
           {config.warnings.map((w) => (
             <p key={w}>{w}</p>
           ))}
+          <Suspense fallback={null}>
+            <Confirmations />
+          </Suspense>
         </div>
       </Panel>
       <div className="grid gap-4 sm:grid-cols-3">

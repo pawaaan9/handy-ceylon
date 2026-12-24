@@ -25,7 +25,7 @@ export function getProvider(config: PaymentConfig = getPaymentConfig()): Payment
   if (!config.enabled) return null;
   if (config.mode === "test") return testProvider;
   if ((config.mode === "sandbox" || config.mode === "live") && config.payhere && config.publicUrl) {
-    return createPayHereProvider(config.mode, config.payhere, config.publicUrl);
+    return createPayHereProvider(config.mode, config.payhere, config.publicUrl, config.customerUrl ?? undefined);
   }
   return null;
 }

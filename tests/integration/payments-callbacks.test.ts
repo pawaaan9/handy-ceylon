@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { POST } from "@/app/api/payments/payhere/notify/route";
 import { decideQuotation } from "@/features/bookings/server/repository";
 import { reconcileAttempt, refreshOwnAttempt, simulatePayment, startCheckout } from "@/features/payments/server/checkout";
+import { checkCallback } from "@/features/payments/server/callback-check";
 import { duplicateAttemptId } from "@/features/payments/server/events";
 import { getOwnAttempt, getPaymentView } from "@/features/payments/server/queries";
 import { adminDb } from "@/lib/firebase/admin";
@@ -97,6 +99,61 @@ describe("starting a checkout", () => {
     const { alice, bookingId, orderId } = await openVisitFee();
     expect(await deliver(signed({ orderId, statusCode: "0" }))).toBe(200);
     await expect(startCheckout(alice, { bookingId, expectedAmountLkr: VISIT_FEE })).rejects.toThrow(/still being processed/);
+  });
+});
+
+describe("before a checkout opens", () => {
+  /** Stands in for the public site PayHere would send the confirmation to. */
+  const publicSite = (answer: (request: Request) => Response | Promise<Response>) => {
+    const real = globalThis.fetch;
+    vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) =>
+      new URL(input instanceof Request ? input.url : String(input)).hostname === "shop.example" ? answer(new Request(input, init)) : real(input, init),
+    );
+  };
+
+  it("refuses when the public site couldn't record the payment", async () => {
+    const { alice, bookingId } = await inspectedJob();
+    const pay = () => startCheckout(alice, { bookingId, expectedAmountLkr: VISIT_FEE });
+    vi.spyOn(console, "error").mockImplementation(() => {});
+
+    publicSite((request) => {
+      vi.stubEnv("PAYHERE_MERCHANT_SECRET", "");
+      return POST(request).finally(() => sandbox());
+    });
+    await expect(pay()).rejects.toThrow(/nothing was opened\. shop\.example isn't set up for payments/);
+    publicSite((request) => {
+      sandbox({ PAYHERE_MERCHANT_SECRET: "from-another-account" });
+      return POST(request).finally(() => sandbox());
+    });
+    await expect(pay()).rejects.toThrow(/secret is different/);
+    publicSite(() => new Response("Log in", { status: 401 }));
+    await expect(pay()).rejects.toThrow(/HTTP 401.*without a login/);
+    publicSite(() => new Response(null, { status: 307, headers: { location: "https://elsewhere.example" } }));
+    await expect(pay()).rejects.toThrow(/HTTP 307/);
+    expect((await adminDb().collection("paymentAttempts").get()).size).toBe(0);
+
+    // With PayHere's lookup set up, the payment is found when the customer returns.
+    sandbox({ PAYHERE_APP_ID: "app", PAYHERE_APP_SECRET: "secret" });
+    publicSite(() => new Response("Payments are not configured", { status: 503 }));
+    expect((await pay()).orderId).toMatch(/^HC/);
+  });
+
+  it("goes ahead once it can, without recording the question as a payment", async () => {
+    publicSite(POST);
+    expect(await checkCallback()).toEqual({ state: "ready", site: "shop.example", problem: null });
+    await openVisitFee();
+    expect(await events()).toEqual([]);
+  });
+
+  it("isn't stopped by an address only this server can't reach", async () => {
+    sandbox({ PAYMENTS_PUBLIC_URL: "https://other.shop.example" });
+    const real = globalThis.fetch;
+    vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input instanceof Request ? input.url : input).includes("shop.example")) throw new TypeError("fetch failed");
+      return real(input, init);
+    });
+    expect(await checkCallback()).toMatchObject({ state: "unknown", site: "other.shop.example" });
+    expect((await openVisitFee()).orderId).toMatch(/^HC/);
   });
 });
 

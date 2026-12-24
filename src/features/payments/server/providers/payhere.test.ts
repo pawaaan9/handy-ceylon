@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { checkoutHash, createPayHereProvider, notificationSignature, parseNotification } from "./payhere";
+import { checkoutHash, connectionCheck, createPayHereProvider, notificationSignature, parseNotification } from "./payhere";
 
 const credentials = { merchantId: "1211149", merchantSecret: "test-merchant-secret", api: null };
 const md5 = (v: string) => createHash("md5").update(v).digest("hex").toUpperCase();
@@ -46,6 +46,15 @@ describe("checkout", () => {
       currency: "LKR",
       notify_url: "https://shop.example/api/payments/payhere/notify",
       return_url: "https://shop.example/customer/payments/HC01",
+    });
+  });
+
+  it("brings customers back to the site they use, while confirmations go to the public one", () => {
+    const { fields } = createPayHereProvider("sandbox", credentials, "https://shop.example", "http://localhost:3000").createCheckout(order);
+    expect(fields).toMatchObject({
+      notify_url: "https://shop.example/api/payments/payhere/notify",
+      return_url: "http://localhost:3000/customer/payments/HC01",
+      cancel_url: "http://localhost:3000/customer/payments/HC01?left=1",
     });
   });
 
@@ -109,6 +118,12 @@ describe("parseNotification", () => {
     expect(parseNotification(callback({ status_code: "7" }), credentials)).toEqual({ ok: false, reason: "unknown status" });
   });
 
+  it("recognises this app's own check, only when it's signed with the same secret", () => {
+    expect(parseNotification(connectionCheck(credentials), credentials)).toMatchObject({ ok: false, isCheck: true });
+    expect(parseNotification(connectionCheck({ ...credentials, merchantSecret: "other" }), credentials)).toEqual({ ok: false, reason: "bad signature" });
+    expect(connectionCheck(credentials).toString()).not.toContain("test-merchant-secret");
+  });
+
   it("accepts a lower-case signature", () => {
     const form = callback();
     form.set("md5sig", form.get("md5sig")!.toLowerCase());
@@ -119,6 +134,31 @@ describe("parseNotification", () => {
     expect(notificationSignature(credentials, { orderId: "HC01", amount: "1500.00", currency: "LKR", statusCode: "2" })).toBe(
       callback().get("md5sig"),
     );
+  });
+});
+
+describe("status lookup", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const lookup = async (status: string) => {
+    vi.stubGlobal("fetch", async (url: string) =>
+      Response.json(
+        url.endsWith("/oauth/token")
+          ? { access_token: "t", expires_in: 599 }
+          : { status: 1, data: [{ payment_id: 320, order_id: "HC01", status, currency: "LKR", amount: 1500, payment_method: { method: "VISA" } }] },
+      ),
+    );
+    const provider = createPayHereProvider("sandbox", { ...credentials, api: { appId: "lookup", appSecret: "s" } }, "https://shop.example");
+    return provider.lookup!("HC01");
+  };
+
+  it("counts what PayHere documents as received, and reports anything else instead of guessing", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    expect(await lookup("RECEIVED")).toMatchObject([{ paymentId: "320", amount: "1500.00", status: "successful", refundSeen: false }]);
+    expect(await lookup("CHARGEBACKED")).toMatchObject([{ status: "charged_back" }]);
+    expect(warn).not.toHaveBeenCalled();
+    expect(await lookup("SOMETHING NEW")).toEqual([]);
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining("doesn't know"), "SOMETHING NEW");
+    warn.mockRestore();
   });
 });
 

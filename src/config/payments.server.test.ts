@@ -14,6 +14,7 @@ const names = [
   "PAYMENTS_MAX_ONLINE_LKR",
   "PLATFORM_COMMISSION_PERCENT",
   "PAYMENTS_LIVE_VERIFIED_MERCHANT_ID",
+  "APP_PUBLIC_URL",
 ];
 const set = (values: Record<string, string>) => Object.entries(values).forEach(([k, v]) => vi.stubEnv(k, v));
 
@@ -33,6 +34,17 @@ describe("payment configuration", () => {
   it("is off by default, and then only real money counts", () => {
     expect(getPaymentConfig()).toMatchObject({ mode: "off", enabled: false, environment: "live", problems: [], commissionBps: null });
     expect(getProvider()).toBeNull();
+  });
+
+  it("returns customers to the site they use, but never sends real ones to a developer's computer", () => {
+    set({ ...live, PAYMENTS_MODE: "sandbox", APP_PUBLIC_URL: "http://localhost:3000" });
+    expect(getPaymentConfig()).toMatchObject({ publicUrl: "https://shop.example", customerUrl: "http://localhost:3000" });
+    set({ PAYMENTS_MODE: "live" });
+    expect(getPaymentConfig().customerUrl).toBe("https://shop.example");
+    set({ APP_PUBLIC_URL: "https://www.shop.example/" });
+    expect(getPaymentConfig().customerUrl).toBe("https://www.shop.example");
+    set({ APP_PUBLIC_URL: "" });
+    expect(getPaymentConfig().customerUrl).toBe("https://shop.example");
   });
 
   it("treats an unknown mode as off and says so", () => {

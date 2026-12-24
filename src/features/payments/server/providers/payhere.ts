@@ -17,6 +17,12 @@ import type { CheckoutOrder, LookupPayment, PaymentProvider, ProviderEvent, Refu
 const BASE_URL = { sandbox: "https://sandbox.payhere.lk", live: "https://www.payhere.lk" } as const;
 const TIMEOUT_MS = 10_000;
 
+/** Where PayHere sends its confirmations, on the public site. */
+export const CALLBACK_PATH = "/api/payments/payhere/notify";
+/** What that address answers when it could record a payment. */
+export const CALLBACK_READY = "Ready";
+const CHECK = "check";
+
 const md5 = (value: string) => createHash("md5").update(value, "utf8").digest("hex").toUpperCase();
 
 /** 1500 → "1500.00", the exact form PayHere hashes. */
@@ -33,6 +39,19 @@ export function notificationSignature(
   return md5(c.merchantId + n.orderId + n.amount + n.currency + n.statusCode + md5(c.merchantSecret));
 }
 
+/** A signed message that is about no payment: it only proves the other side has the same credentials. */
+export function connectionCheck(c: Pick<PayHereCredentials, "merchantId" | "merchantSecret">): URLSearchParams {
+  const check = { orderId: CHECK, amount: "0.00", currency: "LKR", statusCode: CHECK };
+  return new URLSearchParams({
+    merchant_id: c.merchantId,
+    order_id: check.orderId,
+    payhere_amount: check.amount,
+    payhere_currency: check.currency,
+    status_code: check.statusCode,
+    md5sig: notificationSignature(c, check),
+  });
+}
+
 function sameSignature(a: string, b: string) {
   const [x, y] = [Buffer.from(a), Buffer.from(b)];
   return x.length === y.length && timingSafeEqual(x, y);
@@ -46,7 +65,7 @@ const statusByCode: Record<string, ProviderEvent["status"]> = {
   "-3": "charged_back",
 };
 
-export type ParsedNotification = { ok: true; event: ProviderEvent } | { ok: false; reason: string };
+export type ParsedNotification = { ok: true; event: ProviderEvent } | { ok: false; reason: string; isCheck?: true };
 
 /**
  * Verifies a notify_url callback. Card fields (card_no, card_holder_name,
@@ -67,6 +86,7 @@ export function parseNotification(
   if (value("merchant_id") !== credentials.merchantId) return { ok: false, reason: "wrong merchant" };
   const expected = notificationSignature(credentials, { orderId, amount, currency, statusCode });
   if (!sameSignature(expected, signature.toUpperCase())) return { ok: false, reason: "bad signature" };
+  if (statusCode === CHECK) return { ok: false, reason: "connection check", isCheck: true };
   const status = statusByCode[statusCode];
   if (!status) return { ok: false, reason: "unknown status" };
   return {
@@ -105,6 +125,8 @@ export function createPayHereProvider(
   environment: "sandbox" | "live",
   credentials: PayHereCredentials,
   publicUrl: string,
+  /** The site the customer is using, when that isn't the public one. */
+  customerUrl: string = publicUrl,
 ): PaymentProvider {
   const base = BASE_URL[environment];
   const api = credentials.api;
@@ -144,7 +166,11 @@ export function createPayHereProvider(
       if (p.order_id !== orderId || p.payment_id === undefined) return [];
       const refundSeen = /^REFUND/.test(p.status ?? "");
       const charged = p.status === "CHARGEBACKED";
-      if (p.status !== "RECEIVED" && !refundSeen && !charged) return [];
+      if (p.status !== "RECEIVED" && !refundSeen && !charged) {
+        // Not in PayHere's documentation, so it can't be counted as paid.
+        console.warn("[payments] PayHere's lookup gave a status this app doesn't know:", p.status);
+        return [];
+      }
       const amount = Number(p.amount);
       return [
         {
@@ -203,7 +229,7 @@ export function createPayHereProvider(
     environment,
     createCheckout(order: CheckoutOrder) {
       const amount = formatPayHereAmount(order.amountLkr);
-      const returnUrl = `${publicUrl}/customer/payments/${order.orderId}`;
+      const returnUrl = `${customerUrl}/customer/payments/${order.orderId}`;
       return {
         url: `${base}/pay/checkout`,
         method: "POST",
@@ -211,7 +237,7 @@ export function createPayHereProvider(
           merchant_id: credentials.merchantId,
           return_url: returnUrl,
           cancel_url: `${returnUrl}?left=1`,
-          notify_url: `${publicUrl}/api/payments/payhere/notify`,
+          notify_url: `${publicUrl}${CALLBACK_PATH}`,
           order_id: order.orderId,
           items: clean(order.description),
           currency: "LKR",

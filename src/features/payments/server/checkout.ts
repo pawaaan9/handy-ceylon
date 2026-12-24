@@ -15,6 +15,7 @@ import { formatLkr } from "@/lib/format";
 import { payableNow } from "../account";
 import type { StartCheckoutInput } from "../schemas";
 import { paymentPurposeLabels } from "../types";
+import { checkCallback } from "./callback-check";
 import { applyProviderEvent } from "./events";
 import { getProvider } from "./providers";
 import { formatPayHereAmount } from "./providers/payhere";
@@ -44,6 +45,19 @@ export async function startCheckout(
   // If the last checkout was actually paid, find out before offering another.
   const openId = (await refs.payment(input.bookingId).get()).get("openAttemptId") as string | null | undefined;
   if (openId) await reconcileAttempt(openId).catch((error) => console.error("[payments] lookup before checkout failed", error));
+
+  // Never take money that couldn't be recorded afterwards.
+  const callback = await checkCallback(config);
+  if (callback?.state === "broken") {
+    console.error("[payments] PayHere's confirmations can't be recorded:", callback.problem);
+    if (!provider.lookup) {
+      throw new UserFacingError(
+        config.environment === "live"
+          ? "Online payment isn't available right now. You can pay your technician in cash."
+          : `Test payments can't be confirmed yet, so nothing was opened. ${callback.problem}`,
+      );
+    }
+  }
 
   const newId = newOrderId();
   const order = await adminDb().runTransaction(async (tx) => {

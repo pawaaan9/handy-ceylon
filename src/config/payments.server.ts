@@ -25,7 +25,10 @@ export type PaymentConfig = {
   problems: string[];
   warnings: string[];
   payhere: PayHereCredentials | null;
+  /** Where PayHere sends confirmations. */
   publicUrl: string | null;
+  /** Where customers return after paying: the site they use, which on a developer's computer isn't the public one. */
+  customerUrl: string | null;
   /** Largest single online payment; match the merchant account's plan. */
   maxOnlineLkr: number;
   /** Platform commission in basis points; null until the business sets it. */
@@ -67,6 +70,8 @@ export function getPaymentConfig(): PaymentConfig {
       : null;
 
   const url = parsePublicUrl(read("PAYMENTS_PUBLIC_URL"));
+  const site = parsePublicUrl(read("APP_PUBLIC_URL"));
+  const siteFits = site && (mode !== "live" || (site.protocol === "https:" && !isLocal(site.hostname)));
   const commission = read("PLATFORM_COMMISSION_PERCENT");
   let commissionBps: number | null = null;
   if (commission !== null) {
@@ -113,6 +118,7 @@ export function getPaymentConfig(): PaymentConfig {
     warnings,
     payhere,
     publicUrl: url ? url.origin : null,
+    customerUrl: (siteFits ? site : url)?.origin ?? null,
     maxOnlineLkr,
     commissionBps,
   };

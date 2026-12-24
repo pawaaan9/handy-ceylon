@@ -495,12 +495,18 @@ Do this first on a [sandbox account](https://sandbox.payhere.lk), then again on 
 2. Set `PAYMENTS_MODE=sandbox`, `PAYHERE_MERCHANT_ID`, `PAYHERE_MERCHANT_SECRET` and `PAYMENTS_PUBLIC_URL`.
 3. **Webhook:** nothing to register. The app sends its callback address,
    `<PAYMENTS_PUBLIC_URL>/api/payments/payhere/notify`, with every order. It must be reachable from the
-   internet without a login, password page or firewall challenge. PayHere can't reach `localhost`, so use
-   a deployed preview or an https tunnel.
-4. *Refunds and status lookups:* **Settings → API Keys**, create a key for the domain with the
-   *Automated Charging API* permission, then set `PAYHERE_APP_ID` and `PAYHERE_APP_SECRET`. Live refunds
-   also need your server's IP address whitelisted by PayHere support, so the host needs a fixed outgoing IP.
-5. Restart or redeploy. **Admin → Payments** shows the mode and anything still missing.
+   internet without a login, password page or firewall challenge. PayHere can't reach `localhost`, so a
+   payment started on your computer is confirmed through the deployed site, which needs the **same PayHere
+   settings** and the same Firebase project. Before a checkout opens, the app asks that address whether it could
+   record a payment. If it can't and lookups (step 4) aren't set up either, nobody is sent to pay.
+4. *Refunds and status lookups:* **Settings → API Keys**, create a key with the *Automated Charging API*
+   permission, then set `PAYHERE_APP_ID` and `PAYHERE_APP_SECRET`. The key's domain is `*` in the sandbox and the
+   site's own domain on the live account. With it the app finds payments whose confirmation never arrived, also from
+   `localhost`. Live API calls also need your server's IP address whitelisted by PayHere support, so the host needs
+   a fixed outgoing IP.
+5. Restart or redeploy. **Admin → Payments** shows the mode, anything still missing, and whether confirmations arrive.
+
+After paying, customers return to `APP_PUBLIC_URL`, or to `PAYMENTS_PUBLIC_URL` if that isn't set.
 
 PayHere's documentation: [checkout](https://support.payhere.lk/api-&-mobile-sdk/checkout-api) ·
 [refunds](https://support.payhere.lk/api-&-mobile-sdk/refund-api) ·
