@@ -112,7 +112,9 @@ export default async function setup({ provide }: { provide: (key: "baseUrl" | "s
     if (!reuse || !existsSync(join(dist, "BUILD_ID"))) await build(env, log);
     const port = await freePort();
     const baseUrl = `http://localhost:${port}`;
-    server = spawn(process.execPath, [next, "start", "-H", "localhost", "-p", String(port)], { cwd: root, env, stdio: ["ignore", log, log] });
+    // Vercel's functions refuse require() of an ES module; without this flag Node allows it and hides the crash.
+    const node = ["--no-experimental-require-module", next, "start", "-H", "localhost", "-p", String(port)];
+    server = spawn(process.execPath, node, { cwd: root, env, stdio: ["ignore", log, log] });
     for (let tries = 0; ; tries++) {
       const up = await fetch(`${baseUrl}/robots.txt`).then((r) => r.ok, () => false);
       if (up) break;
