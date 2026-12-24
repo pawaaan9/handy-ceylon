@@ -82,18 +82,30 @@ service firebase.storage {
       allow update: if false;
     }
 
-    // Files for a message being written. The server copies them to
-    // conversations/{conversationId}/{messageId}, checks what they really are,
-    // and serves them through the app after an access check. No client can
-    // reach that folder directly.
-    match /messageDrafts/{userId}/{draftId}/{fileName} {
-      allow read: if isOwner(userId);
+    // Files for something being written. The server copies them to a folder no
+    // client can reach (conversations/, completionMedia/, supportMedia/),
+    // checks what they really are, and serves them through the app after an
+    // access check.
+    function isNewDraft(userId, draftId) {
       // Uploading over an existing file also counts as "create".
-      allow create: if isOwner(userId)
+      return isOwner(userId)
         && resource == null
         && draftId.matches('[A-Za-z0-9_-]{16,64}')
         && (isWebPhoto() || isPdf())
         && isUnderMb(10);
+    }
+
+    match /messageDrafts/{userId}/{draftId}/{fileName} {
+      allow read: if isOwner(userId);
+      allow create: if isNewDraft(userId, draftId);
+      allow delete: if isOwner(userId);
+      allow update: if false;
+    }
+
+    // Completion photos, problem reports and support cases.
+    match /evidenceDrafts/{userId}/{draftId}/{fileName} {
+      allow read: if isOwner(userId);
+      allow create: if isNewDraft(userId, draftId);
       allow delete: if isOwner(userId);
       allow update: if false;
     }

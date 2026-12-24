@@ -10,6 +10,7 @@ import {
   issueRefundSchema,
   orderOnlySchema,
   recordSettlementSchema,
+  reducePriceSchema,
   rejectRefundSchema,
   reportCashSchema,
   requestRefundSchema,
@@ -19,6 +20,7 @@ import {
   simulatePaymentSchema,
   startCheckoutSchema,
 } from "../schemas";
+import { reducePrice } from "./adjustments";
 import { reportCash, respondToCash } from "./cash";
 import { reconcileAttempt, refreshOwnAttempt, simulatePayment, startCheckout } from "./checkout";
 import type { CheckoutForm } from "./providers/types";
@@ -88,6 +90,14 @@ export async function requestRefundAction(values: unknown): Promise<ActionResult
   return runAction(async () => {
     const user = await requireActionUser(["customer"]);
     await requestRefund(user.uid, requestRefundSchema.parse(values));
+    refresh();
+    return undefined;
+  });
+}
+
+export async function reducePriceAction(values: unknown): Promise<ActionResult> {
+  return runAction(async () => {
+    await reducePrice(await adminActor(), reducePriceSchema.parse(values));
     refresh();
     return undefined;
   });

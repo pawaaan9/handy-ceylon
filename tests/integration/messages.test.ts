@@ -191,7 +191,7 @@ describe("attachments", () => {
 
     const open = (uid: string, role: "customer" | "technician" | "admin", index = 0) => openMessageAttachment({ uid, role }, withTom, sent.id, index);
     const found = (await open("tom", "technician"))!;
-    expect((await found.file.download())[0]).toEqual(JPEG);
+    expect((await adminStorage().bucket().file(found.storagePath).download())[0]).toEqual(JPEG);
     expect(await open(alice, "customer")).not.toBeNull();
     expect(await open("tina", "technician")).toBeNull();
     expect(await open("bob", "customer")).toBeNull();

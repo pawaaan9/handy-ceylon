@@ -2,6 +2,8 @@ import { addressInputSchema } from "@/features/addresses/schemas";
 import { createAddress } from "@/features/addresses/server/repository";
 import { signUpSchema } from "@/features/auth/schemas";
 import { createCustomerAccount } from "@/features/auth/server/accounts";
+import { requestCompletionSchema } from "@/features/bookings/schemas";
+import { confirmCompletion, requestCompletion } from "@/features/bookings/server/completion";
 import { adminDb, adminStorage } from "@/lib/firebase/admin";
 
 export const PROJECT_ID = "demo-handy-ceylon";
@@ -134,4 +136,20 @@ export async function seedTechnician(uid: string, overrides: Record<string, unkn
       updatedAt: now,
       ...overrides,
     });
+}
+
+let completions = 0;
+/** What a technician sends to say the work is done. */
+export const completionInput = (bookingId: string, overrides: Record<string, unknown> = {}) =>
+  requestCompletionSchema.parse({
+    bookingId,
+    submissionKey: `completion-test-${Date.now()}-${++completions}`,
+    notes: "Replaced the pipe, resealed the joints and tested for leaks.",
+    ...overrides,
+  });
+
+/** Finishes work in progress the normal way: the technician asks, the customer confirms. */
+export async function finishJob(customerUid: string, technicianUid: string, bookingId: string) {
+  const { id: completionId } = await requestCompletion(technicianUid, completionInput(bookingId));
+  await confirmCompletion(customerUid, { bookingId, completionId });
 }

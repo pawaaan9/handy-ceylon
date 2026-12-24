@@ -217,13 +217,13 @@ service cloud.firestore {
       allow write: if false;
     }
 
-    match /reviews/{bookingId} {
-      allow read: if true;
-      allow write: if false;
-    }
-
-    // Everything else is server-only, including notificationDeliveries,
-    // messageReports, messageBlocks, conversationAccessLog and rateLimits.
+    // Everything else is server-only, including:
+    // - reviews and reviewReports: pages show published reviews with a first
+    //   name only; the records hold customer ids and reviews taken down
+    // - bookings/{id}/completions: evidence with its file locations
+    // - supportCases with their events and administrators' internal notes
+    // - notificationDeliveries, messageReports, messageBlocks,
+    //   conversationAccessLog and rateLimits
     match /{document=**} {
       allow read, write: if false;
     }

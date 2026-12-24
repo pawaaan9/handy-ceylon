@@ -53,6 +53,7 @@ export const refs = {
   bookings: () => db().collection(collections.bookings),
   booking: (id: string) => refs.bookings().doc(id),
   bookingHistory: (id: string) => refs.booking(id).collection(subcollections.statusHistory),
+  completion: (bookingId: string, id: string) => refs.booking(bookingId).collection(subcollections.completions).doc(id),
   reschedules: (bookingId: string) => refs.booking(bookingId).collection(subcollections.reschedules),
   reschedule: (bookingId: string, id: string) => refs.reschedules(bookingId).doc(id),
   quotations: () => db().collection(collections.quotations),
@@ -255,6 +256,9 @@ export function createBooking(
     cancellation: null,
     conversationId: params.conversationId,
     pendingRescheduleId: null,
+    currentCompletionId: null,
+    completionCount: 0,
+    disputeCaseId: null,
     createdAt: now,
     updatedAt: now,
   } satisfies Record<keyof BookingDoc, unknown>);

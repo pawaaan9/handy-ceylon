@@ -1,6 +1,6 @@
 import type { Transition } from "@/lib/state-machine";
 
-import type { BookingStatus, OfferStatus, QuotationStatus, ServiceRequestStatus } from "./types";
+import type { BookingStatus, CompletionStatus, OfferStatus, QuotationStatus, ServiceRequestStatus } from "./types";
 
 export {
   assertTransition,
@@ -58,6 +58,11 @@ const VISIT_MODES = ["urgent", "quote_visit"] as const;
  * - urgent:       technician_assigned → visit_scheduled → en_route → inspecting → quotation → confirmed → work
  * - quote_visit:  (customer selects an offer) visit_scheduled → en_route → inspecting → quotation → confirmed → work
  * - quote_online: (customer selects a quotation) confirmed → en_route → on site → work, or a revised quotation
+ *
+ * Finishing is the same for all three: the technician asks, the customer
+ * confirms. A technician can never reach "completed", and nothing completes on
+ * a timer. If the two disagree, or the customer never answers, an
+ * administrator decides.
  */
 export const bookingTransitions: readonly Transition<BookingStatus>[] = [
   { from: "technician_assigned", to: "visit_scheduled", actors: ["customer"], modes: ["urgent"] },
@@ -88,8 +93,29 @@ export const bookingTransitions: readonly Transition<BookingStatus>[] = [
 
   // Scope changed mid-job: a revised quotation pauses the job until the customer approves it.
   { from: "work_in_progress", to: "awaiting_customer_approval", actors: ["technician"] },
-  { from: "work_in_progress", to: "completed", actors: ["technician"] },
+  { from: "work_in_progress", to: "completion_requested", actors: ["technician"] },
   { from: "work_in_progress", to: "cancelled", actors: ["admin"] },
+
+  { from: "completion_requested", to: "completed", actors: ["customer", "admin"] },
+  { from: "completion_requested", to: "completion_disputed", actors: ["customer"] },
+  // The technician takes the request back, or an administrator sends them back to finish.
+  { from: "completion_requested", to: "work_in_progress", actors: ["technician", "admin"] },
+  { from: "completion_requested", to: "cancelled", actors: ["admin"] },
+
+  { from: "completion_disputed", to: "completion_requested", actors: ["technician"] }, // put right; asks again
+  { from: "completion_disputed", to: "completed", actors: ["customer", "admin"] },
+  { from: "completion_disputed", to: "work_in_progress", actors: ["admin"] },
+  { from: "completion_disputed", to: "cancelled", actors: ["admin"] },
+];
+
+/** One request to confirm the work, in bookings/{id}/completions. */
+export const completionTransitions: readonly Transition<CompletionStatus>[] = [
+  { from: "waiting", to: "accepted", actors: ["customer", "admin"] },
+  { from: "waiting", to: "disputed", actors: ["customer"] },
+  { from: "waiting", to: "withdrawn", actors: ["technician"] },
+  { from: "waiting", to: "closed", actors: ["admin"] }, // sent back to work, or the job was cancelled
+  { from: "disputed", to: "accepted", actors: ["customer", "admin"] },
+  { from: "disputed", to: "closed", actors: ["technician", "admin"] }, // replaced by a new request, or as above
 ];
 
 /** Before arrival, a technician pulling out reopens the request for others. */
@@ -101,6 +127,8 @@ const INSPECTION_FEE_DUE: readonly BookingStatus[] = [
   "quote_rejected",
   "confirmed",
   "work_in_progress",
+  "completion_requested",
+  "completion_disputed",
 ];
 
 export type CancellationOutcome = { reopensRequest: boolean; inspectionFeeDue: boolean };

@@ -97,6 +97,7 @@ export const ledgerTypes = [
   "refund",
   "chargeback",
   "cash_disputed",
+  "adjustment",
   "settlement",
 ] as const;
 export type LedgerType = (typeof ledgerTypes)[number];
@@ -107,6 +108,7 @@ export const ledgerTypeLabels: Record<LedgerType, string> = {
   refund: "Refund",
   chargeback: "Payment reversed by the bank",
   cash_disputed: "Cash payment not confirmed",
+  adjustment: "Price reduced by Handy Ceylon",
   settlement: "Settled with the technician",
 };
 

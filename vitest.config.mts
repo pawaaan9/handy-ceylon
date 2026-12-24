@@ -31,6 +31,10 @@ export default defineConfig({
           fileParallelism: false,
           testTimeout: 30_000,
           hookTimeout: 30_000,
+          // Under simultaneous writes the Firestore emulator sometimes ends a
+          // transaction with this message instead of the one the real service
+          // sends and its client retries. Only this error earns another try.
+          retry: { count: 2, condition: /Transaction is invalid or closed/ },
         },
       },
     ],

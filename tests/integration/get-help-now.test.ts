@@ -22,7 +22,7 @@ import {
 } from "@/features/requests/server/repository";
 import { adminDb } from "@/lib/firebase/admin";
 
-import { createCustomerWithAddress, resetEmulators, seedCatalogue, seedTechnician } from "./helpers";
+import { createCustomerWithAddress, finishJob, resetEmulators, seedCatalogue, seedTechnician } from "./helpers";
 
 beforeEach(async () => {
   await resetEmulators();
@@ -137,7 +137,7 @@ describe("Get Help Now workflow", () => {
     expect(confirmed.quotations[1].decisionReason).toBe("Labour seems high");
 
     await runBookingStep(tech, bookingId, "start_work");
-    await runBookingStep(tech, bookingId, "complete_work");
+    await finishJob(customer.uid, "tom", bookingId);
 
     const done = (await getBookingView(tech, bookingId))!;
     expect(done.status).toBe("completed");
@@ -151,6 +151,7 @@ describe("Get Help Now workflow", () => {
       "awaiting_customer_approval",
       "confirmed",
       "work_in_progress",
+      "completion_requested",
       "completed",
     ]);
     const events = await adminDb().collection(`bookings/${bookingId}/statusHistory`).get();

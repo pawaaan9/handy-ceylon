@@ -8,6 +8,7 @@ import { getPaymentConfig } from "@/config/payments.server";
 import { assertAdmin, type AdminActor } from "@/features/admin/server/actor";
 import { aboutBooking, customerLinks, requireParticipant } from "@/features/bookings/server/shared";
 import { notify, notifyAdmins } from "@/features/notifications/server/notify";
+import { addCaseEvent, addInternalNote } from "@/features/support/server/records";
 import { adminDb } from "@/lib/firebase/admin";
 import type { BookingDoc, PaymentAttemptDoc, PaymentDoc, RefundDoc } from "@/lib/firestore/models";
 import { UserFacingError } from "@/lib/errors";
@@ -18,13 +19,14 @@ import { onlineNet, waivedByRefund } from "../account";
 import type { IssueRefundInput, ResolveRefundInput } from "../schemas";
 import { attemptTransitions, refundTransitions, type RefundStatus } from "../types";
 import { getProvider } from "./providers";
-import { appendLedger, money, onlineTotals, refs, saveAccount } from "./shared";
+import { appendLedger, money, onlineTotals, refs, requireOpenCase, saveAccount } from "./shared";
 
 /**
  * Refunds: a customer may ask, only an administrator may issue. The amount is
  * reserved on the payment before the provider is called and recorded only
  * after it answers. An unclear answer is never retried automatically — it
- * waits for an administrator to check, so nobody is refunded twice.
+ * waits for an administrator to check, so nobody is refunded twice. A refund
+ * decided in a support case is linked to it; opening a case never starts one.
  */
 const REFUND_NOT_FOUND = "This refund could not be found.";
 /** PayHere's API refunds card payments only. */
@@ -58,6 +60,7 @@ export async function requestRefund(customerUid: string, input: { bookingId: str
       reason: input.reason,
       requestedBy: customerUid,
       requestedByRole: "customer",
+      caseId: null,
       decidedBy: null,
       decisionReason: null,
       reference: null,
@@ -132,6 +135,7 @@ export async function issueRefund(actor: AdminActor, input: IssueRefundInput): P
     if (input.amountLkr > available) {
       throw new UserFacingError(`At most ${formatLkr(available)} of this payment can still be refunded.`, "amountLkr");
     }
+    if (input.caseId) await requireOpenCase(tx, input.caseId, attempt.bookingId);
     const byApi = Boolean(provider?.refund) && (!attempt.method || CARD_METHODS.includes(attempt.method.toUpperCase()));
     const now = FieldValue.serverTimestamp();
     const decision = {
@@ -141,6 +145,7 @@ export async function issueRefund(actor: AdminActor, input: IssueRefundInput): P
       method: byApi ? ("api" as const) : ("manual" as const),
       decidedBy: actor.uid,
       decisionReason: input.reason,
+      caseId: input.caseId ?? existing?.caseId ?? null,
       updatedAt: now,
     };
     if (existing) {
@@ -164,6 +169,10 @@ export async function issueRefund(actor: AdminActor, input: IssueRefundInput): P
       } satisfies Record<keyof RefundDoc, unknown>);
     }
     tx.update(attemptSnap.ref, { refundReservedLkr: FieldValue.increment(input.amountLkr), updatedAt: now });
+    if (input.caseId) {
+      const via = byApi ? "PayHere was asked to make it" : "to be made in PayHere's dashboard, then recorded";
+      addInternalNote(tx, input.caseId, actor.uid, "refund", `Refund of ${formatLkr(input.amountLkr)} approved (${via}): ${input.reason}`);
+    }
     return { status: "processing" as const, call: byApi ? { paymentId: attempt.providerPaymentId } : null };
   });
   if (!started.call || !provider?.refund) return { id, status: started.status };
@@ -219,6 +228,13 @@ async function finishRefund(
       completedAt: now,
       updatedAt: now,
     });
+    if (refund.caseId) {
+      const amount = money(attempt.environment, amountLkr);
+      if (outcome === "completed") {
+        addCaseEvent(tx, refund.caseId, { uid: actor.uid, role: "admin" }, { type: "refund", body: `${amount} was refunded to the customer.` });
+      }
+      addInternalNote(tx, refund.caseId, actor.uid, "refund", outcome === "completed" ? `Refund of ${amount} confirmed` : `Refund of ${amount} was not made`);
+    }
     if (outcome === "failed") {
       tx.update(attemptSnap.ref, { refundReservedLkr: attempt.refundReservedLkr - amountLkr, updatedAt: now });
       if (payment.openRefundId === refundId) tx.update(paymentSnap.ref, { ...closesRequest, updatedAt: now });

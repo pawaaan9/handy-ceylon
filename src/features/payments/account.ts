@@ -50,6 +50,8 @@ const VISIT_FEE_PAYABLE: readonly BookingStatus[] = [
   "quote_rejected",
   "confirmed",
   "work_in_progress",
+  "completion_requested",
+  "completion_disputed",
 ];
 
 export type Payable = { purpose: PaymentPurpose; amountLkr: number };

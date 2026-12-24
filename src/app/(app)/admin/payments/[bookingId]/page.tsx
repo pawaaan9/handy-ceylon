@@ -16,12 +16,15 @@ import {
   issueRefundAction,
   lookupPaymentAction,
   recordSettlementAction,
+  reducePriceAction,
   rejectRefundAction,
   resolveRefundAction,
   resolveReviewAction,
 } from "@/features/payments/server/actions";
 import { getAdminPaymentRecords, getPaymentView, type AttemptView, type RefundView } from "@/features/payments/server/queries";
 import { paymentPurposeLabels } from "@/features/payments/types";
+import { CaseStatusBadge, caseTopic } from "@/features/support/components/case-ui";
+import { listBookingCases } from "@/features/support/server/admin";
 import { formatDateTime, formatLkr } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Payment" };
@@ -37,13 +40,20 @@ export default function AdminPaymentPage(props: PageProps<"/admin/payments/[book
 const refundable = (a: AttemptView) =>
   a.status === "successful" || a.status === "partially_refunded" ? a.amountLkr - a.refundedLkr - a.refundReservedLkr : 0;
 
-async function Content({ params }: PageProps<"/admin/payments/[bookingId]">) {
-  const { bookingId } = await params;
+async function Content({ params, searchParams }: PageProps<"/admin/payments/[bookingId]">) {
+  const [{ bookingId }, query] = await Promise.all([params, searchParams]);
   const user = await requireRole(["admin"], { from: `/admin/payments/${bookingId}` });
   const id = bookingIdSchema.safeParse(bookingId);
   const payment = id.success ? await getPaymentView({ uid: user.uid, role: "admin" }, id.data) : null;
   if (!payment) notFound();
-  const { attempts, events } = await getAdminPaymentRecords(user, payment.bookingId);
+  const [{ attempts, events }, cases] = await Promise.all([
+    getAdminPaymentRecords(user, payment.bookingId),
+    listBookingCases(user, payment.bookingId),
+  ]);
+  const openCases = cases.filter((c) => c.status !== "resolved");
+  /** Refunds and price reductions made here belong to this case. */
+  const decidingFor = openCases.find((c) => c.id === query.case) ?? null;
+  const forCase: Record<string, string> = decidingFor ? { caseId: decidingFor.id } : {};
   const settlement = payment.settlement;
   const openRequest = payment.refunds.find((r) => r.status === "requested");
 
@@ -63,9 +73,47 @@ async function Content({ params }: PageProps<"/admin/payments/[bookingId]">) {
       </div>
       <EnvironmentNotice environment={payment.environment} />
 
+      {openCases.length > 0 ? (
+        <Panel
+          title={decidingFor ? "Deciding for a support case" : "Open support cases"}
+          description={
+            decidingFor
+              ? "A refund or price reduction made on this page is recorded on the case."
+              : "Open a case and choose “Refund or reduce the price” to record the decision on it. Settlement waits until every case is resolved."
+          }
+        >
+          <ul className="divide-y text-sm">
+            {(decidingFor ? [decidingFor] : openCases).map((c) => (
+              <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 py-2 first:pt-0 last:pb-0">
+                <Link href={`/admin/support/${c.id}`} className="font-medium text-primary hover:underline">
+                  {caseTopic(c)}
+                </Link>
+                <CaseStatusBadge status={c.status} />
+              </li>
+            ))}
+          </ul>
+        </Panel>
+      ) : null}
+
       <div className="grid gap-5 lg:grid-cols-2">
         <Panel title="Account">
-          <PaymentBreakdown payment={payment} />
+          <div className="space-y-4">
+            <PaymentBreakdown payment={payment} />
+            {decidingFor && payment.status === "due" && payment.balanceLkr > 0 ? (
+              <ActionForm
+                action={reducePriceAction}
+                values={{ bookingId: payment.bookingId, caseId: decidingFor.id }}
+                fields={[
+                  { name: "amountLkr", label: "Reduce by (LKR)", type: "rupees", description: `Up to the ${formatLkr(payment.balanceLkr)} still owed` },
+                  { name: "reason", label: "Reason (the customer sees this)", type: "textarea" },
+                ]}
+                openLabel="Reduce the price"
+                submitLabel="Reduce the price"
+                tone="outline"
+                intro="Lowers what the customer still owes; the accepted quotation stays on record. The technician is told the new balance, not the reason."
+              />
+            ) : null}
+          </div>
         </Panel>
         <Panel title="Settlement" description="Money collected isn't the technician's until you record paying it.">
           <div className="space-y-4">
@@ -123,7 +171,7 @@ async function Content({ params }: PageProps<"/admin/payments/[bookingId]">) {
                 {refundable(a) > 0 && a.environment === payment.environment ? (
                   <ActionForm
                     action={issueRefundAction}
-                    values={{ attemptId: a.id, ...(openRequest ? { requestId: openRequest.id } : {}) }}
+                    values={{ attemptId: a.id, ...(openRequest ? { requestId: openRequest.id } : {}), ...forCase }}
                     fields={[
                       { name: "amountLkr", label: "Amount (LKR)", type: "rupees", defaultValue: String(refundable(a)), description: `Up to ${formatLkr(refundable(a))}` },
                       { name: "reason", label: "Reason (the customer sees this)", type: "textarea" },
@@ -195,6 +243,11 @@ function RefundItem({ refund: r }: { refund: RefundView }) {
             {formatDateTime(new Date(r.createdAt))}
             {r.reference ? ` · Ref ${r.reference}` : ""}
           </p>
+          {r.caseId ? (
+            <Link href={`/admin/support/${r.caseId}`} className="font-medium text-primary hover:underline">
+              Support case
+            </Link>
+          ) : null}
         </div>
         <RefundPill status={r.status} />
       </div>

@@ -10,9 +10,11 @@ import {
   HardHat,
   Layers,
   LayoutDashboard,
+  LifeBuoy,
   Mail,
   MapPin,
   Settings,
+  Star,
   UserRound,
   Users,
   Wallet,
@@ -44,6 +46,8 @@ const icons: Record<NavIcon, (props: { className?: string }) => React.ReactEleme
   settings: (p) => <Settings {...p} aria-hidden="true" />,
   reports: (p) => <Flag {...p} aria-hidden="true" />,
   delivery: (p) => <Mail {...p} aria-hidden="true" />,
+  support: (p) => <LifeBuoy {...p} aria-hidden="true" />,
+  reviews: (p) => <Star {...p} aria-hidden="true" />,
 };
 
 /** Vertical navigation, grouped by section; `tone="dark"` for the navy sidebar, `light` for the mobile sheet. */

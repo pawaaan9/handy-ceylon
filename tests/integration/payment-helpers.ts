@@ -10,7 +10,7 @@ import { addDays, colomboToday, createServiceRequestSchema } from "@/features/re
 import { createServiceRequest } from "@/features/requests/server/repository";
 import { adminDb } from "@/lib/firebase/admin";
 
-import { createCustomerWithAddress, seedTechnician } from "./helpers";
+import { createCustomerWithAddress, finishJob, seedTechnician } from "./helpers";
 
 export const root = { uid: "root", role: "admin" } as const;
 export const VISIT_FEE = 1500;
@@ -109,11 +109,17 @@ export async function inspectedJob() {
   return { alice: alice.uid, customer: { uid: alice.uid, role: "customer" } as Actor, tom, bookingId, quotationId, requestId };
 }
 
-export async function completedJob() {
+/** The same job with the quotation approved and the work started. */
+export async function workingJob() {
   const job = await inspectedJob();
   await decideQuotation(job.alice, { quotationId: job.quotationId, decision: "approve", reason: null });
   await runBookingStep(job.tom, job.bookingId, "start_work");
-  await runBookingStep(job.tom, job.bookingId, "complete_work");
+  return job;
+}
+
+export async function completedJob() {
+  const job = await workingJob();
+  await finishJob(job.alice, "tom", job.bookingId);
   return job;
 }
 

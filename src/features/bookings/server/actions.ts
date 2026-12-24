@@ -9,8 +9,12 @@ import {
   acceptUrgentRequestSchema,
   bookingStepSchema,
   cancelBookingSchema,
+  completionOnlySchema,
+  decideCompletionSchema,
   decideQuotationSchema,
+  disputeCompletionSchema,
   quotationIdOnlySchema,
+  requestCompletionSchema,
   requestIdOnlySchema,
   requestRescheduleSchema,
   respondRescheduleSchema,
@@ -22,6 +26,7 @@ import {
   withdrawRescheduleSchema,
 } from "../schemas";
 import type { CancellationOutcome } from "../state-machine";
+import { confirmCompletion, decideCompletion, disputeCompletion, requestCompletion, withdrawCompletion } from "./completion";
 import {
   acceptUrgentRequest,
   cancelBooking,
@@ -204,6 +209,53 @@ export async function withdrawRescheduleAction(values: unknown): Promise<ActionR
     const user = await requireActionUser(["customer", "technician"]);
     const { bookingId, rescheduleId } = withdrawRescheduleSchema.parse(values);
     await withdrawReschedule({ uid: user.uid, role: user.role as "customer" | "technician" }, bookingId, rescheduleId);
+    refresh();
+    return undefined;
+  });
+}
+
+// ── Completion ──────────────────────────────────────────────────────────────
+
+export async function requestCompletionAction(values: unknown): Promise<ActionResult> {
+  return runAction(async () => {
+    const user = await requireActionUser(["technician"]);
+    await requestCompletion(user.uid, requestCompletionSchema.parse(values));
+    refresh();
+    return undefined;
+  });
+}
+
+export async function withdrawCompletionAction(values: unknown): Promise<ActionResult> {
+  return runAction(async () => {
+    const user = await requireActionUser(["technician"]);
+    await withdrawCompletion(user.uid, completionOnlySchema.parse(values));
+    refresh();
+    return undefined;
+  });
+}
+
+export async function confirmCompletionAction(values: unknown): Promise<ActionResult> {
+  return runAction(async () => {
+    const user = await requireActionUser(["customer"]);
+    await confirmCompletion(user.uid, completionOnlySchema.parse(values));
+    refresh();
+    return undefined;
+  });
+}
+
+export async function disputeCompletionAction(values: unknown): Promise<ActionResult> {
+  return runAction(async () => {
+    const user = await requireActionUser(["customer"]);
+    await disputeCompletion(user.uid, disputeCompletionSchema.parse(values));
+    refresh();
+    return undefined;
+  });
+}
+
+export async function decideCompletionAction(values: unknown): Promise<ActionResult> {
+  return runAction(async () => {
+    const user = await requireActionUser(["admin"]);
+    await decideCompletion(user, decideCompletionSchema.parse(values));
     refresh();
     return undefined;
   });

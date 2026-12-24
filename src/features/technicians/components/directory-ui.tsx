@@ -103,7 +103,7 @@ export function DirectoryCard({
             <span className="inline-flex items-center gap-1.5">
               <Briefcase className="size-4" aria-hidden="true" />
               {t.yearsOfExperience} years’ experience ·{" "}
-              {t.completedJobs > 0 ? `${t.completedJobs} jobs completed` : "No jobs completed here yet"}
+              {t.completedJobs > 0 ? `${t.completedJobs} job${t.completedJobs === 1 ? "" : "s"} completed` : "No jobs completed here yet"}
             </span>
             <span className="inline-flex items-center gap-1.5">
               <MapPin className="size-4" aria-hidden="true" />

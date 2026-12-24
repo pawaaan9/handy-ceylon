@@ -1,23 +1,27 @@
-import { ArrowLeft, Radio, Star } from "lucide-react";
+import { ArrowLeft, Radio } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
 import { PageSkeleton, Panel } from "@/components/app-shell/page-header";
-import { SectionError } from "@/components/app-shell/states";
+import { Pager, SectionError } from "@/components/app-shell/states";
 import { Button } from "@/components/ui/button";
 import { requireRole } from "@/features/auth/server/dal";
 import { getCatalogue } from "@/features/catalogue/server/queries";
+import { RatingBreakdown, ReviewList } from "@/features/reviews/components/review-ui";
+import { reportedBy } from "@/features/reviews/server/moderation";
+import { getRating, listTechnicianReviews } from "@/features/reviews/server/repository";
 import {
   RatingSummary,
   TechnicianAvatar,
   VerifiedBadge,
   scheduleSummary,
 } from "@/features/technicians/components/directory-ui";
-import { getDirectoryTechnician, listTechnicianReviews } from "@/features/technicians/server/directory";
+import { getDirectoryTechnician } from "@/features/technicians/server/directory";
 import { languageLabels } from "@/features/technicians/types";
 import { formatDate, formatLkr } from "@/lib/format";
+import { parsePageRequest, type PageRequest } from "@/lib/pagination";
 
 export const metadata: Metadata = { title: "Technician profile" };
 
@@ -31,14 +35,20 @@ export default function TechnicianProfilePage(props: PageProps<"/customer/techni
   );
 }
 
-async function Content({ params }: PageProps<"/customer/technicians/[technicianId]">) {
-  const { technicianId } = await params;
-  await requireRole(["customer"], { from: `/customer/technicians/${technicianId}` });
+async function loadReviews(viewerUid: string, technicianId: string, page: PageRequest) {
+  const [rating, list] = await Promise.all([getRating(technicianId), listTechnicianReviews(technicianId, page)]);
+  return { rating, list, reported: await reportedBy(viewerUid, list.items.map((r) => r.id)) };
+}
+
+async function Content({ params, searchParams }: PageProps<"/customer/technicians/[technicianId]">) {
+  const [{ technicianId }, query] = await Promise.all([params, searchParams]);
+  const page = parsePageRequest(query);
+  const user = await requireRole(["customer"], { from: `/customer/technicians/${technicianId}` });
   if (!idPattern.test(technicianId)) notFound();
   const [t, catalogue] = await Promise.all([getDirectoryTechnician(technicianId), getCatalogue()]);
   // Unknown, pending, rejected or suspended technicians all look the same: not listed.
   if (!t) notFound();
-  const reviews = await listTechnicianReviews(t.uid).catch((error) => {
+  const reviews = await loadReviews(user.uid, t.uid, page).catch((error) => {
     console.error("[directory] reviews failed", error);
     return null;
   });
@@ -69,7 +79,7 @@ async function Content({ params }: PageProps<"/customer/technicians/[technicianI
           <div className="flex flex-wrap gap-x-5 gap-y-1 text-sm text-foreground">
             <RatingSummary t={t} />
             <span>{t.yearsOfExperience} years’ experience</span>
-            <span>{t.completedJobs > 0 ? `${t.completedJobs} jobs completed on Handy Ceylon` : "No jobs completed on Handy Ceylon yet"}</span>
+            <span>{t.completedJobs > 0 ? `${t.completedJobs} job${t.completedJobs === 1 ? "" : "s"} completed on Handy Ceylon` : "No jobs completed on Handy Ceylon yet"}</span>
           </div>
           {t.online ? (
             <p className="inline-flex items-center gap-1.5 rounded-full bg-urgent-soft px-3 py-1 text-sm font-semibold text-urgent">
@@ -173,25 +183,14 @@ async function Content({ params }: PageProps<"/customer/technicians/[technicianI
       <Panel title="Reviews" description="Only customers who completed a booking with this technician can leave a review.">
         {reviews === null ? (
           <SectionError>We couldn&apos;t load reviews. Refresh the page to try again.</SectionError>
-        ) : reviews.length === 0 ? (
+        ) : reviews.list.items.length === 0 && !page.after ? (
           <p className="text-sm text-muted-foreground">No reviews yet.</p>
         ) : (
-          <ul className="divide-y">
-            {reviews.map((r, i) => (
-              <li key={i} className="py-3 first:pt-0 last:pb-0">
-                <p className="flex items-center gap-2 text-sm font-medium text-foreground">
-                  <span className="inline-flex items-center gap-1" aria-label={`${r.rating} out of 5`}>
-                    <Star className="size-4 fill-clay text-clay" aria-hidden="true" />
-                    {r.rating}/5
-                  </span>
-                  <span className="text-muted-foreground">
-                    {r.customerFirstName} · {formatDate(r.createdAt)}
-                  </span>
-                </p>
-                {r.comment ? <p className="mt-1 text-sm text-foreground">{r.comment}</p> : null}
-              </li>
-            ))}
-          </ul>
+          <div className="space-y-6">
+            <RatingBreakdown {...reviews.rating} />
+            <ReviewList reviews={reviews.list.items} reported={reviews.reported} />
+            <Pager basePath={`/customer/technicians/${t.uid}`} params={query} page={page} result={reviews.list} noun="reviews" />
+          </div>
         )}
       </Panel>
     </div>

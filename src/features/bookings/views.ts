@@ -1,11 +1,12 @@
+import type { AttachmentView } from "@/features/attachments/types";
 import type { UserRole } from "@/features/auth/roles";
 import type { PreferredSchedule, Urgency } from "@/features/requests/types";
 import type { PaymentDoc, QuotationDoc } from "@/lib/firestore/models";
 
 import type { RescheduleStatus } from "./reschedule";
-import type { BookingStep, VisitSlot } from "./schemas";
+import type { BookingStep, CompletionPhotoKind, VisitSlot } from "./schemas";
 import type { CancellationOutcome } from "./state-machine";
-import type { BookingMode, BookingStatus, OfferStatus, QuotationStatus } from "./types";
+import type { BookingMode, BookingStatus, CompletionStatus, OfferStatus, QuotationStatus } from "./types";
 
 /** Serialisable views for pages and client components (Timestamps → ISO strings). */
 
@@ -124,6 +125,20 @@ export type RescheduleView = {
   decidedAt: string | null;
 };
 
+/** One request by the technician to confirm the work, and the answer. */
+export type CompletionView = {
+  id: string;
+  number: number;
+  status: CompletionStatus;
+  notes: string;
+  agreedTotalLkr: number;
+  photos: (AttachmentView & { kind: CompletionPhotoKind })[];
+  requestedAt: string;
+  decidedAt: string | null;
+  decidedByRole: "customer" | "technician" | "admin" | null;
+  decisionNote: string | null;
+};
+
 export type BookingSummaryView = {
   id: string;
   requestId: string;
@@ -167,6 +182,9 @@ export type BookingView = BookingSummaryView & {
   history: { from: BookingStatus | null; to: BookingStatus; actorRole: UserRole | "system"; note: string | null; at: string }[];
   /** Requests to move the visit, newest first. */
   reschedules: RescheduleView[];
+  completions: CompletionView[]; // newest first
+  /** The support case about completion, if the customer ever reported a problem with it. */
+  disputeCaseId: string | null;
   /** What the viewer may do next, decided on the server from the state machine. */
   allowed: {
     steps: BookingStep[];
@@ -181,5 +199,13 @@ export type BookingView = BookingSummaryView & {
     respondRescheduleId: string | null;
     /** The viewer's own pending request, which they can withdraw. */
     withdrawRescheduleId: string | null;
+    /** The technician can ask the customer to confirm the work. */
+    requestCompletion: boolean;
+    /** The completion request the technician can take back. */
+    withdrawCompletionId: string | null;
+    /** The completion request the customer can confirm or report a problem with. */
+    answerCompletionId: string | null;
+    /** An administrator can settle whether the job is finished. */
+    decideCompletion: boolean;
   };
 };

@@ -3,6 +3,7 @@ import type { AccountStatus, UserRole } from "@/features/auth/roles";
 import type {
   BookingMode,
   BookingStatus,
+  CompletionStatus,
   OfferStatus,
   QuotationLineKind,
   QuotationStatus,
@@ -11,7 +12,7 @@ import type {
 import type { sriLankaDistricts } from "@/features/bookings/schemas";
 import type { QuotationDifferences } from "@/features/bookings/quotation";
 import type { RescheduleStatus } from "@/features/bookings/reschedule";
-import type { VisitSlot } from "@/features/bookings/schemas";
+import type { CompletionPhotoKind, VisitSlot } from "@/features/bookings/schemas";
 import type {
   AttachmentKind,
   CancellationReason,
@@ -19,7 +20,10 @@ import type {
   Urgency,
 } from "@/features/requests/types";
 import type { TimeSlot } from "@/features/requests/types";
-import type { MessageAttachmentType, ReportDecision, ReportReason } from "@/features/messages/types";
+import type { AttachmentType } from "@/features/attachments/types";
+import type { Rating, ReviewReportReason, ReviewStatus } from "@/features/reviews/types";
+import type { CaseKind, CaseResolution, CaseStatus, SupportCategory, SupportEventType } from "@/features/support/types";
+import type { ReportDecision, ReportReason } from "@/features/messages/types";
 import type { ChannelName, DeliveryStatus, NotificationEntity, NotificationType } from "@/features/notifications/types";
 import type {
   AccountStatus as PaymentAccountStatus,
@@ -176,6 +180,8 @@ export type TechnicianDoc = AccountBase & {
   lastUrgentAcceptedAt?: Timestamp;
   ratingAverage: number; // [server] aggregated from reviews
   ratingCount: number; // [server]
+  /** [server] Published reviews with 1, 2, 3, 4 and 5 stars; the average and count follow from these. */
+  ratingCounts?: number[];
   completedJobs: number; // [server]
   approvedAt: Timestamp;
   approvedBy: string; // admin uid
@@ -480,6 +486,8 @@ export type RefundDoc = {
   reason: string;
   requestedBy: string;
   requestedByRole: "customer" | "admin";
+  /** The support case this refund was decided in, if any. */
+  caseId?: string | null;
   decidedBy: string | null;
   decisionReason: string | null;
   reference: string | null;
@@ -546,6 +554,11 @@ export type BookingDoc = {
   conversationId: string | null; // conversations/{requestId}_{technicianId}
   /** The reschedule request awaiting the other party, if any (bookings/{id}/reschedules/{id}). */
   pendingRescheduleId?: string | null;
+  /** The latest request to confirm the work (bookings/{id}/completions/{id}). */
+  currentCompletionId?: string | null;
+  completionCount?: number;
+  /** supportCases/{id} of the latest disagreement about completion. Both parties know about it. */
+  disputeCaseId?: string | null;
   createdAt: Timestamp;
   updatedAt: Timestamp;
 };
@@ -592,11 +605,12 @@ export type ConversationDoc = {
   createdAt: Timestamp;
 };
 
-export type MessageAttachment = {
+/** A checked copy of something a person uploaded. */
+export type StoredFile = {
   /** Server-owned object; people download it through the app, which checks access. */
   storagePath: string;
   name: string;
-  contentType: MessageAttachmentType;
+  contentType: AttachmentType;
   sizeBytes: number;
 };
 
@@ -604,7 +618,7 @@ export type MessageAttachment = {
 export type MessageDoc = {
   senderId: string;
   body: string;
-  attachments?: MessageAttachment[];
+  attachments?: StoredFile[];
   createdAt: Timestamp;
 };
 
@@ -682,13 +696,103 @@ export type ConversationAccessDoc = { adminId: string; conversationId: string; r
 /** rateLimits/{key} — fixed-window counters. Server only. */
 export type RateLimitDoc = { windows: Record<string, { startedAt: number; count: number }>; updatedAt: Timestamp };
 
-/** reviews/{bookingId} — one per completed booking, public. */
+/** reviews/{bookingId} — one per completed booking. Written only by the server. */
 export type ReviewDoc = {
   bookingId: string;
   customerId: string;
   technicianId: string;
   categoryId: string;
-  rating: 1 | 2 | 3 | 4 | 5;
+  serviceName: string;
+  rating: Rating;
   comment: string | null;
+  /** hidden: taken down by an administrator; no longer shown or counted. */
+  status: ReviewStatus;
+  editCount: number;
+  /** Someone reported it and no administrator has decided yet. */
+  reported: boolean;
+  moderation: { by: string; reason: string; at: Timestamp } | null;
   createdAt: Timestamp;
+  updatedAt: Timestamp;
+};
+
+/** reviews/{bookingId}/history — append-only: what it said, and every moderation decision. */
+export type ReviewEventDoc = {
+  type: "created" | "edited" | "hidden" | "restored" | "kept";
+  rating: Rating;
+  comment: string | null;
+  actorId: string;
+  actorRole: "customer" | "admin";
+  reason: string | null;
+  at: Timestamp;
+};
+
+/** reviewReports/{bookingId}_{reporterUid} — one per person and review. */
+export type ReviewReportDoc = {
+  reviewId: string;
+  technicianId: string;
+  reporterId: string;
+  reporterRole: "customer" | "technician";
+  reason: ReviewReportReason;
+  details: string | null;
+  status: "open" | "resolved";
+  createdAt: Timestamp;
+  resolvedAt: Timestamp | null;
+};
+
+/** bookings/{bookingId}/completions/{completionId} — the technician's request to confirm the work. Server-only. */
+export type CompletionDoc = {
+  number: number;
+  technicianId: string;
+  status: CompletionStatus;
+  notes: string;
+  photos: (StoredFile & { kind: CompletionPhotoKind })[];
+  /** The quotation and price agreed when this was sent. Completion never changes them. */
+  quotationId: string;
+  agreedTotalLkr: Lkr;
+  requestedAt: Timestamp;
+  decidedAt: Timestamp | null;
+  decidedBy: string | null;
+  decidedByRole: "customer" | "technician" | "admin" | null;
+  decisionNote: string | null;
+};
+
+/** supportCases/{caseId} — a customer's report, or a disagreement about completion. Server-only. */
+export type SupportCaseDoc = {
+  kind: CaseKind;
+  category: SupportCategory;
+  description: string;
+  bookingId: string;
+  requestId: string;
+  customerId: string;
+  technicianId: string;
+  title: string; // the job's title
+  status: CaseStatus;
+  assignedTo: string | null; // admin uid
+  resolution: CaseResolution | null;
+  /** Shown to everyone who can open the case. */
+  resolutionNote: string | null;
+  resolvedBy: string | null;
+  resolvedAt: Timestamp | null;
+  createdAt: Timestamp;
+  updatedAt: Timestamp;
+};
+
+/** supportCases/{caseId}/events — append-only, seen by everyone who can open the case. */
+export type SupportEventDoc = {
+  type: SupportEventType;
+  actorId: string;
+  actorRole: UserRole | "system";
+  from: CaseStatus | null;
+  to: CaseStatus | null;
+  body: string | null;
+  attachments: StoredFile[];
+  at: Timestamp;
+};
+
+/** supportCases/{caseId}/internal — administrators' notes and actions. Never sent to anyone else. */
+export type SupportNoteDoc = {
+  type: "note" | "assigned" | "refund" | "adjustment";
+  adminId: string;
+  body: string;
+  at: Timestamp;
 };

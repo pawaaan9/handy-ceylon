@@ -461,7 +461,7 @@ describe("email", () => {
     expect(mail.received).toEqual([]);
     const ok = await call(`Bearer ${secret}`);
     expect(ok.status).toBe(200);
-    expect(await ok.json()).toEqual({ tried: 1, sent: 1, failed: 0, retrying: 0, skipped: 0 });
+    expect(await ok.json()).toEqual({ tried: 1, sent: 1, failed: 0, retrying: 0, skipped: 0, reminders: 0 });
   });
 
   it("administrators get one alert each", async () => {

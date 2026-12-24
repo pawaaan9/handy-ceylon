@@ -20,6 +20,8 @@ const statusTones: Partial<Record<BookingStatus, string>> = {
   quote_rejected: "bg-sand text-clay",
   confirmed: "bg-success/10 text-success",
   work_in_progress: "bg-success/10 text-success",
+  completion_requested: "bg-urgent-soft text-urgent",
+  completion_disputed: "bg-destructive/10 text-destructive",
   completed: "bg-success/10 text-success",
   cancelled: "bg-muted text-muted-foreground",
 };
@@ -48,6 +50,7 @@ const stages: Record<BookingMode, Stage[]> = {
     { label: "Quotation", statuses: ["awaiting_customer_approval", "quote_rejected"] },
     { label: "Job confirmed", statuses: ["confirmed"] },
     { label: "Work in progress", statuses: ["work_in_progress"] },
+    { label: "Customer check", statuses: ["completion_requested", "completion_disputed"] },
     { label: "Completed", statuses: ["completed"] },
   ],
   quote_visit: [
@@ -57,6 +60,7 @@ const stages: Record<BookingMode, Stage[]> = {
     { label: "Final quotation", statuses: ["awaiting_customer_approval", "quote_rejected"] },
     { label: "Job confirmed", statuses: ["confirmed"] },
     { label: "Work in progress", statuses: ["work_in_progress"] },
+    { label: "Customer check", statuses: ["completion_requested", "completion_disputed"] },
     { label: "Completed", statuses: ["completed"] },
   ],
   quote_online: [
@@ -64,6 +68,7 @@ const stages: Record<BookingMode, Stage[]> = {
     { label: "On the way", statuses: ["en_route"] },
     { label: "On site", statuses: ["inspecting", "awaiting_customer_approval", "quote_rejected"] },
     { label: "Work in progress", statuses: ["work_in_progress"] },
+    { label: "Customer check", statuses: ["completion_requested", "completion_disputed"] },
     { label: "Completed", statuses: ["completed"] },
   ],
 };
@@ -82,7 +87,8 @@ export function BookingProgress({
   const effective = status === "cancelled" ? cancelledFrom : status;
   const currentIndex = list.findIndex((p) => effective && p.statuses.includes(effective));
   return (
-    <ol className={cn("grid gap-2 sm:grid-cols-4", list.length > 6 ? "lg:grid-cols-8" : "lg:grid-cols-5")} aria-label="Job progress">
+    // As many columns as fit, because the card is narrower than the screen.
+    <ol className="grid gap-x-2 gap-y-3 sm:grid-cols-[repeat(auto-fit,minmax(6.5rem,1fr))]" aria-label="Job progress">
       {list.map((p, i) => {
         const done = status === "completed" || i < currentIndex;
         const current = i === currentIndex && status !== "completed";
@@ -140,7 +146,7 @@ export function TechnicianCard({ technician, compact }: { technician: Technician
           </span>
           <span className="inline-flex items-center gap-1.5">
             <Briefcase className="size-4" aria-hidden="true" />
-            {technician.yearsOfExperience} years’ experience · {technician.completedJobs} jobs completed
+            {technician.yearsOfExperience} years’ experience · {technician.completedJobs} job{technician.completedJobs === 1 ? "" : "s"} completed
           </span>
           <span className="inline-flex items-center gap-1.5">
             <MapPin className="size-4" aria-hidden="true" />
@@ -343,7 +349,15 @@ const nextSteps: Record<BookingStatus, Record<Audience, string>> = {
   },
   work_in_progress: {
     customer: "Work is under way. Any price change needs your approval before extra work.",
-    technician: "Mark the job completed when finished. If the scope changes, send a revised quotation first.",
+    technician: "When you've finished, ask the customer to confirm below. If the scope changes, send a revised quotation first.",
+  },
+  completion_requested: {
+    customer: "The technician says the work is done. Check it, then confirm it or report a problem below.",
+    technician: "Waiting for the customer to check the work and confirm it.",
+  },
+  completion_disputed: {
+    customer: "You reported a problem. The technician can put it right and ask you again; Handy Ceylon can step in.",
+    technician: "The customer reported a problem. Put it right, then ask them to check again. Handy Ceylon can step in.",
   },
   completed: {
     customer: "The job is complete. See Payment below for anything left to pay.",

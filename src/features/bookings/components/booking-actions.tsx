@@ -31,7 +31,6 @@ const stepButtons: Record<BookingStep, { label: string; icon: typeof Navigation 
   start_travel: { label: "I'm on my way", icon: Navigation },
   arrive: { label: "I've arrived", icon: MapPinCheck },
   start_work: { label: "Start work", icon: Hammer },
-  complete_work: { label: "Mark job completed", icon: CheckCircle2 },
 };
 
 /**

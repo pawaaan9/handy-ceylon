@@ -39,16 +39,16 @@ const emptyLine: LineValue = { kind: "labour", description: "", quantity: "1", u
 function LineItemsEditor({ control, idPrefix }: { control: Control<LineItemsValues>; idPrefix: string }) {
   const { fields, append, remove } = useFieldArray({ control, name: "lineItems" });
   return (
-    <fieldset className="space-y-3">
+    <fieldset className="@container space-y-3">
       <legend className="mb-2 text-sm font-medium text-foreground">Items</legend>
       {fields.map((item, index) => (
-        <div key={item.id} className="grid gap-3 rounded-lg border bg-background p-3 sm:grid-cols-[9rem_1fr_5rem_8rem_auto] sm:items-start">
+        <div key={item.id} className="grid gap-3 rounded-lg border bg-background p-3 @2xl:grid-cols-[9rem_1fr_5rem_8rem_auto] @2xl:items-start">
           <Controller
             control={control}
             name={`lineItems.${index}.kind`}
             render={({ field, fieldState }) => (
               <Field data-invalid={fieldState.invalid}>
-                <FieldLabel htmlFor={`${idPrefix}-kind-${index}`} className="sm:sr-only">Type</FieldLabel>
+                <FieldLabel htmlFor={`${idPrefix}-kind-${index}`} className="@2xl:sr-only">Type</FieldLabel>
                 <NativeSelect {...field} id={`${idPrefix}-kind-${index}`} aria-invalid={fieldState.invalid}>
                   {quotationLineKinds.map((k) => (
                     <option key={k} value={k}>
@@ -65,7 +65,7 @@ function LineItemsEditor({ control, idPrefix }: { control: Control<LineItemsValu
             name={`lineItems.${index}.description`}
             render={({ field, fieldState }) => (
               <Field data-invalid={fieldState.invalid}>
-                <FieldLabel htmlFor={`${idPrefix}-desc-${index}`} className="sm:sr-only">Description</FieldLabel>
+                <FieldLabel htmlFor={`${idPrefix}-desc-${index}`} className="@2xl:sr-only">Description</FieldLabel>
                 <Input {...field} id={`${idPrefix}-desc-${index}`} maxLength={200} placeholder="e.g. Replace P-trap" aria-invalid={fieldState.invalid} />
                 <FieldError errors={[fieldState.error]} />
               </Field>
@@ -76,7 +76,7 @@ function LineItemsEditor({ control, idPrefix }: { control: Control<LineItemsValu
             name={`lineItems.${index}.quantity`}
             render={({ field, fieldState }) => (
               <Field data-invalid={fieldState.invalid}>
-                <FieldLabel htmlFor={`${idPrefix}-qty-${index}`} className="sm:sr-only">Quantity</FieldLabel>
+                <FieldLabel htmlFor={`${idPrefix}-qty-${index}`} className="@2xl:sr-only">Quantity</FieldLabel>
                 <Input {...field} value={String(field.value ?? "")} id={`${idPrefix}-qty-${index}`} inputMode="numeric" aria-invalid={fieldState.invalid} />
                 <FieldError errors={[fieldState.error]} />
               </Field>
@@ -87,7 +87,7 @@ function LineItemsEditor({ control, idPrefix }: { control: Control<LineItemsValu
             name={`lineItems.${index}.unitPriceLkr`}
             render={({ field, fieldState }) => (
               <Field data-invalid={fieldState.invalid}>
-                <FieldLabel htmlFor={`${idPrefix}-price-${index}`} className="sm:sr-only">Unit price (LKR)</FieldLabel>
+                <FieldLabel htmlFor={`${idPrefix}-price-${index}`} className="@2xl:sr-only">Unit price (LKR)</FieldLabel>
                 <Input
                   {...field}
                   value={String(field.value ?? "")}

@@ -17,7 +17,11 @@ export const collections = {
   quotations: "quotations",
   bookings: "bookings",
   conversations: "conversations",
+  /** reviews/{bookingId} — one per completed booking. */
   reviews: "reviews",
+  /** reviewReports/{bookingId}_{reporterUid} */
+  reviewReports: "reviewReports",
+  supportCases: "supportCases",
   notifications: "notifications",
   /** payments/{bookingId} — the job's account: what is owed, paid and refunded. */
   payments: "payments",
@@ -61,6 +65,14 @@ export const subcollections = {
   technicianCalendar: "calendar",
   /** bookings/{bookingId}/reschedules/{rescheduleId} */
   reschedules: "reschedules",
+  /** bookings/{bookingId}/completions/{completionId} */
+  completions: "completions",
+  /** reviews/{bookingId}/history/{eventId} */
+  reviewHistory: "history",
+  /** supportCases/{caseId}/events/{eventId} — what the people in the case see. */
+  supportEvents: "events",
+  /** supportCases/{caseId}/internal/{noteId} — administrators only. */
+  supportInternal: "internal",
   /** payments/{bookingId}/ledger/{entryId} */
   ledger: "ledger",
 } as const;
@@ -77,6 +89,12 @@ export const storagePaths = {
   messageDraftPrefix: (uid: string, clientKey: string) => `messageDrafts/${uid}/${clientKey}/`,
   /** Server-owned files of a sent message. */
   messageMediaPrefix: (conversationId: string, messageId: string) => `conversations/${conversationId}/${messageId}/`,
+  /** Sender-owned uploads for a completion request or support case that hasn't been sent yet. */
+  evidenceDraftPrefix: (uid: string, submissionKey: string) => `evidenceDrafts/${uid}/${submissionKey}/`,
+  /** Server-owned photos of a completion request. */
+  completionMediaPrefix: (bookingId: string, completionId: string) => `completionMedia/${bookingId}/${completionId}/`,
+  /** Server-owned files of one support case entry. */
+  supportMediaPrefix: (eventId: string) => `supportMedia/${eventId}/`,
 } as const;
 
 import type { UserRole } from "@/features/auth/roles";

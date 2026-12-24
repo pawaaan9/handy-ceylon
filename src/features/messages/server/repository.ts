@@ -1,15 +1,15 @@
 import "server-only";
 
-import { createHash } from "node:crypto";
-
 import { FieldValue } from "firebase-admin/firestore";
 
+import { saveWithUploads } from "@/features/attachments/server/store";
 import { customerLinks, refs, technicianLinks } from "@/features/bookings/server/shared";
 import { markTopicRead, notifyTopic, topicNotificationRef } from "@/features/notifications/server/notify";
 import { adminDb } from "@/lib/firebase/admin";
 import { storagePaths } from "@/lib/firestore/collections";
-import type { ConversationDoc, MessageAttachment, MessageDoc, NotificationDoc } from "@/lib/firestore/models";
+import type { ConversationDoc, MessageDoc, NotificationDoc, StoredFile } from "@/lib/firestore/models";
 import { UserFacingError } from "@/lib/errors";
+import { keyedId } from "@/lib/keyed-id";
 import { countAgainstLimit, rateLimitRef } from "@/lib/rate-limit";
 
 import { decidePosting } from "../posting";
@@ -26,7 +26,6 @@ import {
   requireConversation,
   transactionReader,
 } from "./access";
-import { deleteFolder, storeMessageAttachments } from "./attachments";
 
 /**
  * Customer ↔ technician conversations: one per request and responding
@@ -66,9 +65,9 @@ export async function markConversationRead(uid: string, conversationId: string):
 
 /** Same sender, conversation and key → same message, so a retried send posts once. */
 const messageIdFor = (input: Pick<SendMessageInput, "conversationId" | "clientKey">, senderUid: string) =>
-  createHash("sha256").update(`${input.conversationId}:${senderUid}:${input.clientKey}`).digest("base64url").slice(0, 24);
+  keyedId(`${input.conversationId}:${senderUid}`, input.clientKey);
 
-const previewOf = (body: string, attachments: MessageAttachment[]) =>
+const previewOf = (body: string, attachments: StoredFile[]) =>
   body ? body.slice(0, 120) : attachments.length > 1 ? `Sent ${attachments.length} files` : "Sent a file";
 
 export async function sendMessage(senderUid: string, input: SendMessageInput): Promise<void> {
@@ -81,20 +80,16 @@ export async function sendMessage(senderUid: string, input: SendMessageInput): P
   const before = decidePosting(await readThreadFacts(directReader, conversation, participant, senderUid));
   if (!before.canPost) throw new UserFacingError(before.reason);
 
-  let attachments: MessageAttachment[] = [];
-  try {
-    if (input.attachments.length > 0) attachments = await storeMessageAttachments(senderUid, id, input);
-    await postMessage(senderUid, id, input, attachments);
-  } catch (error) {
-    // A parallel copy of the same send may have finished (and tidied up) first.
-    if ((await messageRef.get()).exists) return;
-    if (input.attachments.length > 0) await deleteFolder(storagePaths.messageMediaPrefix(input.conversationId, id));
-    throw error;
-  }
-  if (input.attachments.length > 0) await deleteFolder(storagePaths.messageDraftPrefix(senderUid, input.clientKey));
+  await saveWithUploads({
+    uploads: input.attachments,
+    draftPrefix: storagePaths.messageDraftPrefix(senderUid, input.clientKey),
+    mediaPrefix: storagePaths.messageMediaPrefix(input.conversationId, id),
+    isSaved: async () => (await messageRef.get()).exists,
+    save: (files) => postMessage(senderUid, id, input, files),
+  });
 }
 
-async function postMessage(senderUid: string, id: string, input: SendMessageInput, attachments: MessageAttachment[]): Promise<void> {
+async function postMessage(senderUid: string, id: string, input: SendMessageInput, attachments: StoredFile[]): Promise<void> {
   const messageRef = messagesRef(input.conversationId).doc(id);
   await adminDb().runTransaction(async (tx) => {
     const [conversationSnap, existing, usage] = await tx.getAll(

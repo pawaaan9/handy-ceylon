@@ -11,6 +11,9 @@ export const notificationTypes = [
   "visit_rescheduled",
   "booking_status",
   "booking_cancelled",
+  "completion_requested",
+  "completion_disputed",
+  "support",
   "payment",
   "payment_failed",
   "refund",
@@ -29,6 +32,8 @@ export const entityTypes = [
   "application",
   "technician",
   "message_report",
+  "support_case",
+  "review",
 ] as const;
 export type NotificationEntity = { type: (typeof entityTypes)[number]; id: string };
 

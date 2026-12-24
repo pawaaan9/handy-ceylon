@@ -1,11 +1,11 @@
 import { FileText } from "lucide-react";
 
+import { isImageType } from "@/features/attachments/types";
 import { formatBytes } from "@/features/requests/format";
 import { formatDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 import type { MessageView } from "../schemas";
-import { isImageType } from "../types";
 
 /** One message with its files. `from` names the sender for screen readers (and visibly when `showName`). */
 export function MessageBubble({

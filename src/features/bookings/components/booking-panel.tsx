@@ -5,6 +5,8 @@ import { FormAlert } from "@/components/forms/form-alert";
 import { Conversation } from "@/features/messages/components/conversation";
 import { getConversation } from "@/features/messages/server/repository";
 import { PaymentPanel } from "@/features/payments/components/payment-panel";
+import { BookingReviewPanel } from "@/features/reviews/components/booking-review-panel";
+import { BookingSupportPanel } from "@/features/support/components/booking-support-panel";
 import { formatDateTime, formatLkr } from "@/lib/format";
 
 import { bookingModeLabels, bookingStatusLabels } from "../types";
@@ -19,6 +21,7 @@ import {
   QuotationCard,
   TechnicianCard,
 } from "./booking-display";
+import { CompletionPanel } from "./completion-panel";
 import { ReschedulePanel } from "./reschedule-panel";
 
 const roleNames = { customer: "the customer", technician: "the technician", admin: "Handy Ceylon", system: "Handy Ceylon" };
@@ -95,6 +98,11 @@ export async function BookingPanel({
         </div>
       </Panel>
 
+      <CompletionPanel booking={booking} audience={audience} viewerUid={viewerUid} />
+      {audience === "customer" && booking.status === "completed" ? (
+        <BookingReviewPanel bookingId={booking.id} customerUid={viewerUid} technicianName={booking.technician?.displayName ?? "the technician"} />
+      ) : null}
+
       {booking.reschedules.length > 0 || canReschedule(booking.mode, booking.status) ? (
         <Panel
           title="Visit time"
@@ -135,6 +143,8 @@ export async function BookingPanel({
           />
         </Panel>
       ) : null}
+
+      {audience === "customer" ? <BookingSupportPanel bookingId={booking.id} customerUid={viewerUid} /> : null}
 
       {audience === "admin" ? (
         <Panel title="Messages">

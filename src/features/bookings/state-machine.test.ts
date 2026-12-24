@@ -28,13 +28,23 @@ function expectPath(mode: BookingMode, path: Step[]) {
   }
 }
 
+/** The technician asks; only the customer (or an administrator) can say it's finished. */
+const finish: Step[] = [
+  ["work_in_progress", "completion_requested", "technician"],
+  ["completion_requested", "completion_disputed", "customer"],
+  ["completion_disputed", "completion_requested", "technician"],
+  ["completion_requested", "work_in_progress", "technician"],
+  ["completion_requested", "completed", "customer"],
+  ["completion_disputed", "completed", "customer"],
+];
+
 const quoteAndWork: Step[] = [
   ["inspecting", "awaiting_customer_approval", "technician"],
   ["awaiting_customer_approval", "quote_rejected", ["customer", "system"]], // revision requested, or expired
   ["quote_rejected", "awaiting_customer_approval", "technician"],
   ["awaiting_customer_approval", "confirmed", "customer"],
   ["confirmed", "work_in_progress", "technician"],
-  ["work_in_progress", "completed", "technician"],
+  ...finish,
 ];
 
 describe("booking transitions by option", () => {
@@ -62,7 +72,7 @@ describe("booking transitions by option", () => {
       ["confirmed", "en_route", "technician"],
       ["en_route", "inspecting", "technician"],
       ["inspecting", "work_in_progress", "technician"],
-      ["work_in_progress", "completed", "technician"],
+      ...finish,
     ]);
     expectPath("quote_online", [["inspecting", "awaiting_customer_approval", "technician"]]);
     // Visit modes can't skip from on-site inspection straight to paid work.
@@ -83,7 +93,11 @@ describe("booking transitions by option", () => {
       const allowedFrom = mode === "quote_online" ? ["confirmed", "inspecting"] : ["confirmed"];
       for (const from of bookingStatuses) {
         for (const actor of actors) {
-          const expected = allowedFrom.includes(from) && actor === "technician";
+          // Back to work already approved: the technician or an admin, never the customer.
+          const resumed =
+            (from === "completion_requested" && (actor === "technician" || actor === "admin")) ||
+            (from === "completion_disputed" && actor === "admin");
+          const expected = resumed || (allowedFrom.includes(from) && actor === "technician");
           expect(canTransition(bookingTransitions, from, "work_in_progress", actor, mode), `${mode} ${from} by ${actor}`).toBe(expected);
         }
       }
@@ -101,6 +115,20 @@ describe("booking transitions by option", () => {
     }
   });
 
+  it("never lets a technician, or the system, complete a job", () => {
+    for (const mode of bookingModes) {
+      for (const from of bookingStatuses) {
+        for (const actor of ["technician", "system"] as const) {
+          expect(canTransition(bookingTransitions, from, "completed", actor, mode), `${mode}: ${from} by ${actor}`).toBe(false);
+        }
+        // Nobody skips the technician's own request, administrators included.
+        const reachable = from === "completion_requested" || from === "completion_disputed";
+        expect(canTransition(bookingTransitions, from, "completed", "customer", mode)).toBe(reachable);
+        expect(canTransition(bookingTransitions, from, "completed", "admin", mode)).toBe(reachable);
+      }
+    }
+  });
+
   it("defines who may cancel when", () => {
     const canCancel = (from: BookingStatus, actor: Actor) => canTransition(bookingTransitions, from, "cancelled", actor, "urgent");
     for (const s of ["technician_assigned", "visit_scheduled", "en_route", "inspecting", "awaiting_customer_approval", "quote_rejected", "confirmed"] as const) {
@@ -113,6 +141,11 @@ describe("booking transitions by option", () => {
     expect(canCancel("confirmed", "technician")).toBe(false);
     expect(canCancel("work_in_progress", "technician")).toBe(false);
     expect(canCancel("work_in_progress", "admin")).toBe(true);
+    for (const s of ["completion_requested", "completion_disputed"] as const) {
+      expect(canCancel(s, "customer"), s).toBe(false);
+      expect(canCancel(s, "technician"), s).toBe(false);
+      expect(canCancel(s, "admin"), s).toBe(true);
+    }
     expect(canCancel("completed", "admin")).toBe(false);
   });
 });

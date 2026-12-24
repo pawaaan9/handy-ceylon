@@ -269,6 +269,7 @@ export async function reviewApplication(
       // No reviews or jobs yet: never pre-filled.
       ratingAverage: 0,
       ratingCount: 0,
+      ratingCounts: [0, 0, 0, 0, 0],
       completedJobs: 0,
       approvedAt: now,
       approvedBy: reviewer.uid,

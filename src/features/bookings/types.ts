@@ -47,6 +47,8 @@ export const bookingStatuses = [
   "quote_rejected", // customer asked for a revision; technician revises, or either side cancels
   "confirmed", // customer approved the quotation — the confirmed job
   "work_in_progress",
+  "completion_requested", // the technician says it is done; the customer confirms or reports a problem
+  "completion_disputed", // the customer reported a problem; nothing is final until it is settled
   "completed",
   "cancelled",
 ] as const;
@@ -64,8 +66,22 @@ export const bookingStatusLabels: Record<BookingStatus, string> = {
   quote_rejected: "Revision requested",
   confirmed: "Job confirmed",
   work_in_progress: "Work in progress",
+  completion_requested: "Completion to confirm",
+  completion_disputed: "Problem reported",
   completed: "Completed",
   cancelled: "Cancelled",
+};
+
+/** bookings/{id}/completions/{id}.status — one request by the technician to confirm the work. */
+export const completionStatuses = ["waiting", "accepted", "disputed", "withdrawn", "closed"] as const;
+export type CompletionStatus = (typeof completionStatuses)[number];
+
+export const completionStatusLabels: Record<CompletionStatus, string> = {
+  waiting: "Waiting for the customer",
+  accepted: "Confirmed",
+  disputed: "Problem reported",
+  withdrawn: "Taken back by the technician",
+  closed: "Closed",
 };
 
 /** quotations/{id}.status */

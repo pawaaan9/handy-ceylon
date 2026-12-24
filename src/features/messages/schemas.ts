@@ -1,11 +1,12 @@
 import { z } from "zod";
 
+import { uploadsSchema, type AttachmentView } from "@/features/attachments/types";
+
 import {
   MAX_MESSAGE_ATTACHMENTS,
   MAX_MESSAGE_LENGTH,
   reportDecisions,
   reportReasons,
-  type MessageAttachmentType,
   type PostingState,
   type ReportDecision,
   type ReportReason,
@@ -21,11 +22,7 @@ export const sendMessageSchema = z
     /** Per-message key so a retried send doesn't post twice. Also names the upload folder. */
     clientKey: z.string().regex(/^[A-Za-z0-9_-]{16,64}$/, "Invalid message"),
     body: z.string().trim().max(MAX_MESSAGE_LENGTH, `Keep messages under ${MAX_MESSAGE_LENGTH} characters`),
-    /** Uploads in the sender's own draft folder. Type and size are read from storage, not from here. */
-    attachments: z
-      .array(z.object({ storagePath: z.string().min(1).max(400), name: z.string().trim().min(1).max(120) }))
-      .max(MAX_MESSAGE_ATTACHMENTS, `Attach up to ${MAX_MESSAGE_ATTACHMENTS} files`)
-      .default([]),
+    attachments: uploadsSchema(MAX_MESSAGE_ATTACHMENTS),
   })
   .refine((m) => m.body.length > 0 || m.attachments.length > 0, { message: "Write a message", path: ["body"] });
 export type SendMessageInput = z.output<typeof sendMessageSchema>;
@@ -55,20 +52,12 @@ export type DecideReportInput = z.output<typeof decideReportSchema>;
 
 // ── Views ───────────────────────────────────────────────────────────────────
 
-export type MessageAttachmentView = {
-  name: string;
-  contentType: MessageAttachmentType;
-  sizeBytes: number;
-  /** A path in this app that checks access before sending the file. */
-  href: string;
-};
-
 export type MessageView = {
   id: string;
   mine: boolean;
   sender: "customer" | "technician";
   body: string;
-  attachments: MessageAttachmentView[];
+  attachments: AttachmentView[];
   at: string;
 };
 

@@ -1,7 +1,5 @@
 import "server-only";
 
-import { createHash } from "node:crypto";
-
 import { FieldValue, Timestamp, type DocumentSnapshot, type Transaction } from "firebase-admin/firestore";
 
 import { adminDb } from "@/lib/firebase/admin";
@@ -17,6 +15,7 @@ import type {
 } from "@/lib/firestore/models";
 import { AuthError, UserFacingError } from "@/lib/errors";
 import { formatLkr } from "@/lib/format";
+import { keyedId } from "@/lib/keyed-id";
 import { resolveCursor, scanPage } from "@/lib/firestore/paging";
 import { PAGE_SIZE, type Page, type PageRequest } from "@/lib/pagination";
 
@@ -53,6 +52,7 @@ import {
 } from "../state-machine";
 import { bookingStatusLabels, finishedBookingStatuses, type BookingStatus, type ServiceRequestStatus } from "../types";
 import type { AvailableRequestView, BookingSummaryView, BookingView, MyResponse, QuotationView } from "../views";
+import { closeWithCancelledJob, readCompletion, toCompletionViews, type CompletionReads } from "./completion-records";
 import {
   BOOKING_NOT_FOUND,
   REQUEST_GONE,
@@ -417,10 +417,12 @@ const stepDefinitions: Record<
   start_travel: { to: "en_route", role: "technician", stamp: "enRouteAt" },
   arrive: { to: "inspecting", role: "technician", stamp: "arrivedAt" },
   start_work: { to: "work_in_progress", role: "technician", stamp: "workStartedAt" },
-  complete_work: { to: "completed", role: "technician", stamp: "completedAt" },
 };
 
-/** Moves a booking one named step forward. A retried step that already happened is a no-op. */
+/**
+ * Moves a booking one named step forward. A retried step that already happened
+ * is a no-op. Finishing isn't a step: see completion.ts.
+ */
 export async function runBookingStep(actor: Actor, bookingId: string, step: BookingStep): Promise<void> {
   const def = stepDefinitions[step];
   await db().runTransaction(async (tx) => {
@@ -430,7 +432,6 @@ export async function runBookingStep(actor: Actor, bookingId: string, step: Book
     if (booking.status === def.to) return;
     assertBookingStep(booking, def.to, actor.role);
     if (actor.role === "technician") await assertTechnicianActive(tx, actor.uid);
-    const paymentSnap = def.to === "completed" ? await tx.get(refs.payment(bookingId)) : null;
     // Defence in depth: paid work always rests on an accepted quotation.
     if (def.to === "work_in_progress" && !booking.acceptedQuotationId) {
       throw new UserFacingError("Work can start only after the customer approves a quotation.");
@@ -439,10 +440,6 @@ export async function runBookingStep(actor: Actor, bookingId: string, step: Book
     const now = FieldValue.serverTimestamp();
     tx.update(refs.booking(bookingId), { status: def.to, [def.stamp]: now, updatedAt: now });
     tx.update(refs.request(booking.requestId), { bookingStatus: def.to, updatedAt: now });
-    if (paymentSnap) {
-      tx.update(refs.technician(booking.technicianId), { completedJobs: FieldValue.increment(1) });
-      paymentWrites.completed(tx, paymentSnap);
-    }
     // A pending visit-time change no longer applies once the technician sets off.
     closePendingReschedule(tx, bookingId, booking, def.to);
     recordBookingEvent(tx, bookingId, booking.status, def.to, actor);
@@ -478,15 +475,9 @@ const stepNotifications: Record<
   start_travel: { title: "Your technician is on the way" },
   arrive: { title: "Your technician has arrived", inAppOnly: true },
   start_work: { title: "Work has started", inAppOnly: true },
-  complete_work: { title: "Your job is marked completed" },
 };
 
 // ── Quotations on a booking (on-site quotes and price-change revisions) ─────
-
-/** Same scope + submission key → same quotation id, so retries can't add versions. */
-export function quotationIdFor(scope: string, submissionKey: string): string {
-  return createHash("sha256").update(`${scope}:${submissionKey}`).digest("base64url").slice(0, 24);
-}
 
 /**
  * Technician submits an itemized quotation for a booking: the first one after
@@ -498,7 +489,7 @@ export async function submitQuotation(
   technicianUid: string,
   input: SubmitQuotationInput,
 ): Promise<{ id: string; created: boolean }> {
-  const id = quotationIdFor(input.bookingId, input.submissionKey);
+  const id = keyedId(input.bookingId, input.submissionKey);
   const actor: Actor = { uid: technicianUid, role: "technician" };
 
   return db().runTransaction(async (tx) => {
@@ -731,6 +722,8 @@ type CancellationWrite = {
   calendarEntry: DocumentSnapshot | null;
   /** Pre-read payment record, so money already paid is kept in the new total. */
   payment: DocumentSnapshot;
+  /** Pre-read completion request and disagreement, closed with the job. */
+  completion?: CompletionReads;
   actor: Actor;
   reason: string;
   /** Set when the customer closed the job by rejecting its quotation: their reason. */
@@ -764,6 +757,7 @@ function writeCancellation(tx: Transaction, c: CancellationWrite) {
   // Free the technician's booked visit slot, if this booking holds it.
   if (c.calendarEntry?.exists && c.calendarEntry.get("bookingId") === c.bookingId) tx.delete(c.calendarEntry.ref);
   closePendingReschedule(tx, c.bookingId, booking, "cancelled");
+  if (c.completion) closeWithCancelledJob(tx, c.bookingId, c.completion, actor, c.reason);
   const about = aboutBooking(c.bookingId, booking.requestId);
   const feeNote = outcome.inspectionFeeDue ? ` The visit fee of ${formatLkr(booking.inspectionFeeLkr)} is due.` : "";
   if (actor.role !== "technician") {
@@ -872,7 +866,7 @@ export async function cancelBooking(actor: Actor, input: CancelBookingInput): Pr
       );
     }
     const outcome = cancellationOutcome(booking.status, actor.role, booking.inspectionFeeLkr);
-    const [reqSnap, quotationSnap, restoreOffers, restoreQuotes, calendarEntry, payment] = await Promise.all([
+    const [reqSnap, quotationSnap, restoreOffers, restoreQuotes, calendarEntry, payment, completion] = await Promise.all([
       tx.get(refs.request(booking.requestId)),
       booking.currentQuotationId ? tx.get(refs.quotation(booking.currentQuotationId)) : Promise.resolve(null),
       outcome.reopensRequest ? tx.get(refs.offers(booking.requestId).where("status", "==", "not_selected")) : null,
@@ -881,10 +875,12 @@ export async function cancelBooking(actor: Actor, input: CancelBookingInput): Pr
         : null,
       readCalendarEntry(tx, booking),
       tx.get(refs.payment(input.bookingId)),
+      readCompletion(tx, input.bookingId, booking),
     ]);
     writeCancellation(tx, {
       bookingId: input.bookingId,
       booking,
+      completion,
       request: reqSnap.data() as ServiceRequestDoc | undefined,
       currentQuotation: quotationSnap,
       calendarEntry,
@@ -1000,12 +996,13 @@ export async function getBookingView(viewer: Actor, bookingId: string): Promise<
     (viewer.role === "technician" && booking.technicianId === viewer.uid);
   if (!allowed) return null;
 
-  const [quotationSnap, historySnap, techSnap, paymentSnap, reschedules] = await Promise.all([
+  const [quotationSnap, historySnap, techSnap, paymentSnap, reschedules, completions] = await Promise.all([
     refs.quotations().where("bookingId", "==", bookingId).get(),
     refs.bookingHistory(bookingId).orderBy("at", "asc").get(),
     refs.technician(booking.technicianId).get(),
     refs.payment(bookingId).get(),
     listReschedules(bookingId),
+    booking.currentCompletionId ? toCompletionViews(bookingId) : [],
   ]);
   const pendingReschedule = reschedules.find((r) => r.id === booking.pendingRescheduleId && r.status === "pending");
   const party = viewer.role === "admin" ? null : viewer.role;
@@ -1013,8 +1010,9 @@ export async function getBookingView(viewer: Actor, bookingId: string): Promise<
     .map((d) => toQuotationView(d.id, d.data() as QuotationDoc))
     .sort((a, b) => b.version - a.version);
 
-  const active = !["completed", "cancelled"].includes(booking.status);
+  const active = !finishedBookingStatuses.includes(booking.status);
   const role = viewer.role;
+  const settlingCompletion = booking.status === "completion_requested" || booking.status === "completion_disputed";
   const current = quotations.find((q) => q.id === booking.currentQuotationId);
   const can = (to: BookingStatus) => canTransition(bookingTransitions, booking.status, to, role, booking.mode);
   const payment = paymentSnap.data() as PaymentDoc | undefined;
@@ -1059,6 +1057,8 @@ export async function getBookingView(viewer: Actor, bookingId: string): Promise<
       return { from: e.from, to: e.to, actorRole: e.actorRole, note: e.note, at: iso(e.at)! };
     }),
     reschedules,
+    completions,
+    disputeCaseId: booking.disputeCaseId ?? null,
     allowed: {
       steps: bookingSteps.filter((step) => {
         const def = stepDefinitions[step];
@@ -1072,7 +1072,8 @@ export async function getBookingView(viewer: Actor, bookingId: string): Promise<
         role === "customer" && booking.status === "awaiting_customer_approval" && current?.status === "submitted"
           ? current.id
           : null,
-      cancel: can("cancelled") ? cancellationOutcome(booking.status, role, booking.inspectionFeeLkr) : null,
+      // While completion is being decided, administrators cancel through that decision.
+      cancel: can("cancelled") && !settlingCompletion ? cancellationOutcome(booking.status, role, booking.inspectionFeeLkr) : null,
       requestReschedule:
         party !== null &&
         canReschedule(booking.mode, booking.status) &&
@@ -1080,6 +1081,11 @@ export async function getBookingView(viewer: Actor, bookingId: string): Promise<
         reschedules.length < MAX_RESCHEDULE_REQUESTS,
       respondRescheduleId: party && pendingReschedule && pendingReschedule.requestedBy !== party ? pendingReschedule.id : null,
       withdrawRescheduleId: party && pendingReschedule?.requestedBy === party ? pendingReschedule.id : null,
+      requestCompletion: role === "technician" && can("completion_requested") && Boolean(booking.acceptedQuotationId),
+      withdrawCompletionId:
+        role === "technician" && booking.status === "completion_requested" ? (booking.currentCompletionId ?? null) : null,
+      answerCompletionId: role === "customer" && settlingCompletion ? (booking.currentCompletionId ?? null) : null,
+      decideCompletion: role === "admin" && settlingCompletion,
     },
   };
 }

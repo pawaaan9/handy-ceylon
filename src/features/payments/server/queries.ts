@@ -56,6 +56,7 @@ export type RefundView = {
   reference: string | null;
   statusMessage: string | null;
   requestedByRole: "customer" | "admin";
+  caseId: string | null;
   createdAt: string;
   completedAt: string | null;
   /** An administrator can record the result now. */
@@ -111,6 +112,7 @@ function toRefundView(id: string, r: RefundDoc): RefundView {
     reference: r.reference,
     statusMessage: r.statusMessage,
     requestedByRole: r.requestedByRole,
+    caseId: r.caseId ?? null,
     createdAt: isoOr(r.createdAt),
     completedAt: iso(r.completedAt),
     resolvable: r.status === "needs_review" || waiting,
@@ -163,7 +165,7 @@ export async function getPaymentView(viewer: Actor, bookingId: string): Promise<
     }
   }
   const waived = payment.totalDueLkr - amountOwed(payment);
-  if (waived > 0) lines.push({ label: "Reduced by refunds", amountLkr: -waived });
+  if (waived > 0) lines.push({ label: "Reduced by Handy Ceylon", amountLkr: -waived });
 
   const online = payment.online?.environment === env ? payment.online : null;
   const position = settlementPosition(payment, settled, env, config.commissionBps);
@@ -202,7 +204,7 @@ export async function getPaymentView(viewer: Actor, bookingId: string): Promise<
           effectLkr: e.effectLkr,
           environment: e.environment,
           reference: e.reference,
-          note: viewer.role === "technician" && e.type === "refund" ? null : e.note,
+          note: viewer.role === "technician" && (e.type === "refund" || e.type === "adjustment") ? null : e.note,
           at: isoOr(e.at),
         };
       })

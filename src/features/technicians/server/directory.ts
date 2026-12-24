@@ -4,7 +4,7 @@ import type { Timestamp } from "firebase-admin/firestore";
 
 import { adminDb } from "@/lib/firebase/admin";
 import { collections } from "@/lib/firestore/collections";
-import type { ReviewDoc, TechnicianDoc } from "@/lib/firestore/models";
+import type { TechnicianDoc } from "@/lib/firestore/models";
 import { resolveCursor, scanPage } from "@/lib/firestore/paging";
 import { PAGE_SIZE, type Page, type PageRequest } from "@/lib/pagination";
 
@@ -46,7 +46,6 @@ export type DirectoryTechnicianView = {
   completedJobs: number;
 };
 
-export type DirectoryReviewView = { rating: number; comment: string | null; customerFirstName: string; createdAt: string };
 
 const db = () => adminDb();
 const technicians = () => db().collection(collections.technicians);
@@ -120,26 +119,4 @@ export async function getDirectoryTechnicians(uids: string[], date: string | nul
   return snaps
     .filter((s) => s.exists && isListed(s.data() as TechnicianDoc))
     .map((s) => toDirectoryView(s.id, s.data() as TechnicianDoc, date));
-}
-
-/** The technician's latest reviews from completed bookings; empty until customers leave some. */
-export async function listTechnicianReviews(uid: string, limit = 5): Promise<DirectoryReviewView[]> {
-  const snap = await db()
-    .collection(collections.reviews)
-    .where("technicianId", "==", uid)
-    .orderBy("createdAt", "desc")
-    .limit(limit)
-    .get();
-  if (snap.empty) return [];
-  const reviews = snap.docs.map((d) => d.data() as ReviewDoc);
-  const customers = await db().getAll(...[...new Set(reviews.map((r) => r.customerId))].map((id) => db().collection(collections.customers).doc(id)));
-  const firstName = new Map(
-    customers.filter((c) => c.exists).map((c) => [c.id, String(c.get("displayName") ?? "").split(" ")[0] || "Customer"]),
-  );
-  return reviews.map((r) => ({
-    rating: r.rating,
-    comment: r.comment,
-    customerFirstName: firstName.get(r.customerId) ?? "Customer",
-    createdAt: iso(r.createdAt) ?? new Date(0).toISOString(),
-  }));
 }

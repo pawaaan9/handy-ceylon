@@ -28,7 +28,7 @@ import { addDays, colomboToday, createServiceRequestSchema } from "@/features/re
 import { createServiceRequest } from "@/features/requests/server/repository";
 import { adminDb } from "@/lib/firebase/admin";
 
-import { createCustomerWithAddress, resetEmulators, seedCatalogue, seedTechnician, uploadAs } from "./helpers";
+import { createCustomerWithAddress, finishJob, resetEmulators, seedCatalogue, seedTechnician, uploadAs } from "./helpers";
 
 beforeEach(async () => {
   await resetEmulators();
@@ -160,7 +160,7 @@ describe("Technician Visit", () => {
     expect(confirmed.agreedTotalLkr).toBe(27500);
     expect(confirmed.payment).toMatchObject({ visitFeeLkr: 1500, repairChargesLkr: 26000, totalDueLkr: 27500 });
     await runBookingStep(tom, bookingId, "start_work");
-    await runBookingStep(tom, bookingId, "complete_work");
+    await finishJob(alice.uid, "tom", bookingId);
     expect((await doc(`payments/${bookingId}`)).status).toBe("due");
   });
 
@@ -321,7 +321,7 @@ describe("Quote Online", () => {
     expect(after.history.some((e) => e.note?.includes("was LKR"))).toBe(true);
 
     await runBookingStep(tina, bookingId, "start_work");
-    await runBookingStep(tina, bookingId, "complete_work");
+    await finishJob(alice.uid, "tina", bookingId);
     expect(await doc(`payments/${bookingId}`)).toMatchObject({ status: "due", totalDueLkr: 30000 });
   });
 

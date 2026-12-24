@@ -67,6 +67,8 @@ const bucketOf: Record<BookingStatus, keyof JobBuckets | null> = {
   quote_rejected: "awaitingDecision",
   confirmed: "activeWork",
   work_in_progress: "activeWork",
+  completion_requested: "activeWork",
+  completion_disputed: "activeWork",
   completed: "completed",
   cancelled: null,
 };

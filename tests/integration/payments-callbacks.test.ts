@@ -6,7 +6,7 @@ import { duplicateAttemptId } from "@/features/payments/server/events";
 import { getOwnAttempt, getPaymentView } from "@/features/payments/server/queries";
 import { adminDb } from "@/lib/firebase/admin";
 
-import { createCustomer, resetEmulators, seedCatalogue } from "./helpers";
+import { createCustomer, finishJob, resetEmulators, seedCatalogue } from "./helpers";
 import {
   REPAIRS,
   VISIT_FEE,
@@ -130,7 +130,7 @@ describe("PayHere callbacks", () => {
     await decideQuotation(job.alice, { quotationId: job.quotationId, decision: "approve", reason: null });
     const { runBookingStep } = await import("@/features/bookings/server/repository");
     await runBookingStep(job.tom, job.bookingId, "start_work");
-    await runBookingStep(job.tom, job.bookingId, "complete_work");
+    await finishJob(job.alice, "tom", job.bookingId);
     expect(await account(job.bookingId)).toMatchObject({ status: "due", totalDueLkr: 27_500, creditedLkr: 1500 });
     await payOnline(job, REPAIRS);
     expect(await account(job.bookingId)).toMatchObject({ status: "paid", creditedLkr: 27_500 });

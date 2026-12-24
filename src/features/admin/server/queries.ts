@@ -6,9 +6,11 @@ import { paymentEnvironment } from "@/config/payments.server";
 import { finishedBookingStatuses, bookingStatuses } from "@/features/bookings/types";
 import { amountOwed, netPaid, statusIn } from "@/features/payments/account";
 import { accountStatuses } from "@/features/payments/types";
+import { openCaseStatuses } from "@/features/support/types";
 import { adminDb } from "@/lib/firebase/admin";
 import { collections } from "@/lib/firestore/collections";
 import type { CustomerDoc, PaymentDoc, ServiceCategoryDoc, ServiceDoc, TechnicianDoc } from "@/lib/firestore/models";
+import { displayNames } from "@/lib/firestore/names";
 import { resolveCursor, scanPage } from "@/lib/firestore/paging";
 import { PAGE_SIZE, type Page, type PageRequest } from "@/lib/pagination";
 
@@ -22,14 +24,6 @@ import { assertAdmin, type AdminActor } from "./actor";
 const db = () => adminDb();
 const iso = (t: unknown) => (t as Timestamp | null | undefined)?.toDate().toISOString() ?? null;
 const count = async (query: FirebaseFirestore.Query) => (await query.count().get()).data().count;
-
-
-async function namesFor(collection: string, uids: string[]): Promise<Map<string, string>> {
-  const unique = [...new Set(uids.filter(Boolean))];
-  if (unique.length === 0) return new Map();
-  const snaps = await db().getAll(...unique.map((uid) => db().collection(collection).doc(uid)));
-  return new Map(snaps.filter((s) => s.exists).map((s) => [s.id, (s.get("displayName") as string) ?? s.id]));
-}
 
 // ── Overview ────────────────────────────────────────────────────────────────
 
@@ -49,7 +43,7 @@ async function outstandingLkr(status: PaymentDoc["status"]): Promise<number> {
 }
 
 export async function getAdminOverview() {
-  const [customers, technicians, techniciansOnline, openRequests, activeJobs, completedJobs, paymentsDue, paymentsDueLkr] = await Promise.all([
+  const [customers, technicians, techniciansOnline, openRequests, activeJobs, completedJobs, paymentsDue, paymentsDueLkr, openCases] = await Promise.all([
     count(db().collection(collections.customers)),
     count(db().collection(collections.technicians)),
     count(db().collection(collections.technicians).where("availability", "==", "online")),
@@ -58,6 +52,7 @@ export async function getAdminOverview() {
     count(db().collection(collections.bookings).where("status", "==", "completed")),
     count(db().collection(collections.payments).where("status", "==", "due")),
     outstandingLkr("due"),
+    count(db().collection(collections.supportCases).where("status", "in", [...openCaseStatuses])),
   ]);
   return {
     customers,
@@ -68,6 +63,7 @@ export async function getAdminOverview() {
     completedJobs,
     paymentsDue,
     paymentsDueLkr,
+    openCases,
   };
 }
 
@@ -230,8 +226,8 @@ export async function listPaymentsPage(
     keep: async (docs: QueryDocumentSnapshot[]) => {
       const payments = docs.map((d) => d.data() as PaymentDoc);
       const [customers, technicians] = await Promise.all([
-        namesFor(collections.customers, payments.map((p) => p.customerId)),
-        namesFor(collections.technicians, payments.map((p) => p.technicianId)),
+        displayNames(collections.customers, payments.map((p) => p.customerId)),
+        displayNames(collections.technicians, payments.map((p) => p.technicianId)),
       ]);
       return payments.map((p) => ({
         bookingId: p.bookingId,

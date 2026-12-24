@@ -1,0 +1,114 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useId, useState, useTransition } from "react";
+
+import { ActionFields, runFormAction, type ActionField } from "@/components/forms/action-form";
+import { FormAlert } from "@/components/forms/form-alert";
+import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
+import type { ActionResult } from "@/lib/action-result";
+import { storagePaths } from "@/lib/firestore/collections";
+
+import { useUploads } from "../use-uploads";
+import { AttachButton, UploadList } from "./upload-controls";
+
+/**
+ * A form with fields and files, for problems and support cases. Like
+ * ActionForm, it keeps one submission key until it's accepted, so a retry
+ * can't send twice; the key also names the folder its files go to.
+ */
+export function EvidenceForm({
+  action,
+  uid,
+  values = {},
+  fields,
+  maxFiles,
+  openLabel,
+  submitLabel,
+  intro,
+  tone = "default",
+  doneBase,
+}: {
+  action: (values: unknown) => Promise<ActionResult<{ id: string } | undefined>>;
+  uid: string;
+  /** Fixed values sent with the form. */
+  values?: Record<string, string>;
+  fields: ActionField[];
+  maxFiles: number;
+  /** Shows a button first; without it the form is always open. */
+  openLabel?: string;
+  submitLabel: string;
+  intro?: React.ReactNode;
+  tone?: "default" | "outline";
+  /** Where to go afterwards: the new record's id is added to it. */
+  doneBase?: string;
+}) {
+  const router = useRouter();
+  const formId = useId();
+  const [pending, startTransition] = useTransition();
+  const [open, setOpen] = useState(!openLabel);
+  const [submissionKey, setSubmissionKey] = useState(() => crypto.randomUUID());
+  const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const uploads = useUploads({ draftPrefix: storagePaths.evidenceDraftPrefix(uid, submissionKey), max: maxFiles });
+
+  function submit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const entered = Object.fromEntries(new FormData(form));
+    setError(null);
+    setFieldErrors({});
+    uploads.clearProblems();
+    startTransition(async () => {
+      const result = await runFormAction(action, { ...entered, ...values, submissionKey, attachments: uploads.values });
+      if (!result.ok) {
+        setError(result.fieldErrors?.attachments ?? result.error);
+        setFieldErrors(result.fieldErrors ?? {});
+        router.refresh();
+        return;
+      }
+      form.reset();
+      uploads.reset();
+      setSubmissionKey(crypto.randomUUID());
+      if (openLabel) setOpen(false);
+      if (doneBase && result.data?.id) router.push(`${doneBase}/${result.data.id}`);
+      else router.refresh();
+    });
+  }
+
+  if (!open) {
+    return (
+      <Button type="button" size="lg" variant={tone} onClick={() => setOpen(true)}>
+        {openLabel}
+      </Button>
+    );
+  }
+  return (
+    <form onSubmit={submit} className={openLabel ? "w-full space-y-3 rounded-lg border p-4" : "space-y-4"} noValidate>
+      {intro ? <div className="text-sm text-muted-foreground">{intro}</div> : null}
+      <ActionFields formId={formId} fields={fields} errors={fieldErrors} />
+      <div className="space-y-2">
+        <div className="flex flex-wrap items-center gap-3">
+          <AttachButton uploads={uploads} disabled={pending}>
+            Add photos or PDFs
+          </AttachButton>
+          <span className="text-sm text-muted-foreground">Optional. Up to {maxFiles} files, 10 MB each.</span>
+        </div>
+        <UploadList uploads={uploads} disabled={pending} />
+      </div>
+      {error ? <FormAlert tone="error">{error}</FormAlert> : null}
+      <div className="flex flex-wrap gap-2">
+        <Button type="submit" size="lg" disabled={pending || uploads.uploading}>
+          {pending ? <Spinner data-icon="inline-start" aria-hidden="true" /> : null}
+          {submitLabel}
+        </Button>
+        {openLabel ? (
+          <Button type="button" size="lg" variant="ghost" disabled={pending} onClick={() => setOpen(false)}>
+            Close
+          </Button>
+        ) : null}
+      </div>
+    </form>
+  );
+}

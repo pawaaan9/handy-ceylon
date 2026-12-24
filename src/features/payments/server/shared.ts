@@ -3,9 +3,11 @@ import "server-only";
 import { FieldValue, type Transaction } from "firebase-admin/firestore";
 
 import { refs as bookingRefs } from "@/features/bookings/server/shared";
+import { caseRef } from "@/features/support/server/records";
 import { adminDb } from "@/lib/firebase/admin";
 import { collections, subcollections } from "@/lib/firestore/collections";
-import type { LedgerEntryDoc, PaymentDoc } from "@/lib/firestore/models";
+import type { LedgerEntryDoc, PaymentDoc, SupportCaseDoc } from "@/lib/firestore/models";
+import { UserFacingError } from "@/lib/errors";
 import { formatLkr } from "@/lib/format";
 
 import { derivedFields } from "../account";
@@ -25,6 +27,13 @@ export const refs = {
 };
 
 export const PAYMENT_NOT_FOUND = "This payment could not be found.";
+
+/** A money decision can only be made in an open case about the same job. */
+export async function requireOpenCase(tx: Transaction, caseId: string, bookingId: string): Promise<void> {
+  const found = (await tx.get(caseRef(caseId))).data() as SupportCaseDoc | undefined;
+  if (!found || found.bookingId !== bookingId) throw new UserFacingError("That support case isn't about this job.");
+  if (found.status === "resolved") throw new UserFacingError("That support case is resolved. Reopen it first.");
+}
 
 /** Marks messages about money that isn't real. */
 export const testLabel = (env: PaymentEnvironment) => (env === "live" ? "" : "[Test] ");

@@ -5,6 +5,7 @@ import { bookingIdSchema } from "@/features/bookings/schemas";
 const id = (message: string) => z.string().regex(/^[A-Za-z0-9_-]{1,128}$/, message);
 export const orderIdSchema = id("Invalid payment");
 const refundId = id("Invalid refund");
+const caseId = id("Invalid case");
 const submissionKey = z.string().regex(/^[A-Za-z0-9_-]{16,64}$/, "Invalid submission");
 const reason = z.string().trim().min(5, "Give a reason (at least 5 characters)").max(500, "Keep it under 500 characters");
 const note = z
@@ -48,7 +49,11 @@ export const issueRefundSchema = z.object({
   submissionKey,
   /** The customer's request this answers, if any. */
   requestId: refundId.optional(),
+  /** The support case this was decided in, if any. */
+  caseId: caseId.optional(),
 });
+/** Lowers what the customer still owes. Always decided in a support case. */
+export const reducePriceSchema = z.object({ bookingId: bookingIdSchema, caseId, amountLkr, reason, submissionKey });
 export const rejectRefundSchema = z.object({ refundId, reason });
 export const resolveRefundSchema = z
   .object({ refundId, outcome: z.enum(["completed", "failed"]), reference: z.string().trim().max(80).optional(), note })
@@ -67,6 +72,7 @@ export const resolveReviewSchema = z.object({ attemptId: orderIdSchema, reason }
 
 export type StartCheckoutInput = z.output<typeof startCheckoutSchema>;
 export type RespondCashInput = z.output<typeof respondCashSchema>;
+export type ReducePriceInput = z.output<typeof reducePriceSchema>;
 export type IssueRefundInput = z.output<typeof issueRefundSchema>;
 export type ResolveRefundInput = z.output<typeof resolveRefundSchema>;
 export type RecordSettlementInput = z.output<typeof recordSettlementSchema>;

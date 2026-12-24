@@ -13,9 +13,7 @@ import {
   getDirectoryTechnician,
   getDirectoryTechnicians,
   listDirectory,
-  listTechnicianReviews,
 } from "@/features/technicians/server/directory";
-import { adminDb } from "@/lib/firebase/admin";
 
 import { createCustomerWithAddress, resetEmulators, seedCatalogue, seedTechnician } from "./helpers";
 
@@ -109,16 +107,6 @@ describe("Technician directory", () => {
     expect(one.items.map((t) => t.uid)).toEqual(["anil", "bimal"]);
     expect(two.items.map((t) => t.uid)).toEqual(["chamari"]);
     expect(two.nextAfter).toBeNull();
-  });
-
-  it("shows stored reviews with the customer's first name only", async () => {
-    await seedDirectory();
-    const alice = await createCustomerWithAddress("alice@example.com", "0771234567");
-    expect(await listTechnicianReviews("anil")).toEqual([]);
-    await adminDb().doc("reviews/r1").set({ bookingId: "b1", customerId: alice.uid, technicianId: "anil", categoryId: "plumbing", rating: 5, comment: "Quick and tidy", createdAt: new Date() });
-    expect(await listTechnicianReviews("anil")).toEqual([
-      expect.objectContaining({ rating: 5, comment: "Quick and tidy", customerFirstName: "Nimal" }),
-    ]);
   });
 });
 

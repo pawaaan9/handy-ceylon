@@ -19,6 +19,7 @@ import type { RequestDetailView } from "@/features/requests/views";
 import { adminDb } from "@/lib/firebase/admin";
 import { collections, subcollections } from "@/lib/firestore/collections";
 import type { BookingDoc, OfferDoc, QuotationDoc, ServiceRequestDoc } from "@/lib/firestore/models";
+import { displayNames } from "@/lib/firestore/names";
 import { resolveCursor, scanPage } from "@/lib/firestore/paging";
 import { PAGE_SIZE, type Page, type PageRequest } from "@/lib/pagination";
 
@@ -45,13 +46,6 @@ const bookings = () => db().collection(collections.bookings);
 const iso = (t: unknown) => (t as Timestamp | null | undefined)?.toDate().toISOString() ?? null;
 /** Text search reads more records per page than a plain list, so it is capped separately. */
 const SEARCH_SCAN_LIMIT = 1_000;
-
-async function namesFor(collection: string, uids: (string | null | undefined)[]): Promise<Map<string, string>> {
-  const unique = [...new Set(uids.filter((u): u is string => Boolean(u)))];
-  if (unique.length === 0) return new Map();
-  const snaps = await db().getAll(...unique.map((uid) => db().collection(collection).doc(uid)));
-  return new Map(snaps.filter((s) => s.exists).map((s) => [s.id, String(s.get("displayName") ?? s.id)]));
-}
 
 // ── Requests ────────────────────────────────────────────────────────────────
 
@@ -110,7 +104,7 @@ export async function listAdminRequests(
     const snap = await requests().doc(filters.rawQ!).get();
     if (snap.exists) {
       const r = snap.data() as ServiceRequestDoc;
-      const names = await namesFor(collections.customers, [r.customerId]);
+      const names = await displayNames(collections.customers, [r.customerId]);
       return { items: [toRequestRow(snap.id, r, names.get(r.customerId) ?? "Unknown customer")], nextAfter: null, partial: false };
     }
   }
@@ -124,7 +118,7 @@ export async function listAdminRequests(
     maxScan: filters.q ? SEARCH_SCAN_LIMIT : 600,
     keep: async (docs: QueryDocumentSnapshot[]) => {
       const candidates = docs.map((d) => ({ id: d.id, r: d.data() as ServiceRequestDoc }));
-      const names = await namesFor(
+      const names = await displayNames(
         collections.customers,
         candidates.filter(({ r }) => matchesAdminFilters(r, filters)).map(({ r }) => r.customerId),
       );
@@ -209,7 +203,7 @@ export async function getAdminRequestDetail(actor: AdminActor, requestId: string
   const quotations = quotationSnap.docs.map((d) => ({ id: d.id, q: d.data() as QuotationDoc }));
   const [customerSnap, technicianNames] = await Promise.all([
     db().collection(collections.customers).doc(customerId).get(),
-    namesFor(collections.technicians, [
+    displayNames(collections.technicians, [
       request.selectedTechnicianId,
       ...offers.map((o) => o.technicianId),
       ...quotations.map(({ q }) => q.technicianId),
@@ -318,8 +312,8 @@ export async function listAdminJobs(
   assertAdmin(actor);
   const named = async (entries: { id: string; b: BookingDoc }[]) => {
     const [customers, technicians] = await Promise.all([
-      namesFor(collections.customers, entries.map(({ b }) => b.customerId)),
-      namesFor(collections.technicians, entries.map(({ b }) => b.technicianId)),
+      displayNames(collections.customers, entries.map(({ b }) => b.customerId)),
+      displayNames(collections.technicians, entries.map(({ b }) => b.technicianId)),
     ]);
     return (b: BookingDoc) => ({
       customer: customers.get(b.customerId) ?? "Unknown customer",

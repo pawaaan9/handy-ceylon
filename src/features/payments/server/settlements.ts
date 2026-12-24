@@ -6,6 +6,8 @@ import { getPaymentConfig } from "@/config/payments.server";
 import { assertAdmin, type AdminActor } from "@/features/admin/server/actor";
 import { aboutBooking, technicianLinks } from "@/features/bookings/server/shared";
 import { notify } from "@/features/notifications/server/notify";
+import { casesRef } from "@/features/support/server/records";
+import { openCaseStatuses } from "@/features/support/types";
 import { adminDb } from "@/lib/firebase/admin";
 import type { BookingDoc, PaymentDoc, SettlementDoc } from "@/lib/firestore/models";
 import { UserFacingError } from "@/lib/errors";
@@ -54,6 +56,9 @@ export async function recordSettlement(actor: AdminActor, input: RecordSettlemen
     if (position.state !== "pending" || !position.amounts || commissionBps === null) {
       throw new UserFacingError("This job isn't fully paid yet, or a refund or cash report is open.");
     }
+    // A payout can't be undone, so it waits until any complaint about the job is settled.
+    const openCases = await tx.get(casesRef().where("bookingId", "==", input.bookingId).where("status", "in", [...openCaseStatuses]).limit(1));
+    if (!openCases.empty) throw new UserFacingError("This job has an open support case. Resolve it before settling with the technician.");
     const { amounts } = position;
     if (amounts.payoutLkr !== input.expectedPayoutLkr) {
       throw new UserFacingError("The amount has changed since this page loaded. Refresh and check it again.");

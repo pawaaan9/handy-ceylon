@@ -70,6 +70,7 @@ async function AdminDashboardPageContent() {
               value={formatLkr(overview.paymentsDueLkr)}
               tone="sand"
             />
+            <LinkedStat href="/admin/support" label="Open support cases" value={overview.openCases} tone="urgent" />
             <LinkedStat href="/admin/customers" label="Customers" value={overview.customers} tone="primary" />
             <LinkedStat href="/admin/technicians" label="Technicians" value={overview.technicians} tone="navy" />
             <LinkedStat href="/admin/technicians?status=online" label="Technicians online now" value={overview.techniciansOnline} tone="leaf" />

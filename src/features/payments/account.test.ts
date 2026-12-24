@@ -31,7 +31,7 @@ describe("payableNow", () => {
   it("offers only the visit fee, and only once the inspection is done", () => {
     const fee = { purpose: "visit_fee", amountLkr: 1500 };
     const statuses = bookingStatuses.filter((s) => payableNow(job(), s, "live"));
-    expect(statuses.sort()).toEqual(["awaiting_customer_approval", "confirmed", "quote_rejected", "work_in_progress"]);
+    expect(statuses.sort()).toEqual(["awaiting_customer_approval", "completion_disputed", "completion_requested", "confirmed", "quote_rejected", "work_in_progress"]);
     for (const s of statuses) expect(payableNow(job(), s, "live")).toEqual(fee);
   });
 

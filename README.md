@@ -11,8 +11,8 @@ Firestore, Storage · Firebase Admin SDK.
 **Status:** foundation, landing page, authentication & user management, service catalogue, saved
 addresses, customer service requests (Phase 4), **Get Help Now** (Phase 5), **Get a Quote** —
 Technician Visit and Quote Online (Phase 6) — the **technician workspace and profiles** (Phase 7),
-**technician discovery and booking management** (Phase 8), **payments and financial records** (Phase 9) and
-**notifications and communication** (Phase 10) are built. Online payment is **off by default** and real-money
+**technician discovery and booking management** (Phase 8), **payments and financial records** (Phase 9),
+**notifications and communication** (Phase 10) and **job completion, reviews and support** (Phase 11) are built. Online payment is **off by default** and real-money
 mode is locked: it has not been run against a PayHere account yet. See [Payments](#payments). Email is **off**
 until a mail provider is configured. See [Email and other channels](#email-and-other-channels).
 
@@ -61,6 +61,12 @@ until a mail provider is configured. See [Email and other channels](#email-and-o
   with its full lifecycle, quotation and status history, cancellation, and **requests to move the
   visit** that the other party approves or declines. The request page tracks the booking method,
   status history, responses, the booked visit and **updates** (notifications) for that request.
+- **Job completion**: the technician asks with notes and optional before/after photos; the job is completed only
+  when the customer confirms it, or an administrator decides. The customer can report a problem instead.
+- **Reviews**: one per completed booking, written by its customer, shown on technician profiles with a rating
+  worked out from the published reviews. Reported reviews go to administrators.
+- **Help and support** (`/customer/support`): customers report issues about a booking, payment or technician.
+  Administrators investigate, keep private notes, and link refunds or price reductions to the case.
 - **Technician work queue** filters by type, category, service, district, urgency and timing.
 - **Admin oversight** of requests and jobs with search, filters, status history and every response.
 - **Payments**: an LKR breakdown before paying, PayHere hosted checkout, cash confirmed by both sides, a
@@ -153,11 +159,13 @@ Never prefix Admin, PayHere or SMTP credentials with `NEXT_PUBLIC_` or commit `.
    technician counts, quotation comparisons and technician dashboard need (`serviceRequests`,
    `technicians`, `quotations`, `bookings`, and a collection-group index on `offers`), and the ones the
    payment pages need (`payments`, `paymentAttempts`, `paymentEvents`, `refunds`), and the ones for the
-   live unread count, email delivery and message reports (`items`, `notificationDeliveries`, `messageReports`).
+   live unread count, email delivery and message reports (`items`, `notificationDeliveries`, `messageReports`),
+   and the ones for reviews and support cases (`reviews`, `supportCases`).
    Wait until they finish building in **Firestore → Indexes** before testing in production.
 10. *Recommended:* in **Google Cloud Console → Cloud Storage → your bucket → Lifecycle**, add a rule
-   to delete objects with the prefixes `requestMedia/` and `messageDrafts/` older than 7 days. This removes
-   files that were uploaded but never submitted or sent.
+   to delete objects with the prefixes `requestMedia/`, `messageDrafts/` and `evidenceDrafts/` older than 7 days.
+   This removes files that were uploaded but never submitted or sent. Don't add `completionMedia/`,
+   `supportMedia/` or `conversations/`: those are the saved files.
 
 ### First administrator
 
@@ -195,18 +203,20 @@ sign-in shows the emulator's test account picker.
 | `serviceCategories/{slug}`, `services/{id}` | Catalogue (active flags, subcategories) |
 | `phoneIndex/{E.164}` | One account per mobile number |
 | `serviceRequests/{id}` (+ `/private/details`, `/history/{id}`, `/offers/{technicianId}`) | Customer service requests — see below |
-| `bookings/{id}` (+ `/statusHistory/{id}`, `/reschedules/{id}`) | One technician's job for one request — see Get Help Now; requests to move the visit — see Discovery and booking management |
+| `bookings/{id}` (+ `/statusHistory/{id}`, `/reschedules/{id}`, `/completions/{id}`) | One technician's job for one request — see Get Help Now; requests to move the visit — see Discovery and booking management; completion requests with notes, photos and the customer's answer — see Job completion, reviews and support |
 | `quotations/{id}` | Itemized quotations: on-site, online and revisions (versioned, never edited once decided) |
 | `payments/{bookingId}` (+ `/ledger/{id}`) | Each job's account: what's owed, paid online and in cash, and its status; the ledger is its transaction history — see Payments |
 | `paymentAttempts/{orderId}` | One online checkout: amount, currency, status, PayHere reference, timestamps |
 | `paymentEvents/{id}` | Verified messages from PayHere, one per distinct message, with how often it arrived |
 | `refunds/{id}` | Refund requests and refunds, with who decided and why |
 | `settlements/{bookingId}` | Payout to the technician (or commission received on cash), with its reference |
+| `reviews/{bookingId}` (+ `/history/{id}`), `reviewReports/{reviewId}_{uid}` | One review per booking, every version and moderation decision; reports about reviews |
+| `supportCases/{id}` (+ `/events/{id}`, `/internal/{id}`) | Reported issues and completion disputes: the timeline people see, and separately the notes only administrators see |
 | `conversations/{requestId}_{technicianId}` (+ `/messages/{id}`) | Customer ↔ technician threads; messages hold `senderId`, `body`, `attachments`, `createdAt` |
 | `messageReports/{id}`, `messageBlocks/{blockerId}_{blockedId}`, `conversationAccessLog/{id}` | Reports and decisions, blocks, and each time an administrator opened a reported conversation |
 | `notifications/{uid}/items/{id}` | In-app notifications for any role (`recipientId`, `type`, `title`, `body`, `link`, `entityType`, `entityId`, `requestId`, `count`, `read`, `readAt`, `createdAt`, `updatedAt`) |
 | `notificationDeliveries/{id}` | One notification on one outside channel: status, attempts, next try, last error; never the address |
-| `rateLimits/{action}_{uid}` | Counters for messages and reports |
+| `rateLimits/{action}_{uid}` | Counters for messages, reports, completion requests and support cases |
 
 Security Rules: `firestore.rules` and `storage.rules`. Full field-level types: `src/lib/firestore/models.ts`.
 
@@ -245,12 +255,15 @@ Security Rules: `firestore.rules` and `storage.rules`. Full field-level types: `
 | Awaiting customer approval | booking | `awaiting_customer_approval` | customer approves → `confirmed` · asks for a revision → `quote_rejected` · rejects → `cancelled` |
 | Revision requested | booking | `quote_rejected` | technician sends a revision (max 3 versions) · either side cancels |
 | Confirmed job | booking | `confirmed` | technician starts work → `work_in_progress` |
-| Completed | booking | `work_in_progress` → `completed` | technician |
+| Completion to confirm | booking | `work_in_progress` → `completion_requested` | technician asks; the customer confirms or reports a problem |
+| Problem reported | booking | `completion_requested` → `completion_disputed` | customer; the technician puts it right and asks again |
+| Completed | booking | `completed` | customer confirms, or an administrator decides — never the technician |
 | Cancelled | booking (+ request) | `cancelled` | see below |
 
 The request mirrors the booking's status in `bookingStatus` for lists. Transitions live in
 `src/features/bookings/state-machine.ts`; clients only send named steps (`confirm_visit`,
-`start_travel`, `arrive`, `start_work`, `complete_work`), never a status.
+`start_travel`, `arrive`, `start_work`), never a status. Finishing a job has its own actions: see
+[Job completion, reviews and support](#job-completion-reviews-and-support).
 
 **Who may cancel when**
 
@@ -262,6 +275,7 @@ The request mirrors the booking's status in `bookingStatus` for lists. Transitio
 | quote rejected | ✓ fee due | ✓ fee due | ✓ |
 | confirmed | ✓ fee due | — | ✓ |
 | work in progress | — | — | ✓ |
+| completion to confirm · problem reported | — | — | ✓ |
 
 "Fee due" applies only when the agreed inspection fee is above 0; it is recorded on the booking's
 `cancellation`. Admin cancellations never set a fee. Every cancellation needs a reason.
@@ -378,7 +392,7 @@ applicant resubmits. Only admins decide, never on their own application. A suspe
   (name, issuer, year), `documentPaths` (private, max 10); `workingDays`, `workingHours {start, end}`,
   `unavailableDates` (days off).
 - *Admin only:* `verificationStatus`, `suspension`, `approvedAt`, `approvedBy`.
-- *Server only:* `availability`, `ratingAverage`, `ratingCount`, `completedJobs`, `lastUrgentAcceptedAt`.
+- *Server only:* `availability`, `ratingAverage`, `ratingCount`, `ratingCounts`, `completedJobs`, `lastUrgentAcceptedAt`.
 
 The **completion indicator** is an eight-item checklist (photo, mobile, biography, experience and
 town, languages, services and districts, working hours, credentials), each linking to where it's fixed.
@@ -440,10 +454,12 @@ The amount is reserved before PayHere is called, so two administrators can't ref
 PayHere's answer is unclear, the refund waits as `needs_review` and is never retried automatically: check
 PayHere's dashboard, then record the result. Without API keys, and for payments not made by card, make the
 refund in PayHere's dashboard and record its reference. Cancelling a job never refunds by itself; money
-paid above what is still due shows as **Refund owed**.
+paid above what is still due shows as **Refund owed**. Refunds and price reductions decided in a support case
+are linked to it: see [Job completion, reviews and support](#job-completion-reviews-and-support).
 
 **Technician earnings.** Money collected is shown as *pending settlement*, never as earnings, until an
-administrator records the payout and its reference. The app doesn't send bank transfers. The 10% commission
+administrator records the payout and its reference. A job can't be settled while a support case about it is
+open. The app doesn't send bank transfers. The 10% commission
 (`PLATFORM_COMMISSION_PERCENT`) applies to everything collected for the job, cash included; for cash jobs the technician owes the
 commission. PayHere's own fees are not deducted from the technician's share.
 
@@ -556,11 +572,9 @@ person's own notifications; `/admin/reports` and `/admin/reports/{id}` for repor
 
 | Who | Updates |
 |---|---|
-| Customer | Request received; technician accepted; visit offers and changes to them; quotations and revisions; visit booked, moved or asked to move; each job step; cancellations; payments, failed payments and refunds; the outcome of a report |
-| Technician | Offer or quotation chosen or not; quotation approved, sent back, rejected or expired; visit changes; cancellations; payments and settlements; application received and decided; suspension and reinstatement |
-| Administrator | New applications, payments needing attention, refund requests, reported conversations |
-
-`review_received` is reserved: it will be used once customers can leave reviews.
+| Customer | Request received; technician accepted; visit offers and changes to them; quotations and revisions; visit booked, moved or asked to move; each job step; completion to confirm; cancellations; payments, failed payments and refunds; replies and outcomes on support cases; their review taken down or put back; the outcome of a report |
+| Technician | Offer or quotation chosen or not; quotation approved, sent back, rejected or expired; visit changes; completion confirmed or a problem reported; new reviews; cancellations; payments and settlements; application received and decided; suspension and reinstatement |
+| Administrator | New applications, payments needing attention, refund requests, reported conversations and reviews, support cases, completion disputes and completion requests nobody answered |
 
 **No duplicates.** A notification is written in the same transaction as its event, so a retried action can't
 add a second one. Events that can arrive more than once (PayHere callbacks, admin alerts) use a fixed id made
@@ -607,7 +621,9 @@ queued or sent before that.
 3. Open **Admin → Email delivery**. It lists anything missing. Use **Send a test email to me**.
 4. *Recommended:* set `CRON_SECRET` to a random value of 32 characters or more (`openssl rand -hex 32`) and have a
    scheduler call `/api/notifications/deliver` every few minutes, by GET or POST, with the header
-   `Authorization: Bearer <CRON_SECRET>`. Without it, retries happen only while people are using the site.
+   `Authorization: Bearer <CRON_SECRET>`. Without it, retries happen only while people are using the site. The same
+   call sends the reminders about unanswered completion requests, **even if email is off**; without a scheduler
+   those reminders aren't sent.
 
 **Who gets email.** Only addresses verified in Firebase Auth, and never disabled accounts. Accounts with only a mobile number get
 in-app notifications. Chat messages, offer edits and minor job steps stay in the app.
@@ -622,6 +638,63 @@ get the same email twice.
 as a problem on the admin page and sends nothing. To add one, implement `ChannelProvider`
 (`src/features/notifications/server/channels/types.ts`), register it in `channels/index.ts`, and add its settings
 to `src/config/messaging.server.ts`.
+
+### Job completion, reviews and support
+
+**Routes.** Completion is on the job pages (`/customer/bookings/{id}`, `/technician/jobs/{id}`, `/admin/jobs/{id}`).
+Reviews: `/customer/bookings/{id}`, `/customer/technicians/{uid}`, `/technician/reviews`, `/admin/reviews`.
+Support: `/customer/support`, `/customer/support/new`, `/customer/support/{id}`, `/admin/support`,
+`/admin/support/{id}`.
+
+**Completion rules**
+
+1. The booked technician asks for completion while the job is in progress, with notes (10–2,000 characters) and up
+   to 4 before and 4 after photos. The request records the accepted quotation and price at that moment.
+   Quotations themselves are never changed.
+2. The customer **confirms**, or **reports a problem**. The technician can take the request back to carry on working.
+3. Only the customer's confirmation, or an administrator's decision with an explanation, completes the job. Only
+   then does the balance become due and the job count for the technician.
+4. **Nothing is completed automatically.** If the customer doesn't answer, they are reminded once after 2 days and
+   administrators are told once after 5 (both need the scheduler).
+
+**When the customer disagrees**, the job becomes `completion_disputed` and a support case opens that the customer,
+the technician and administrators all see. The technician puts it right and asks again, the customer confirms after
+all, or an administrator decides: complete, back to work, or cancel. Further problems on the same job continue the
+same case. The case closes when the job is confirmed, decided complete or cancelled. No money moves by itself.
+
+**Reviews**
+
+- Only the customer of a `completed` booking can write one, within 90 days, once. The review's id is the booking's id,
+  so a second one can't exist.
+- A whole number of stars from 1 to 5 and up to 1,000 characters (optional). The customer can change it twice within
+  14 days; every version is kept.
+- `ratingCounts`, `ratingCount` and `ratingAverage` on the technician change in the same transaction as the review and
+  are worked out from published reviews. No action accepts an average.
+- Profiles show the customer's first name, the service and the date. Technicians can't edit or remove reviews. They
+  can report one about themselves, and customers can report any review.
+- Administrators can take a review down, put it back or keep it, always with a reason. They can't change its words or
+  stars. A review that has been taken down doesn't count towards the rating and can't be replaced.
+
+**Support cases**
+
+- A customer reports an issue about one of their own bookings: a category, a description and up to 5 files (JPG,
+  PNG, WebP or PDF). The technician isn't told and can't see it.
+- Statuses: `open` → `investigating` ⇄ `waiting_for_customer` → `resolved`, and administrators can reopen a case. Every
+  step is stored with who did it and when, including the time it was resolved.
+- Internal notes are stored in a separate collection (`internal`) that customer and technician pages never read.
+- Limits: 5 new cases a day; 5 replies a minute and 50 a day.
+
+**Refunds and price reductions**
+
+- Opening a case never refunds anything. An administrator decides on the job's payment page, opened from the case.
+- **Refund**: the same process as in [Payments](#payments). A case can be closed as *Refunded* only after a linked refund is
+  confirmed by PayHere, or recorded with PayHere's reference, and can't be closed while one is unconfirmed.
+- **Price reduction**: lowers the unpaid balance of a finished job and is recorded in the transaction history. Money
+  already paid can only go back as a refund.
+
+**Files.** Photos and documents are uploaded to `evidenceDrafts/{uid}/…`, checked by content, and moved to
+`completionMedia/` or `supportMedia/`, which no browser can read. They are opened through `/api/bookings/…` and
+`/api/support/…`, which check who is asking every time.
 
 ## Security model
 
@@ -642,7 +715,10 @@ to `src/config/messaging.server.ts`.
   can't write either, and administrators see a conversation only through a report. Email deliveries, reports,
   blocks, access records and rate limits are closed to every client.
 - Message files are uploaded to `messageDrafts/{uid}/…`, checked and moved by the server, and never readable
-  from Storage by a client.
+  from Storage by a client. Completion photos and support files work the same way from `evidenceDrafts/{uid}/…`.
+- Completion requests, reviews, review reports and support cases (with their internal notes) are closed to every
+  client, administrators included. Pages get them from the server, which decides what each person may see.
+- Every completion, review, moderation, support, refund and price decision is recorded with who made it and when.
 - Technician documents live at `technicianDocuments/{uid}/…` in Storage: uploads only into the
   uploader's own folder (PDF or image, ≤ 10 MB, verified email); readable by the owner and admins
   through short-lived signed links.

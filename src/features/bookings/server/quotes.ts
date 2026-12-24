@@ -13,6 +13,7 @@ import type {
 import { AuthError, UserFacingError } from "@/lib/errors";
 import { colomboToday } from "@/lib/dates";
 import { formatLkr } from "@/lib/format";
+import { keyedId } from "@/lib/keyed-id";
 
 import { notify, notifyTopic } from "@/features/notifications/server/notify";
 import { timeSlotLabels } from "@/features/requests/types";
@@ -30,7 +31,7 @@ import {
 import { assertTransition, offerTransitions, quotationTransitions, serviceRequestTransitions } from "../state-machine";
 import { bookingModeLabels, type BookingMode } from "../types";
 import type { RemoteQuotationView, TechnicianRequestView, VisitOfferView } from "../views";
-import { quotationIdFor, toQuotationView } from "./repository";
+import { toQuotationView } from "./repository";
 import {
   REQUEST_GONE,
   aboutBooking,
@@ -320,7 +321,7 @@ export async function submitRemoteQuotation(
   technicianUid: string,
   input: SubmitRemoteQuotationInput,
 ): Promise<{ id: string; created: boolean }> {
-  const id = quotationIdFor(`${input.requestId}:${technicianUid}`, input.submissionKey);
+  const id = keyedId(`${input.requestId}:${technicianUid}`, input.submissionKey);
   const conversationId = conversationIdFor(input.requestId, technicianUid);
   return db().runTransaction(async (tx) => {
     const [reqSnap, techSnap, existing, conversationSnap] = await tx.getAll(

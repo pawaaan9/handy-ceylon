@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { uploadSchema, uploadsSchema } from "@/features/attachments/types";
 import { timeSlots } from "@/features/requests/types";
 import { addDays, colomboToday, isRealDate } from "@/lib/dates";
 
@@ -76,7 +77,7 @@ export const declineUrgentRequestSchema = z.object({ requestId });
 // ── Booking steps ───────────────────────────────────────────────────────────
 
 /** Named steps rather than raw statuses: clients can't ask for an arbitrary status. */
-export const bookingSteps = ["confirm_visit", "start_travel", "arrive", "start_work", "complete_work"] as const;
+export const bookingSteps = ["confirm_visit", "start_travel", "arrive", "start_work"] as const;
 export type BookingStep = (typeof bookingSteps)[number];
 export const bookingStepSchema = z.object({ bookingId: bookingIdSchema, step: z.enum(bookingSteps) });
 
@@ -85,6 +86,48 @@ export const cancelBookingSchema = z.object({
   reason: z.string().trim().min(5, "Tell us briefly why (at least 5 characters)").max(300, "Keep it under 300 characters"),
 });
 export type CancelBookingInput = z.output<typeof cancelBookingSchema>;
+
+// ── Completion ──────────────────────────────────────────────────────────────
+
+export const MAX_COMPLETION_PHOTOS = 8;
+export const MAX_PROBLEM_FILES = 5;
+export const completionPhotoKinds = ["before", "after"] as const;
+export type CompletionPhotoKind = (typeof completionPhotoKinds)[number];
+export const completionIdSchema = docId("Invalid completion request");
+const requiredText = (min: number, max: number, message: string) =>
+  z.string().trim().min(min, message).max(max, `Keep it under ${max.toLocaleString("en-LK")} characters`);
+
+export const requestCompletionSchema = z.object({
+  bookingId: bookingIdSchema,
+  submissionKey,
+  notes: requiredText(10, 2000, "Describe the work you finished (at least 10 characters)"),
+  photos: z
+    .array(uploadSchema.extend({ kind: z.enum(completionPhotoKinds) }))
+    .max(MAX_COMPLETION_PHOTOS, `Attach up to ${MAX_COMPLETION_PHOTOS} photos`)
+    .default([]),
+});
+export type RequestCompletionInput = z.output<typeof requestCompletionSchema>;
+
+/** `completionId` is the request the person was looking at, so an old page can't answer a newer one. */
+export const completionOnlySchema = z.object({ bookingId: bookingIdSchema, completionId: completionIdSchema });
+export type CompletionOnlyInput = z.output<typeof completionOnlySchema>;
+
+export const disputeCompletionSchema = completionOnlySchema.extend({
+  submissionKey,
+  description: requiredText(20, 2000, "Describe what isn't right (at least 20 characters)"),
+  attachments: uploadsSchema(MAX_PROBLEM_FILES),
+});
+export type DisputeCompletionInput = z.output<typeof disputeCompletionSchema>;
+
+/** What an administrator can decide when the two don't agree, or the customer doesn't answer. */
+export const completionOutcomes = ["completed", "return_to_work", "cancelled"] as const;
+export type CompletionOutcome = (typeof completionOutcomes)[number];
+export const decideCompletionSchema = z.object({
+  bookingId: bookingIdSchema,
+  outcome: z.enum(completionOutcomes, "Choose a decision"),
+  note: requiredText(10, 300, "Explain the decision (at least 10 characters)"),
+});
+export type DecideCompletionInput = z.output<typeof decideCompletionSchema>;
 
 // ── Quotations ──────────────────────────────────────────────────────────────
 

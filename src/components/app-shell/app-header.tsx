@@ -12,6 +12,8 @@ import { getCurrentUser, type CurrentUser } from "@/features/auth/server/dal";
 import { countOpenReports } from "@/features/messages/server/moderation";
 import { NotificationBell } from "@/features/notifications/components/notification-bell";
 import { countUnreadNotifications } from "@/features/notifications/server/notify";
+import { countReportedReviews } from "@/features/reviews/server/moderation";
+import { countOpenCases } from "@/features/support/server/admin";
 import { countApplicationsByStatus } from "@/features/technicians/server/applications";
 import { formatLocalMobile } from "@/lib/format";
 
@@ -40,14 +42,18 @@ function sidebarAccount(user: CurrentUser | null): SidebarAccountInfo | undefine
 const navBadges = cache(async (user: CurrentUser | null): Promise<Partial<Record<NavBadge, number>>> => {
   if (!user?.role) return {};
   try {
-    const [unreadNotifications, applications, openReports] = await Promise.all([
+    const [unreadNotifications, applications, openReports, openCases, reportedReviews] = await Promise.all([
       countUnreadNotifications(user.uid),
       user.role === "admin" ? countApplicationsByStatus() : null,
       user.role === "admin" ? countOpenReports(user) : 0,
+      user.role === "admin" ? countOpenCases(user) : 0,
+      user.role === "admin" ? countReportedReviews(user) : 0,
     ]);
     return {
       unreadNotifications,
       openReports,
+      openCases,
+      reportedReviews,
       pendingApplications: applications ? applications.pending + applications.under_review : 0,
     };
   } catch {
