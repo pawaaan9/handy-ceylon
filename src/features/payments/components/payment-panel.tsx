@@ -9,7 +9,7 @@ import { formatDateTime, formatLkr } from "@/lib/format";
 import { reportCashAction, requestRefundAction, respondCashAction } from "../server/actions";
 import { getPaymentView, type PaymentView } from "../server/queries";
 import { paymentPurposeLabels, settlementStateLabels } from "../types";
-import { ActionForm } from "./action-form";
+import { ActionForm } from "@/components/forms/action-form";
 import { PayButton } from "./pay-button";
 import { AccountPill, EnvironmentNotice, LedgerList, PaymentBreakdown, RefundList } from "./payment-ui";
 

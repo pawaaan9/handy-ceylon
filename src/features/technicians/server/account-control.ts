@@ -43,6 +43,7 @@ export async function suspendTechnician(admin: CurrentUser, input: SuspendTechni
       title: "Your technician account is suspended",
       body: input.reason,
       link: "/technician/settings",
+      entity: { type: "technician", id: input.technicianUid },
     });
   });
 }
@@ -64,6 +65,7 @@ export async function reinstateTechnician(admin: CurrentUser, technicianUid: str
       title: "Your technician account is active again",
       body: "You can go online and respond to requests.",
       link: "/technician/dashboard",
+      entity: { type: "technician", id: technicianUid },
     });
   });
 }

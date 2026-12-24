@@ -3,7 +3,7 @@ import { Pager } from "@/components/app-shell/states";
 import { FormAlert } from "@/components/forms/form-alert";
 import { parsePageRequest } from "@/lib/pagination";
 
-import { listNotificationsPage } from "../server/notify";
+import { countUnreadNotifications, listNotificationsPage } from "../server/notify";
 import { NotificationList } from "./notification-list";
 
 /** The signed-in user's notifications, a page at a time. Callers check the role. */
@@ -19,10 +19,13 @@ export async function NotificationsPageContent({
   description: string;
 }) {
   const page = parsePageRequest(params);
-  const result = await listNotificationsPage(uid, page).catch((error) => {
-    console.error("[notifications] failed to load", error);
-    return null;
-  });
+  const [result, unreadTotal] = await Promise.all([
+    listNotificationsPage(uid, page).catch((error) => {
+      console.error("[notifications] failed to load", error);
+      return null;
+    }),
+    countUnreadNotifications(uid).catch(() => 0),
+  ]);
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       <PageHeader title="Notifications" description={description} />
@@ -30,7 +33,7 @@ export async function NotificationsPageContent({
         <FormAlert tone="error">We couldn&apos;t load your notifications. Refresh the page to try again.</FormAlert>
       ) : (
         <>
-          <NotificationList notifications={result.items} />
+          <NotificationList notifications={result.items} unreadTotal={unreadTotal} />
           <Pager basePath={basePath} params={params} page={page} result={result} noun="notifications" />
         </>
       )}

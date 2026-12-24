@@ -14,10 +14,11 @@ import { AuthError, UserFacingError } from "@/lib/errors";
 import { colomboToday } from "@/lib/dates";
 import { formatLkr } from "@/lib/format";
 
-import { notify } from "@/features/notifications/server/notify";
+import { notify, notifyTopic } from "@/features/notifications/server/notify";
 import { timeSlotLabels } from "@/features/requests/types";
 import { visitSlotConflict } from "@/features/technicians/availability";
 
+import { formatVisitSlot } from "../components/visit-slot";
 import { accountReadiness, isPastDeadline, technicianEligibility } from "../eligibility";
 import { computeQuotationTotals } from "../quotation";
 import {
@@ -32,6 +33,8 @@ import type { RemoteQuotationView, TechnicianRequestView, VisitOfferView } from 
 import { quotationIdFor, toQuotationView } from "./repository";
 import {
   REQUEST_GONE,
+  aboutBooking,
+  aboutRequest,
   conversationIdFor,
   createBooking,
   customerLinks,
@@ -40,6 +43,7 @@ import {
   recordBookingEvent,
   recordRequestEvent,
   refs,
+  technicianLinks,
   writeConversation,
   type Actor,
 } from "./shared";
@@ -122,7 +126,16 @@ export async function submitVisitOffer(technicianUid: string, input: SubmitVisit
         title: "New visit offer",
         body: `${tech.displayName} offered to visit for ${input.inspectionFeeLkr > 0 ? formatLkr(input.inspectionFeeLkr) : "free"}: ${request!.title}`,
         link: customerLinks.request(input.requestId),
-        requestId: input.requestId,
+        ...aboutRequest(input.requestId),
+      });
+    } else {
+      // Edits can come in bursts: one notification per offer, always showing the latest.
+      notifyTopic(tx, request!.customerId, `offer-updated:${input.requestId}:${technicianUid}`, {
+        type: "request_offer",
+        title: "A technician updated their visit offer",
+        body: `${tech.displayName}: ${input.inspectionFeeLkr > 0 ? formatLkr(input.inspectionFeeLkr) : "free visit"} — ${request!.title}`,
+        link: customerLinks.request(input.requestId),
+        ...aboutRequest(input.requestId),
       });
     }
     writeConversation(tx, conversationSnap, {
@@ -135,7 +148,11 @@ export async function submitVisitOffer(technicianUid: string, input: SubmitVisit
 
 export async function withdrawVisitOffer(technicianUid: string, requestId: string): Promise<void> {
   await db().runTransaction(async (tx) => {
-    const offerSnap = await tx.get(refs.offer(requestId, technicianUid));
+    const [offerSnap, reqSnap, techSnap] = await tx.getAll(
+      refs.offer(requestId, technicianUid),
+      refs.request(requestId),
+      refs.technician(technicianUid),
+    );
     const offer = offerSnap.data() as OfferDoc | undefined;
     if (!offer) throw new UserFacingError("You haven't made an offer on this request.");
     if (offer.status === "withdrawn") return;
@@ -143,6 +160,16 @@ export async function withdrawVisitOffer(technicianUid: string, requestId: strin
     assertTransition(offerTransitions, offer.status, "withdrawn", "technician");
     tx.update(offerSnap.ref, { status: "withdrawn", updatedAt: FieldValue.serverTimestamp() });
     tx.update(refs.request(requestId), { offerCount: FieldValue.increment(-1) });
+    const request = reqSnap.data() as ServiceRequestDoc;
+    if (request.status !== "open") return; // the customer already chose or cancelled
+    notify(tx, request.customerId, {
+      type: "request_offer",
+      title: "A technician withdrew their visit offer",
+      body: `${techSnap.get("displayName") ?? "The technician"}: ${request.title}`,
+      link: customerLinks.request(requestId),
+      ...aboutRequest(requestId),
+      inAppOnly: true,
+    });
   });
 }
 
@@ -215,7 +242,8 @@ export async function selectVisitOffer(
         type: "request_offer",
         title: "The customer chose another technician",
         body: request.title,
-        link: `/technician/requests/${input.requestId}`,
+        link: technicianLinks.request(input.requestId),
+        ...aboutRequest(input.requestId),
       });
     }
     tx.create(slotSnap.ref, {
@@ -225,11 +253,22 @@ export async function selectVisitOffer(
       requestId: input.requestId,
       createdAt: now,
     } satisfies Record<keyof TechnicianCalendarDoc, unknown>);
+    const visitSummary = `${request.title} — ${formatVisitSlot(visit)}. ${
+      offer.inspectionFeeLkr ? `Visit fee ${formatLkr(offer.inspectionFeeLkr)}.` : "The visit is free."
+    }`;
     notify(tx, input.technicianId, {
-      type: "booking_status",
+      type: "visit_confirmed",
       title: "Your visit offer was selected",
-      body: `${request.title} — ${visit.date}, ${timeSlotLabels[visit.timeSlot].toLowerCase()}. Visit fee ${formatLkr(offer.inspectionFeeLkr ?? 0)}.`,
-      link: `/technician/jobs/${bookingRef.id}`,
+      body: visitSummary,
+      link: technicianLinks.job(bookingRef.id),
+      ...aboutBooking(bookingRef.id, input.requestId),
+    });
+    notify(tx, customerUid, {
+      type: "visit_confirmed",
+      title: `Your visit with ${tech!.displayName} is booked`,
+      body: visitSummary,
+      link: customerLinks.booking(bookingRef.id),
+      ...aboutBooking(bookingRef.id, input.requestId),
     });
     tx.update(reqRef, {
       status: "assigned",
@@ -336,11 +375,11 @@ export async function submitRemoteQuotation(
     } satisfies Record<keyof QuotationDoc, unknown>);
     if (!pending) tx.update(reqSnap.ref, { quotationCount: FieldValue.increment(1), updatedAt: now });
     notify(tx, request!.customerId, {
-      type: "quotation_received",
+      type: pending ? "quotation_revised" : "quotation_received",
       title: pending ? "A technician updated their quotation" : "New quotation",
       body: `${(techSnap.data() as TechnicianDoc).displayName} quoted ${formatLkr(totals.totalLkr)}: ${request!.title}`,
       link: customerLinks.request(input.requestId),
-      requestId: input.requestId,
+      ...aboutRequest(input.requestId),
     });
     writeConversation(tx, conversationSnap, {
       requestId: input.requestId,
@@ -359,8 +398,18 @@ export async function withdrawRemoteQuotation(technicianUid: string, quotationId
     if (q.status === "withdrawn") return;
     if (q.status !== "submitted") throw new UserFacingError("This quotation has already been decided.");
     assertTransition(quotationTransitions, "submitted", "withdrawn", "technician");
+    const reqSnap = await tx.get(refs.request(q.requestId));
     tx.update(snap.ref, { status: "withdrawn", decidedAt: FieldValue.serverTimestamp() });
-    tx.update(refs.request(q.requestId), { quotationCount: FieldValue.increment(-1) });
+    tx.update(reqSnap.ref, { quotationCount: FieldValue.increment(-1) });
+    if (reqSnap.get("status") !== "open") return;
+    notify(tx, q.customerId, {
+      type: "quotation_decided",
+      title: "A technician withdrew their quotation",
+      body: `${formatLkr(q.totalLkr)}: ${reqSnap.get("title")}`,
+      link: customerLinks.request(q.requestId),
+      ...aboutRequest(q.requestId),
+      inAppOnly: true,
+    });
   });
 }
 
@@ -426,14 +475,23 @@ export async function selectRemoteQuotation(
         type: "quotation_decided",
         title: "The customer chose another quotation",
         body: request.title,
-        link: `/technician/requests/${quotation.requestId}`,
+        link: technicianLinks.request(quotation.requestId),
+        ...aboutRequest(quotation.requestId),
       });
     }
     notify(tx, quotation.technicianId, {
       type: "quotation_decided",
       title: `Quotation selected: ${formatLkr(quotation.totalLkr)}`,
       body: `${request.title} is confirmed. Arrange the visit with the customer.`,
-      link: `/technician/jobs/${bookingRef.id}`,
+      link: technicianLinks.job(bookingRef.id),
+      ...aboutBooking(bookingRef.id, quotation.requestId),
+    });
+    notify(tx, customerUid, {
+      type: "booking_status",
+      title: `Your job with ${tech!.displayName} is confirmed`,
+      body: `${request.title}: ${formatLkr(quotation.totalLkr)} for the scope in the quotation.`,
+      link: customerLinks.booking(bookingRef.id),
+      ...aboutBooking(bookingRef.id, quotation.requestId),
     });
     tx.update(reqSnap.ref, {
       status: "assigned",

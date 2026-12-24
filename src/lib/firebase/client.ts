@@ -29,8 +29,8 @@ import { getClientEnv } from "@/config/env.client";
 
 /**
  * Browser Firebase SDK. Used for sign-in, realtime reads allowed by Security
- * Rules, chat messages and media uploads. Privileged writes (roles, statuses,
- * prices, reviews) go through server code using the Admin SDK instead.
+ * Rules (own notifications and conversations) and file uploads. Firestore
+ * writes go through server code using the Admin SDK instead.
  */
 type FirebaseClient = {
   app: FirebaseApp;

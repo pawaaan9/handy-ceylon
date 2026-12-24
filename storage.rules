@@ -27,7 +27,7 @@ service firebase.storage {
       return request.resource.size <= mb * 1024 * 1024;
     }
 
-    function isProfilePhoto() {
+    function isWebPhoto() {
       return request.resource.contentType.matches('image/(jpeg|png|webp)');
     }
 
@@ -43,14 +43,9 @@ service firebase.storage {
       return request.resource.contentType == 'application/pdf';
     }
 
-    function isConversationParticipant(conversationId) {
-      return isSignedIn()
-        && request.auth.uid in firestore.get(/databases/(default)/documents/conversations/$(conversationId)).data.participantIds;
-    }
-
     match /avatars/{userId}/{fileName} {
       allow read: if true;
-      allow create: if isOwner(userId) && isProfilePhoto() && isUnderMb(5);
+      allow create: if isOwner(userId) && isWebPhoto() && isUnderMb(5);
       allow delete: if isOwner(userId);
       allow update: if false;
     }
@@ -87,10 +82,20 @@ service firebase.storage {
       allow update: if false;
     }
 
-    match /conversations/{conversationId}/{fileName} {
-      allow read: if isConversationParticipant(conversationId) || isAdmin();
-      allow create: if isConversationParticipant(conversationId) && isImage() && isUnderMb(10);
-      allow update, delete: if false;
+    // Files for a message being written. The server copies them to
+    // conversations/{conversationId}/{messageId}, checks what they really are,
+    // and serves them through the app after an access check. No client can
+    // reach that folder directly.
+    match /messageDrafts/{userId}/{draftId}/{fileName} {
+      allow read: if isOwner(userId);
+      // Uploading over an existing file also counts as "create".
+      allow create: if isOwner(userId)
+        && resource == null
+        && draftId.matches('[A-Za-z0-9_-]{16,64}')
+        && (isWebPhoto() || isPdf())
+        && isUnderMb(10);
+      allow delete: if isOwner(userId);
+      allow update: if false;
     }
 
     match /{allPaths=**} {

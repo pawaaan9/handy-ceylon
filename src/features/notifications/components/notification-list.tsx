@@ -11,15 +11,24 @@ import { Spinner } from "@/components/ui/spinner";
 import { formatDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
+import { useUnreadCount } from "../live";
 import { markNotificationsReadAction } from "../server/actions";
 import type { NotificationView } from "../server/notify";
+import { formatUnread } from "../types";
 
 /** The signed-in user's own notifications. Opening one marks it read. */
-export function NotificationList({ notifications }: { notifications: NotificationView[] }) {
+export function NotificationList({
+  notifications,
+  unreadTotal,
+}: {
+  notifications: NotificationView[];
+  /** Across every page, not just this one. */
+  unreadTotal: number;
+}) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
-  const unread = notifications.filter((n) => !n.read);
+  const unread = useUnreadCount(unreadTotal);
 
   function markRead(ids: string[] | "all", then?: () => void) {
     setError(null);
@@ -45,7 +54,7 @@ export function NotificationList({ notifications }: { notifications: Notificatio
         </span>
         <h2 className="mt-4 text-lg font-semibold text-foreground">No notifications yet</h2>
         <p className="mt-1 max-w-sm text-sm text-muted-foreground">
-          Customer decisions on your offers and quotations, job changes and account updates appear here.
+          Updates about your requests, jobs, payments and account appear here.
         </p>
       </div>
     );
@@ -55,9 +64,9 @@ export function NotificationList({ notifications }: { notifications: Notificatio
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-muted-foreground" aria-live="polite">
-          {unread.length === 0 ? "All caught up." : `${unread.length} unread`}
+          {unread === 0 ? "All caught up." : `${formatUnread(unread)} unread`}
         </p>
-        <Button variant="outline" size="lg" disabled={pending || unread.length === 0} onClick={() => markRead("all")}>
+        <Button variant="outline" size="lg" disabled={pending || unread === 0} onClick={() => markRead("all")}>
           {pending ? <Spinner data-icon="inline-start" aria-hidden="true" /> : <CheckCheck data-icon="inline-start" aria-hidden="true" />}
           Mark all as read
         </Button>

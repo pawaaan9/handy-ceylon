@@ -13,11 +13,13 @@ import { MAX_RESCHEDULE_REQUESTS, canReschedule, sameSlot, slotHasPassed } from 
 import type { RequestRescheduleInput, RespondRescheduleInput } from "../schemas";
 import type { RescheduleView } from "../views";
 import {
+  aboutBooking,
   assertTechnicianActive,
   customerLinks,
   recordBookingEvent,
   refs,
   requireParticipant,
+  technicianLinks,
   type Actor,
 } from "./shared";
 
@@ -36,7 +38,7 @@ function parties(actor: Actor): "customer" | "technician" {
 }
 
 function linkFor(party: "customer" | "technician", bookingId: string) {
-  return party === "customer" ? customerLinks.booking(bookingId) : `/technician/jobs/${bookingId}`;
+  return party === "customer" ? customerLinks.booking(bookingId) : technicianLinks.job(bookingId);
 }
 
 function assertMovable(booking: BookingDoc) {
@@ -108,11 +110,11 @@ export async function requestReschedule(actor: Actor, input: RequestRescheduleIn
     );
     const other = party === "customer" ? "technician" : "customer";
     notify(tx, other === "customer" ? booking.customerId : booking.technicianId, {
-      type: "booking_status",
+      type: "visit_rescheduled",
       title: `${roleName[party]} asked to move the visit`,
       body: `${booking.summary.title}: ${formatVisitSlot(input.to)} — ${input.reason}`,
       link: linkFor(other, input.bookingId),
-      requestId: booking.requestId,
+      ...aboutBooking(input.bookingId, booking.requestId),
     });
   });
   return { id: ref.id };
@@ -147,11 +149,11 @@ export async function respondToReschedule(actor: Actor, input: RespondReschedule
       recordBookingEvent(tx, input.bookingId, booking.status, booking.status, actor,
         `Declined moving the visit to ${formatVisitSlot(request.to)}${input.note ? `: ${input.note}` : ""}`);
       notify(tx, requesterUid, {
-        type: "booking_status",
+        type: "visit_rescheduled",
         title: "Your request to move the visit was declined",
         body: `${booking.summary.title}${input.note ? `: ${input.note}` : ""}. The visit stays ${booking.scheduledVisit ? formatVisitSlot(booking.scheduledVisit) : "as agreed"}.`,
         link: linkFor(requester, input.bookingId),
-        requestId: booking.requestId,
+        ...aboutBooking(input.bookingId, booking.requestId),
       });
       return;
     }
@@ -187,13 +189,16 @@ export async function respondToReschedule(actor: Actor, input: RespondReschedule
     tx.update(snap.ref, { scheduledVisit: request.to, pendingRescheduleId: null, updatedAt: now });
     recordBookingEvent(tx, input.bookingId, booking.status, booking.status, actor,
       `Visit moved ${booking.scheduledVisit ? `from ${formatVisitSlot(booking.scheduledVisit)} ` : ""}to ${formatVisitSlot(request.to)}`);
-    notify(tx, requesterUid, {
-      type: "booking_status",
-      title: "The visit has been moved",
-      body: `${booking.summary.title}: now ${formatVisitSlot(request.to)}.`,
-      link: linkFor(requester, input.bookingId),
-      requestId: booking.requestId,
-    });
+    // Both get the new time in writing, including whoever just approved it.
+    for (const party of ["customer", "technician"] as const) {
+      notify(tx, party === "customer" ? booking.customerId : booking.technicianId, {
+        type: "visit_rescheduled",
+        title: "The visit has been moved",
+        body: `${booking.summary.title}: now ${formatVisitSlot(request.to)}.`,
+        link: linkFor(party, input.bookingId),
+        ...aboutBooking(input.bookingId, booking.requestId),
+      });
+    }
   });
 }
 
@@ -214,11 +219,11 @@ export async function withdrawReschedule(actor: Actor, bookingId: string, resche
     recordBookingEvent(tx, bookingId, booking.status, booking.status, actor, `Withdrew the request to move the visit to ${formatVisitSlot(request.to)}`);
     const other = party === "customer" ? "technician" : "customer";
     notify(tx, other === "customer" ? booking.customerId : booking.technicianId, {
-      type: "booking_status",
+      type: "visit_rescheduled",
       title: "A request to move the visit was withdrawn",
       body: `${booking.summary.title}: the visit stays ${booking.scheduledVisit ? formatVisitSlot(booking.scheduledVisit) : "as agreed"}.`,
       link: linkFor(other, bookingId),
-      requestId: booking.requestId,
+      ...aboutBooking(bookingId, booking.requestId),
     });
   });
 }

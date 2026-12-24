@@ -21,7 +21,7 @@ import {
   type ReviewApplicationInput,
   type TechnicianApplicationInput,
 } from "../schemas";
-import { notify } from "@/features/notifications/server/notify";
+import { notify, notifyAdmins } from "@/features/notifications/server/notify";
 
 import {
   applicationStatusLabels,
@@ -106,6 +106,7 @@ export async function submitApplication(
   const db = adminDb();
   const userRef = db.collection(collections.customers).doc(user.uid);
   const appRef = applicationsRef().doc(user.uid);
+  let submission = 1;
 
   await db.runTransaction(async (tx) => {
     const [userSnap, appSnap] = await Promise.all([tx.get(userRef), tx.get(appRef)]);
@@ -158,6 +159,21 @@ export async function submitApplication(
     } satisfies Record<keyof TechnicianApplicationDoc, unknown>);
     tx.update(userRef, { displayName: input.fullName, phoneNumber: input.phoneNumber, updatedAt: now });
     applyPhone();
+    notify(tx, user.uid, {
+      type: "account",
+      title: "We've received your technician application",
+      body: "Our team checks every application by hand. You'll hear from us here when there's a decision.",
+      link: "/technician/application",
+      entity: { type: "application", id: user.uid },
+    });
+    submission = submissionCount;
+  });
+  await notifyAdmins(`application:${user.uid}:${submission}`, {
+    type: "admin_alert",
+    title: submission > 1 ? "A technician application was sent again" : "New technician application",
+    body: `${input.fullName}, ${input.city}`,
+    link: `/admin/technician-applications/${user.uid}`,
+    entity: { type: "application", id: user.uid },
   });
 }
 
@@ -206,6 +222,7 @@ export async function reviewApplication(
               : `Technician application: ${applicationStatusLabels[input.decision].toLowerCase()}`,
           body: (input.decision === "info_requested" ? input.requestedInformation : input.rejectionReason) ?? "",
           link: "/technician/application",
+          entity: { type: "application", id: input.applicantUid },
         });
       }
       return;
@@ -263,6 +280,7 @@ export async function reviewApplication(
       title: "You're approved as a Handy Ceylon technician",
       body: "Complete your profile and set your working hours so customers can book you.",
       link: "/technician/profile",
+      entity: { type: "application", id: input.applicantUid },
     });
   });
 

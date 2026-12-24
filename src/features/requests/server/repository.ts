@@ -6,8 +6,11 @@ import { FieldValue, Timestamp } from "firebase-admin/firestore";
 
 import { snapshotAddress } from "@/features/addresses/server/repository";
 import { isPastDeadline } from "@/features/bookings/eligibility";
+import { aboutRequest, customerLinks, technicianLinks } from "@/features/bookings/server/shared";
 import { serviceRequestTransitions } from "@/features/bookings/state-machine";
+import type { BookingMode } from "@/features/bookings/types";
 import { getSelectableService } from "@/features/catalogue/server/repository";
+import { notify } from "@/features/notifications/server/notify";
 import { isOwnedPath } from "@/features/users/server/profile-photo";
 import { adminDb, adminStorage } from "@/lib/firebase/admin";
 import { collections, docIds, storagePaths, subcollections } from "@/lib/firestore/collections";
@@ -44,6 +47,12 @@ const historyRef = (requestId: string) =>
   requestsRef().doc(requestId).collection(subcollections.requestHistory);
 
 const NOT_FOUND = "This request could not be found.";
+
+const submittedMessages: Record<BookingMode, string> = {
+  urgent: "verified technicians near you can now accept it.",
+  quote_visit: "technicians who cover your area can now offer a visit.",
+  quote_online: "technicians who cover your area can now send you a quotation.",
+};
 
 /**
  * Server-derived document id. The same customer + submission key always maps
@@ -191,6 +200,13 @@ export async function createServiceRequest(
       note: null,
       at: now,
     } satisfies Record<keyof ServiceRequestEventDoc, unknown>);
+    notify(tx, uid, {
+      type: "request_submitted",
+      title: "We've received your request",
+      body: `${input.title}: ${submittedMessages[input.mode]}`,
+      link: customerLinks.request(ref.id),
+      ...aboutRequest(ref.id),
+    });
     return true;
   });
 
@@ -368,6 +384,14 @@ export async function cancelServiceRequest(uid: string, input: CancelServiceRequ
     if (!canTransition(serviceRequestTransitions, status, "cancelled", "customer")) {
       throw new UserFacingError("This request can no longer be cancelled.");
     }
+    // Technicians who answered shouldn't keep waiting for a decision.
+    const [offers, quotations] = await Promise.all([
+      tx.get(ref.collection(subcollections.offers).where("status", "==", "pending")),
+      tx.get(
+        db.collection(collections.quotations).where("requestId", "==", ref.id).where("status", "==", "submitted"),
+      ),
+    ]);
+    const waiting = new Set([...offers.docs.map((d) => d.id), ...quotations.docs.map((d) => d.get("technicianId") as string)]);
     const now = FieldValue.serverTimestamp();
     tx.update(ref, {
       status: "cancelled",
@@ -382,5 +406,23 @@ export async function cancelServiceRequest(uid: string, input: CancelServiceRequ
       note: input.note,
       at: now,
     } satisfies Record<keyof ServiceRequestEventDoc, unknown>);
+    const title = snap.get("title") as string;
+    notify(tx, uid, {
+      type: "request_cancelled",
+      title: "Your request is cancelled",
+      body: `${title}. Technicians can no longer see it.`,
+      link: customerLinks.request(ref.id),
+      ...aboutRequest(ref.id),
+      inAppOnly: true,
+    });
+    for (const technicianId of waiting) {
+      notify(tx, technicianId, {
+        type: "request_cancelled",
+        title: "The customer cancelled a request you answered",
+        body: title,
+        link: technicianLinks.request(ref.id),
+        ...aboutRequest(ref.id),
+      });
+    }
   });
 }

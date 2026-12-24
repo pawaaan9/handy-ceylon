@@ -1,5 +1,6 @@
 import { LifeBuoy, Zap } from "lucide-react";
 import Link from "next/link";
+import { cache } from "react";
 
 import { LinePattern } from "@/components/illustrations/line-pattern";
 import { Logo } from "@/components/layout/logo";
@@ -8,13 +9,15 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { routes } from "@/config/site";
 import { authRoutes, roleHomes } from "@/features/auth/redirects";
 import { getCurrentUser, type CurrentUser } from "@/features/auth/server/dal";
+import { countOpenReports } from "@/features/messages/server/moderation";
+import { NotificationBell } from "@/features/notifications/components/notification-bell";
 import { countUnreadNotifications } from "@/features/notifications/server/notify";
 import { countApplicationsByStatus } from "@/features/technicians/server/applications";
 import { formatLocalMobile } from "@/lib/format";
 
 import { AppNav } from "./app-nav";
 import { MobileNav } from "./mobile-nav";
-import { navByRole, roleLabels, type NavBadge } from "./nav-config";
+import { navByRole, notificationPaths, roleLabels, type NavBadge } from "./nav-config";
 import { SidebarAccount, type SidebarAccountInfo } from "./sidebar-account";
 import { UserMenu } from "./user-menu";
 
@@ -33,21 +36,24 @@ function sidebarAccount(user: CurrentUser | null): SidebarAccountInfo | undefine
   };
 }
 
-/** Live counts shown beside menu items. Never blocks the menu if it fails. */
-async function navBadges(user: CurrentUser | null): Promise<Partial<Record<NavBadge, number>>> {
+/** Counts shown beside menu items, read once for the sidebar and header. Never blocks the menu if it fails. */
+const navBadges = cache(async (user: CurrentUser | null): Promise<Partial<Record<NavBadge, number>>> => {
+  if (!user?.role) return {};
   try {
-    if (user?.role === "admin") {
-      const counts = await countApplicationsByStatus();
-      return { pendingApplications: counts.pending + counts.under_review };
-    }
-    if (user?.role === "technician" || user?.role === "customer") {
-      return { unreadNotifications: await countUnreadNotifications(user.uid) };
-    }
+    const [unreadNotifications, applications, openReports] = await Promise.all([
+      countUnreadNotifications(user.uid),
+      user.role === "admin" ? countApplicationsByStatus() : null,
+      user.role === "admin" ? countOpenReports(user) : 0,
+    ]);
+    return {
+      unreadNotifications,
+      openReports,
+      pendingApplications: applications ? applications.pending + applications.under_review : 0,
+    };
   } catch {
-    // Badges are a convenience.
+    return {}; // badges are a convenience
   }
-  return {};
-}
+});
 
 /** Navy sidebar (desktop). Reads the session, so it renders inside Suspense. */
 export async function AppSidebar() {
@@ -109,7 +115,9 @@ export async function AppHeader() {
           <Logo href={user?.role ? roleHomes[user.role] : "/"} />
         </div>
       </div>
-      {account ? null : user ? (
+      {account && user?.role ? (
+        <NotificationBell href={notificationPaths[user.role]} unread={badges.unreadNotifications ?? 0} />
+      ) : user ? (
         <UserMenu
           name={user.displayName}
           contact={user.email ?? formatLocalMobile(user.phoneNumber)}

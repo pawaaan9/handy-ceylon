@@ -130,10 +130,10 @@ describe("technician calendars", () => {
 });
 
 describe("notifications", () => {
-  it("are private to their owner, who may only mark them read", async () => {
+  it("are private to their owner and written only by the server", async () => {
     const tom = as("tom", "technician").firestore();
     await assertSucceeds(getDoc(doc(tom, "notifications/tom/items/n1")));
-    await assertSucceeds(updateDoc(doc(tom, "notifications/tom/items/n1"), { read: true }));
+    await assertFails(updateDoc(doc(tom, "notifications/tom/items/n1"), { read: true }));
     await assertFails(updateDoc(doc(tom, "notifications/tom/items/n1"), { title: "Forged" }));
     await assertFails(addDoc(collection(tom, "notifications/tom/items"), { title: "Forged", read: false }));
     await assertFails(getDoc(doc(as("gary", "technician").firestore(), "notifications/tom/items/n1")));

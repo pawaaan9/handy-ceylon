@@ -11,9 +11,10 @@ Firestore, Storage · Firebase Admin SDK.
 **Status:** foundation, landing page, authentication & user management, service catalogue, saved
 addresses, customer service requests (Phase 4), **Get Help Now** (Phase 5), **Get a Quote** —
 Technician Visit and Quote Online (Phase 6) — the **technician workspace and profiles** (Phase 7),
-**technician discovery and booking management** (Phase 8) and **payments and financial records** (Phase 9)
-are built. Online payment is **off by default** and real-money mode is locked: it has not been run against
-a PayHere account yet. See [Payments](#payments).
+**technician discovery and booking management** (Phase 8), **payments and financial records** (Phase 9) and
+**notifications and communication** (Phase 10) are built. Online payment is **off by default** and real-money
+mode is locked: it has not been run against a PayHere account yet. See [Payments](#payments). Email is **off**
+until a mail provider is configured. See [Email and other channels](#email-and-other-channels).
 
 ## Features
 
@@ -47,7 +48,11 @@ a PayHere account yet. See [Payments](#payments).
   materials, extras, timeline, exclusions, assumptions, validity) from the description, measurements,
   site details and media. Selecting one creates a confirmed booking. Price changes on site need a
   reasoned revision with itemized differences and the customer's approval.
-- **Messages** between the customer and each responding technician, about scope and timing.
+- **Live notifications** for customers, technicians and administrators: a notification page with older pages,
+  an unread count that updates by itself, a pop-up on other pages, and links to the request or job.
+  Optional **email** for the same updates, with retries and an admin page showing what was sent.
+- **Messages** between the customer and each responding technician, live, with photos and PDFs. Either
+  person can **block** or **report**; administrators review reports.
 - **Find technicians** (`/customer/technicians`): verified technicians filtered by service, district
   served, home district, online status and working day, with services, experience, service area and
   real reviews; a public **profile page**; and a side-by-side **comparison** of up to three, marking who
@@ -115,8 +120,14 @@ All variables are documented in [.env.example](.env.example).
 | `PLATFORM_COMMISSION_PERCENT` | Server only | Handy Ceylon's commission in percent, currently `10`; required for live |
 | `PAYMENTS_MAX_ONLINE_LKR` | Server only | Largest single online payment; default `50000` |
 | `PAYMENTS_LIVE_VERIFIED_MERCHANT_ID` | Server only | Live lock; set last, after the go-live checklist |
+| `EMAIL_PROVIDER` | Server only | Empty (default, no email) · `smtp` — see [Email and other channels](#email-and-other-channels) |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD` | **Server only** | Your mail provider's SMTP settings; port `587` by default |
+| `EMAIL_FROM` | Server only | Sender, e.g. `Handy Ceylon <no-reply@your-domain>` |
+| `APP_PUBLIC_URL` | Server only | The site's public `https` address, for links in emails |
+| `CRON_SECRET` | **Server only** | Optional, 32+ characters; lets a scheduler retry emails |
+| `SMS_PROVIDER`, `WHATSAPP_PROVIDER`, `PUSH_PROVIDER` | Server only | Leave empty; no provider is built in yet |
 
-Never prefix Admin or PayHere credentials with `NEXT_PUBLIC_` or commit `.env.local` / service-account JSON
+Never prefix Admin, PayHere or SMTP credentials with `NEXT_PUBLIC_` or commit `.env.local` / service-account JSON
 (both are git-ignored). Admin modules import `server-only`, so client imports fail the build.
 
 ## Firebase setup (console)
@@ -141,11 +152,12 @@ Never prefix Admin or PayHere credentials with `NEXT_PUBLIC_` or commit `.env.lo
 9. Deploying `firestore.indexes.json` creates the composite indexes the technician request list,
    technician counts, quotation comparisons and technician dashboard need (`serviceRequests`,
    `technicians`, `quotations`, `bookings`, and a collection-group index on `offers`), and the ones the
-   payment pages need (`payments`, `paymentAttempts`, `paymentEvents`, `refunds`).
+   payment pages need (`payments`, `paymentAttempts`, `paymentEvents`, `refunds`), and the ones for the
+   live unread count, email delivery and message reports (`items`, `notificationDeliveries`, `messageReports`).
    Wait until they finish building in **Firestore → Indexes** before testing in production.
 10. *Recommended:* in **Google Cloud Console → Cloud Storage → your bucket → Lifecycle**, add a rule
-   to delete objects with the prefix `requestMedia/` older than 7 days. This removes uploads from
-   request drafts that were never submitted.
+   to delete objects with the prefixes `requestMedia/` and `messageDrafts/` older than 7 days. This removes
+   files that were uploaded but never submitted or sent.
 
 ### First administrator
 
@@ -190,8 +202,11 @@ sign-in shows the emulator's test account picker.
 | `paymentEvents/{id}` | Verified messages from PayHere, one per distinct message, with how often it arrived |
 | `refunds/{id}` | Refund requests and refunds, with who decided and why |
 | `settlements/{bookingId}` | Payout to the technician (or commission received on cash), with its reference |
-| `conversations/{requestId}_{technicianId}` (+ `/messages/{id}`) | Customer ↔ technician threads |
-| `notifications/{uid}/items/{id}` | In-app notifications for any role (`type`, `title`, `body`, `link`, `requestId`, `read`, `createdAt`) |
+| `conversations/{requestId}_{technicianId}` (+ `/messages/{id}`) | Customer ↔ technician threads; messages hold `senderId`, `body`, `attachments`, `createdAt` |
+| `messageReports/{id}`, `messageBlocks/{blockerId}_{blockedId}`, `conversationAccessLog/{id}` | Reports and decisions, blocks, and each time an administrator opened a reported conversation |
+| `notifications/{uid}/items/{id}` | In-app notifications for any role (`recipientId`, `type`, `title`, `body`, `link`, `entityType`, `entityId`, `requestId`, `count`, `read`, `readAt`, `createdAt`, `updatedAt`) |
+| `notificationDeliveries/{id}` | One notification on one outside channel: status, attempts, next try, last error; never the address |
+| `rateLimits/{action}_{uid}` | Counters for messages and reports |
 
 Security Rules: `firestore.rules` and `storage.rules`. Full field-level types: `src/lib/firestore/models.ts`.
 
@@ -378,10 +393,7 @@ videos of a Get a Quote request, through short-lived links signed only for activ
 never the customer's name, phone, address or access instructions (Security Rules deny
 `private/details`; Get Help Now media is for the assigned technician only).
 
-**Notifications** are written in the same transaction as their event: offer or quotation selected or
-not selected, quotation approved / revision requested / rejected / expired, job cancelled by the
-customer or an admin, application decisions, suspension and reinstatement. Only the owner can read
-them or mark them read.
+Technicians' notifications are described under [Notifications and messages](#notifications-and-messages).
 
 ### Payments
 
@@ -518,10 +530,8 @@ document is created with a conflict check, so two jobs can never take the same t
 pending request closes automatically (`closed`) when the job moves on or is cancelled. Statuses:
 `pending` → `approved` · `declined` · `withdrawn` · `closed`. Admins can see these but not act on them.
 
-**Customer updates.** Customers now get notifications too, written in the same transaction as the
-event and tagged with `requestId` so the request page shows the ones for that job: acceptance, visit
-offers, quotations and price changes, each job step, cancellations by the technician or an admin, and
-requests to move the visit.
+**Customer updates.** The request page shows the notifications about that request, matched by
+`requestId` — see [Notifications and messages](#notifications-and-messages).
 
 **Admin oversight.** Requests and jobs are paginated with status tabs (counted with aggregation
 queries), filters by type, district and category, and a search. A search that is an exact request or
@@ -535,6 +545,83 @@ Filters Firestore can't express are applied while scanning a bounded number of r
 stops early, the list says so and offers "Keep looking" instead of implying there are no more.
 Composite indexes for these queries are in `firestore.indexes.json` (`firebase deploy --only
 firestore:indexes`); the emulator doesn't need them.
+
+### Notifications and messages
+
+**Routes.** `/customer/notifications`, `/technician/notifications` and `/admin/notifications` for the signed-in
+person's own notifications; `/admin/reports` and `/admin/reports/{id}` for reported conversations;
+`/admin/delivery` for email.
+
+**What people are told about**
+
+| Who | Updates |
+|---|---|
+| Customer | Request received; technician accepted; visit offers and changes to them; quotations and revisions; visit booked, moved or asked to move; each job step; cancellations; payments, failed payments and refunds; the outcome of a report |
+| Technician | Offer or quotation chosen or not; quotation approved, sent back, rejected or expired; visit changes; cancellations; payments and settlements; application received and decided; suspension and reinstatement |
+| Administrator | New applications, payments needing attention, refund requests, reported conversations |
+
+`review_received` is reserved: it will be used once customers can leave reviews.
+
+**No duplicates.** A notification is written in the same transaction as its event, so a retried action can't
+add a second one. Events that can arrive more than once (PayHere callbacks, admin alerts) use a fixed id made
+from the event, so each reaches a person once. Repeating topics, such as several messages in one conversation,
+update one notification with a count.
+
+**Live updates.** Each signed-in tab keeps one Firestore listener, on that person's own unread notifications.
+It drives the count and pop-ups and refreshes the open page. An open conversation adds a second listener, which
+stops when the conversation is closed or scrolled away.
+
+**Messages**
+
+- Only the customer and that technician can read a conversation, and only the server can write one.
+- They can write while the technician's offer or quotation stands or the job is active, and for 14 days after
+  the job ends. A suspended technician can't write.
+- Up to 2,000 characters and 3 files (JPG, PNG, WebP or PDF, 10 MB each). The server checks each file's
+  contents, not just its name, and files are served through
+  `/api/messages/{conversationId}/{messageId}/{index}`, which checks access every time.
+- Each person can send 15 messages a minute and 300 a day, and 10 reports a day.
+- **Block** stops messages both ways between two people, in all their conversations. The job itself carries
+  on, and the other person isn't told who blocked.
+- **Report** sends the conversation to the administrators. An administrator can open a conversation **only
+  after it has been reported**, each opening is recorded in `conversationAccessLog`, and administrators can't
+  write in it. They can stop messages in that conversation or close the report; the person who reported is told.
+
+#### Email and other channels
+
+Notifications always appear in the app. Email is optional and off until every setting is present; nothing is
+queued or sent before that.
+
+1. Choose a mail provider that offers **SMTP**, and verify your sending domain with it (it will ask for SPF
+   and DKIM DNS records). Without this, messages are likely to be refused or marked as spam.
+2. Set these on the server (`.env.local`, or your host's secret settings), then restart:
+
+   ```bash
+   EMAIL_PROVIDER=smtp
+   SMTP_HOST=            # from your provider
+   SMTP_PORT=587         # 587 (STARTTLS) or 465 (TLS); unencrypted sending is refused
+   SMTP_USER=
+   SMTP_PASSWORD=
+   EMAIL_FROM="Handy Ceylon <no-reply@your-domain>"
+   APP_PUBLIC_URL=https://your-domain
+   ```
+3. Open **Admin → Email delivery**. It lists anything missing. Use **Send a test email to me**.
+4. *Recommended:* set `CRON_SECRET` to a random value of 32 characters or more (`openssl rand -hex 32`) and have a
+   scheduler call `/api/notifications/deliver` every few minutes, by GET or POST, with the header
+   `Authorization: Bearer <CRON_SECRET>`. Without it, retries happen only while people are using the site.
+
+**Who gets email.** Only addresses verified in Firebase Auth, and never disabled accounts. Accounts with only a mobile number get
+in-app notifications. Chat messages, offer edits and minor job steps stay in the app.
+
+**What the statuses mean.** *Accepted by provider* means the mail server took the message, not that it reached
+an inbox. *Failed* means it was refused, or that all 6 tries, spread over nearly 11 hours, failed; an administrator can use **Try
+again**. *Not sent* means it was never handed over, for example because there is no verified address or it was more than 24 hours
+late. If the server stops in the middle of sending, the message is tried again, so in rare cases someone may
+get the same email twice.
+
+**SMS, WhatsApp and push** each have their own switch but no provider yet, so leave them empty; naming one shows
+as a problem on the admin page and sends nothing. To add one, implement `ChannelProvider`
+(`src/features/notifications/server/channels/types.ts`), register it in `channels/index.ts`, and add its settings
+to `src/config/messaging.server.ts`.
 
 ## Security model
 
@@ -551,6 +638,11 @@ firestore:indexes`); the emulator doesn't need them.
 - Requests to move a visit (`bookings/{id}/reschedules`) are readable by the booking's two parties
   and admins only, and written only by the server. The directory exposes a fixed set of public
   profile fields to customers; it never reads private documents or contact details.
+- Notifications are readable only by their owner and conversations only by their two participants. Clients
+  can't write either, and administrators see a conversation only through a report. Email deliveries, reports,
+  blocks, access records and rate limits are closed to every client.
+- Message files are uploaded to `messageDrafts/{uid}/…`, checked and moved by the server, and never readable
+  from Storage by a client.
 - Technician documents live at `technicianDocuments/{uid}/…` in Storage: uploads only into the
   uploader's own folder (PDF or image, ≤ 10 MB, verified email); readable by the owner and admins
   through short-lived signed links.

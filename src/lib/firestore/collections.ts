@@ -28,6 +28,13 @@ export const collections = {
   refunds: "refunds",
   /** settlements/{bookingId} — technician payouts recorded by an administrator. */
   settlements: "settlements",
+  /** notificationDeliveries/{id} — email (and other channels) waiting, sent or failed. */
+  notificationDeliveries: "notificationDeliveries",
+  messageReports: "messageReports",
+  /** messageBlocks/{blockerId}_{blockedId} */
+  messageBlocks: "messageBlocks",
+  conversationAccessLog: "conversationAccessLog",
+  rateLimits: "rateLimits",
 } as const;
 
 /** Fixed document ids inside subcollections. */
@@ -66,6 +73,10 @@ export const storagePaths = {
   requestDraftPrefix: (uid: string, submissionKey: string) => `requestMedia/${uid}/${submissionKey}/`,
   /** Server-owned copies attached to a submitted request. */
   requestMediaPrefix: (requestId: string) => `serviceRequests/${requestId}/media/`,
+  /** Sender-owned uploads for a message that hasn't been sent yet. */
+  messageDraftPrefix: (uid: string, clientKey: string) => `messageDrafts/${uid}/${clientKey}/`,
+  /** Server-owned files of a sent message. */
+  messageMediaPrefix: (conversationId: string, messageId: string) => `conversations/${conversationId}/${messageId}/`,
 } as const;
 
 import type { UserRole } from "@/features/auth/roles";

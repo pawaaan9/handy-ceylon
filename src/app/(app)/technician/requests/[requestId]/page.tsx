@@ -19,7 +19,7 @@ import { MAX_QUOTATION_VERSIONS } from "@/features/bookings/schemas";
 import { getTechnicianRequestView } from "@/features/bookings/server/quotes";
 import { bookingModeLabels } from "@/features/bookings/types";
 import { Conversation } from "@/features/messages/components/conversation";
-import { listMessages } from "@/features/messages/server/repository";
+import { getConversation } from "@/features/messages/server/repository";
 import { formatSchedule } from "@/features/requests/format";
 import { requestIdSchema } from "@/features/requests/schemas";
 import { urgencyOptions } from "@/features/requests/types";
@@ -43,7 +43,7 @@ async function TechnicianRequestContent({ params }: PageProps<"/technician/reque
   // Not eligible and never responded → indistinguishable from missing.
   const request = await getTechnicianRequestView(user.uid, id.data);
   if (!request) notFound();
-  const messages = await listMessages(user.uid, request.conversationId);
+  const conversation = await getConversation(user.uid, request.conversationId);
 
   const canRespond = request.blockedReason === null;
   const pendingQuote = request.myQuotations.find((q) => q.status === "submitted");
@@ -178,10 +178,9 @@ async function TechnicianRequestContent({ params }: PageProps<"/technician/reque
           )}
 
           <Panel title="Questions for the customer">
-            {messages ? (
+            {conversation ? (
               <Conversation
-                conversationId={request.conversationId}
-                messages={messages}
+                conversation={conversation}
                 otherName="the customer"
                 emptyHint="Ask about the scope before you price it."
               />

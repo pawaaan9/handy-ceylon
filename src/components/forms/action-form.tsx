@@ -22,8 +22,8 @@ export type ActionField = {
 };
 
 /**
- * A small form behind a button, for money actions that need a reason, amount
- * or reference. The server validates everything again. One submission key is
+ * A small form behind a button, for actions that need a confirmation, reason,
+ * amount or reference. The server validates everything again. One submission key is
  * kept per opening, so a double-click or retry can't act twice.
  */
 export function ActionForm({
@@ -37,7 +37,7 @@ export function ActionForm({
 }: {
   action: (values: unknown) => Promise<ActionResult>;
   /** Fixed values sent with the form. */
-  values?: Record<string, string | number>;
+  values?: Record<string, string | number | boolean>;
   fields?: ActionField[];
   openLabel: string;
   submitLabel: string;

@@ -165,7 +165,7 @@ describe("payments and conversations", () => {
         totalDueLkr: 5000,
       });
       await setDoc(doc(db, "conversations/r1_tom"), { participantIds: ["alice", "tom"], customerId: "alice", technicianId: "tom" });
-      await setDoc(doc(db, "conversations/r1_tom/messages/m1"), { senderId: "alice", body: "Hi", attachmentPath: null });
+      await setDoc(doc(db, "conversations/r1_tom/messages/m1"), { senderId: "alice", body: "Hi", attachments: [] });
       await setDoc(doc(db, "quotations/q2"), { customerId: "alice", technicianId: "tina", status: "submitted", totalLkr: 4000 });
     });
   });

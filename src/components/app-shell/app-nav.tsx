@@ -5,10 +5,12 @@ import {
   CalendarDays,
   ClipboardCheck,
   ClipboardList,
+  Flag,
   Hammer,
   HardHat,
   Layers,
   LayoutDashboard,
+  Mail,
   MapPin,
   Settings,
   UserRound,
@@ -19,6 +21,8 @@ import {
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
+import { useUnreadCount } from "@/features/notifications/live";
+import { formatUnread } from "@/features/notifications/types";
 import { cn } from "@/lib/utils";
 
 import type { NavBadge, NavIcon, NavItem } from "./nav-config";
@@ -38,6 +42,8 @@ const icons: Record<NavIcon, (props: { className?: string }) => React.ReactEleme
   calendar: (p) => <CalendarDays {...p} aria-hidden="true" />,
   notifications: (p) => <Bell {...p} aria-hidden="true" />,
   settings: (p) => <Settings {...p} aria-hidden="true" />,
+  reports: (p) => <Flag {...p} aria-hidden="true" />,
+  delivery: (p) => <Mail {...p} aria-hidden="true" />,
 };
 
 /** Vertical navigation, grouped by section; `tone="dark"` for the navy sidebar, `light` for the mobile sheet. */
@@ -53,6 +59,7 @@ export function AppNav({
   onNavigate?: () => void;
 }) {
   const pathname = usePathname();
+  const unread = useUnreadCount(badges?.unreadNotifications ?? 0);
   if (items.length === 0) return null;
   const groups = items.reduce<{ section: string | undefined; items: NavItem[] }[]>((acc, item) => {
     const last = acc[acc.length - 1];
@@ -78,7 +85,7 @@ export function AppNav({
           <ul className="space-y-1">
             {group.items.map((item) => {
               const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
-              const count = item.badge ? badges?.[item.badge] : undefined;
+              const count = item.badge === "unreadNotifications" ? unread : item.badge ? badges?.[item.badge] : undefined;
               return (
                 <li key={item.href}>
                   <Link
@@ -103,7 +110,7 @@ export function AppNav({
                     <span className="flex-1">{item.label}</span>
                     {count ? (
                       <span className="rounded-full bg-urgent px-2 py-0.5 text-xs font-semibold text-urgent-foreground tabular-nums">
-                        {count}
+                        {formatUnread(count)}
                         <span className="sr-only">{item.badge === "unreadNotifications" ? " unread" : " waiting"}</span>
                       </span>
                     ) : null}

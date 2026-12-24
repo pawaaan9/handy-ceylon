@@ -7,8 +7,10 @@ import {
   AppSidebarSkeleton,
 } from "@/components/app-shell/app-header";
 import { PageSkeleton } from "@/components/app-shell/page-header";
+import { Toaster } from "@/components/ui/sonner";
 import { FirebaseAuthProvider } from "@/features/auth/components/firebase-auth-provider";
 import { getCurrentUser } from "@/features/auth/server/dal";
+import { LiveNotificationsProvider, NotificationListener } from "@/features/notifications/live";
 
 /**
  * Shell for signed-in areas. Authorization is NOT decided here (layouts don't
@@ -16,23 +18,26 @@ import { getCurrentUser } from "@/features/auth/server/dal";
  */
 export default function AppLayout({ children }: LayoutProps<"/">) {
   return (
-    <div className="flex min-h-dvh flex-1 bg-sand/40">
-      <Suspense fallback={<AppSidebarSkeleton />}>
-        <AppSidebar />
-      </Suspense>
-      <div className="flex min-w-0 flex-1 flex-col">
-        <Suspense fallback={<AppHeaderSkeleton />}>
-          <AppHeader />
+    <LiveNotificationsProvider>
+      <div className="flex min-h-dvh flex-1 bg-sand/40">
+        <Suspense fallback={<AppSidebarSkeleton />}>
+          <AppSidebar />
         </Suspense>
-        <main id="main" className="flex-1 px-4 py-8 sm:px-6 lg:px-10 lg:py-10">
-          <div className="mx-auto w-full max-w-6xl">
-            <Suspense fallback={<PageSkeleton />}>
-              <ClientAuth>{children}</ClientAuth>
-            </Suspense>
-          </div>
-        </main>
+        <div className="flex min-w-0 flex-1 flex-col">
+          <Suspense fallback={<AppHeaderSkeleton />}>
+            <AppHeader />
+          </Suspense>
+          <main id="main" className="flex-1 px-4 py-8 sm:px-6 lg:px-10 lg:py-10">
+            <div className="mx-auto w-full max-w-6xl">
+              <Suspense fallback={<PageSkeleton />}>
+                <ClientAuth>{children}</ClientAuth>
+              </Suspense>
+            </div>
+          </main>
+        </div>
       </div>
-    </div>
+      <Toaster theme="light" position="top-right" closeButton />
+    </LiveNotificationsProvider>
   );
 }
 
@@ -42,6 +47,7 @@ async function ClientAuth({ children }: { children: React.ReactNode }) {
   if (!user) return children;
   return (
     <FirebaseAuthProvider uid={user.uid} role={user.role}>
+      {user.role ? <NotificationListener uid={user.uid} /> : null}
       {children}
     </FirebaseAuthProvider>
   );

@@ -74,11 +74,22 @@ export async function assertTechnicianActive(tx: Transaction, technicianUid: str
   if (!ready.eligible) throw new UserFacingError(ready.reason);
 }
 
-/** Where notifications send customers. */
+/** Where notifications send people. */
 export const customerLinks = {
   request: (requestId: string) => `/customer/requests/${requestId}`,
   booking: (bookingId: string) => `/customer/bookings/${bookingId}`,
 };
+export const technicianLinks = {
+  request: (requestId: string) => `/technician/requests/${requestId}`,
+  job: (bookingId: string) => `/technician/jobs/${bookingId}`,
+};
+
+/** What a notification is about: a booking or request, plus the request it belongs to. */
+export const aboutBooking = (bookingId: string, requestId: string) => ({
+  entity: { type: "booking" as const, id: bookingId },
+  requestId,
+});
+export const aboutRequest = (requestId: string) => ({ entity: { type: "request" as const, id: requestId }, requestId });
 
 /**
  * Closes a reschedule request left pending when the booking moves to a
@@ -180,6 +191,7 @@ export function writeConversation(
       bookingId: data.bookingId ?? null,
       lastMessagePreview: null,
       lastMessageAt: null,
+      closedByAdmin: false,
       createdAt: FieldValue.serverTimestamp(),
     } satisfies Record<keyof ConversationDoc, unknown>);
   } else if (data.bookingId) {

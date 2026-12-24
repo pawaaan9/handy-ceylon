@@ -12,7 +12,7 @@ import { BookingPanel } from "@/features/bookings/components/booking-panel";
 import { RemoteQuotationsComparison, VisitOffersComparison } from "@/features/bookings/components/quote-comparison";
 import { countAvailableTechnicians, getBookingView } from "@/features/bookings/server/repository";
 import { listRemoteQuotations, listVisitOffers } from "@/features/bookings/server/quotes";
-import { listMessages } from "@/features/messages/server/repository";
+import { getConversation } from "@/features/messages/server/repository";
 import { NotificationFeed } from "@/features/notifications/components/notification-feed";
 import { listRequestNotifications } from "@/features/notifications/server/notify";
 import { CancelRequestButton } from "@/features/requests/components/cancel-request-button";
@@ -82,7 +82,7 @@ async function RequestPageContent({ params, searchParams }: PageProps<"/customer
     .map((r) => r.conversationId)
     .filter((c): c is string => Boolean(c));
   const threads = Object.fromEntries(
-    await Promise.all(conversationIds.map(async (c) => [c, await listMessages(user.uid, c)] as const)),
+    await Promise.all(conversationIds.map(async (c) => [c, await getConversation(user.uid, c)] as const)),
   );
   const tradeName = request.categoryName.toLowerCase();
   const coverage =
@@ -139,7 +139,8 @@ async function RequestPageContent({ params, searchParams }: PageProps<"/customer
               </p>
               <p className="text-muted-foreground">{coverage}</p>
               <p className="text-muted-foreground">
-                Open until {formatDateTime(new Date(request.expiresAt))}. This page updates when you refresh it.
+                Open until {formatDateTime(new Date(request.expiresAt))}. We&apos;ll
+                notify you, and this page updates when someone responds.
               </p>
               <Link href={directoryHref} className="inline-flex items-center gap-1.5 pt-1 font-medium text-primary hover:underline">
                 <Users className="size-4" aria-hidden="true" />
@@ -159,7 +160,7 @@ async function RequestPageContent({ params, searchParams }: PageProps<"/customer
             Compare each technician&apos;s visit fee, available times and profile. After the visit they send an
             itemized repair quotation for you to approve.
           </p>
-          <VisitOffersComparison requestId={request.id} offers={offers} messages={threads} canSelect={waiting} />
+          <VisitOffersComparison requestId={request.id} offers={offers} threads={threads} canSelect={waiting} />
         </section>
       ) : null}
 
@@ -172,7 +173,7 @@ async function RequestPageContent({ params, searchParams }: PageProps<"/customer
             Each technician quoted privately from your description, photos and measurements. Selecting one confirms the
             job at that price for the stated scope.
           </p>
-          <RemoteQuotationsComparison quotations={quotations} messages={threads} canSelect={waiting} />
+          <RemoteQuotationsComparison quotations={quotations} threads={threads} canSelect={waiting} />
         </section>
       ) : null}
 

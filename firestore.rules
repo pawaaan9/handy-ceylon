@@ -27,14 +27,6 @@ service cloud.firestore {
       return isOwner(userId) || isAdmin();
     }
 
-    function incoming() {
-      return request.resource.data;
-    }
-
-    function changesOnly(fields) {
-      return incoming().diff(resource.data).affectedKeys().hasOnly(fields);
-    }
-
     function requestOf(requestId) {
       return get(/databases/$(database)/documents/serviceRequests/$(requestId)).data;
     }
@@ -76,17 +68,6 @@ service cloud.firestore {
         && req.district in technicianProfile().serviceDistricts;
     }
 
-    function isValidMessage(conversationId) {
-      return incoming().keys().hasOnly(['senderId', 'body', 'attachmentPath', 'createdAt'])
-        && incoming().senderId == request.auth.uid
-        && incoming().body is string
-        && incoming().body.size() > 0
-        && incoming().body.size() <= 2000
-        && (incoming().attachmentPath == null
-          || incoming().attachmentPath.matches('conversations/' + conversationId + '/.+'))
-        && incoming().createdAt == request.time;
-    }
-
     match /customers/{userId} {
       allow read: if isOwnerOrAdmin(userId);
       allow write: if false;
@@ -124,10 +105,11 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // Each person reads (and watches) only their own. Marking as read goes
+    // through a Server Action.
     match /notifications/{userId}/items/{notificationId} {
       allow read: if isOwner(userId);
-      allow update: if isOwner(userId) && changesOnly(['read']) && incoming().read is bool;
-      allow create, delete: if false;
+      allow write: if false;
     }
 
     match /serviceCategories/{categoryId} {
@@ -188,14 +170,16 @@ service cloud.firestore {
       }
     }
 
+    // Private to the two people in it, administrators included: staff read a
+    // reported conversation through the server, which records it. Messages are
+    // written only by the server, so blocks, limits and file checks always apply.
     match /conversations/{conversationId} {
-      allow read: if isAdmin() || isListedParticipant();
+      allow read: if isListedParticipant();
       allow write: if false;
 
       match /messages/{messageId} {
-        allow read: if isAdmin() || isConversationParticipant(conversationId);
-        allow create: if isConversationParticipant(conversationId) && isValidMessage(conversationId);
-        allow update, delete: if false;
+        allow read: if isConversationParticipant(conversationId);
+        allow write: if false;
       }
     }
 
@@ -238,6 +222,8 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // Everything else is server-only, including notificationDeliveries,
+    // messageReports, messageBlocks, conversationAccessLog and rateLimits.
     match /{document=**} {
       allow read, write: if false;
     }

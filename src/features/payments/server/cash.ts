@@ -5,7 +5,7 @@ import { randomUUID } from "node:crypto";
 import { FieldValue } from "firebase-admin/firestore";
 
 import { getPaymentConfig } from "@/config/payments.server";
-import { customerLinks, requireParticipant, type Actor } from "@/features/bookings/server/shared";
+import { aboutBooking, customerLinks, requireParticipant, technicianLinks, type Actor } from "@/features/bookings/server/shared";
 import { notify } from "@/features/notifications/server/notify";
 import { adminDb } from "@/lib/firebase/admin";
 import type { BookingDoc, PaymentAttemptDoc, PaymentDoc } from "@/lib/firestore/models";
@@ -49,7 +49,7 @@ export async function reportCash(technicianUid: string, input: { bookingId: stri
       title: `Did you pay ${formatLkr(input.amountLkr)} in cash?`,
       body: `${booking.summary.title}: your technician says you did. Please confirm.`,
       link: customerLinks.booking(input.bookingId),
-      requestId: booking.requestId,
+      ...aboutBooking(input.bookingId, booking.requestId),
     });
   });
 }
@@ -101,8 +101,8 @@ export async function respondToCash(actor: Actor, input: RespondCashInput): Prom
           ? `The customer confirmed ${formatLkr(report.amountLkr)} in cash`
           : `The customer didn't confirm ${formatLkr(report.amountLkr)} in cash`,
       body: `${booking.summary.title}${input.note ? `: ${input.note}` : ""}`,
-      link: `/technician/jobs/${input.bookingId}`,
-      requestId: booking.requestId,
+      link: technicianLinks.job(input.bookingId),
+      ...aboutBooking(input.bookingId, booking.requestId),
     });
   });
 }

@@ -4,6 +4,7 @@ import { FieldValue } from "firebase-admin/firestore";
 
 import { getPaymentConfig } from "@/config/payments.server";
 import { assertAdmin, type AdminActor } from "@/features/admin/server/actor";
+import { aboutBooking, technicianLinks } from "@/features/bookings/server/shared";
 import { notify } from "@/features/notifications/server/notify";
 import { adminDb } from "@/lib/firebase/admin";
 import type { BookingDoc, PaymentDoc, SettlementDoc } from "@/lib/firestore/models";
@@ -86,8 +87,8 @@ export async function recordSettlement(actor: AdminActor, input: RecordSettlemen
           ? `Handy Ceylon settled ${money(env, amounts.payoutLkr)} with you`
           : `Commission of ${formatLkr(-amounts.payoutLkr)} recorded as received`,
       body: `${booking.summary.title}. Reference: ${input.reference}`,
-      link: `/technician/jobs/${input.bookingId}`,
-      requestId: payment.requestId,
+      link: technicianLinks.job(input.bookingId),
+      ...aboutBooking(input.bookingId, payment.requestId),
     });
   });
 }

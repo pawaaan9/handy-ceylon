@@ -6,8 +6,8 @@ import { FieldValue } from "firebase-admin/firestore";
 
 import { getPaymentConfig } from "@/config/payments.server";
 import { assertAdmin, type AdminActor } from "@/features/admin/server/actor";
-import { customerLinks, requireParticipant } from "@/features/bookings/server/shared";
-import { notify } from "@/features/notifications/server/notify";
+import { aboutBooking, customerLinks, requireParticipant } from "@/features/bookings/server/shared";
+import { notify, notifyAdmins } from "@/features/notifications/server/notify";
 import { adminDb } from "@/lib/firebase/admin";
 import type { BookingDoc, PaymentAttemptDoc, PaymentDoc, RefundDoc } from "@/lib/firestore/models";
 import { UserFacingError } from "@/lib/errors";
@@ -35,6 +35,7 @@ export const REFUND_STALE_MS = 2 * 60 * 1000;
 export async function requestRefund(customerUid: string, input: { bookingId: string; reason: string }): Promise<{ id: string }> {
   const env = getPaymentConfig().environment;
   const ref = refs.refunds().doc();
+  let title = "";
   await adminDb().runTransaction(async (tx) => {
     const [bookingSnap, paymentSnap] = await tx.getAll(refs.booking(input.bookingId), refs.payment(input.bookingId));
     const booking = requireParticipant(bookingSnap.data() as BookingDoc | undefined, { uid: customerUid, role: "customer" });
@@ -66,6 +67,14 @@ export async function requestRefund(customerUid: string, input: { bookingId: str
       completedAt: null,
     } satisfies Record<keyof RefundDoc, unknown>);
     tx.update(paymentSnap.ref, { openRefundId: ref.id, updatedAt: now });
+    title = booking.summary.title;
+  });
+  await notifyAdmins(`refund-requested:${ref.id}`, {
+    type: "admin_alert",
+    title: "A customer asked for a refund",
+    body: `${title}: ${input.reason}`,
+    link: `/admin/payments/${input.bookingId}`,
+    entity: { type: "booking", id: input.bookingId },
   });
   return { id: ref.id };
 }
@@ -85,11 +94,11 @@ export async function rejectRefundRequest(actor: AdminActor, input: { refundId: 
     tx.update(snap.ref, { status: "rejected", decidedBy: actor.uid, decisionReason: input.reason, updatedAt: now, completedAt: now });
     if (paymentSnap.get("openRefundId") === snap.id) tx.update(paymentSnap.ref, { openRefundId: null, updatedAt: now });
     notify(tx, refund.customerId, {
-      type: "payment",
+      type: "refund",
       title: "Your refund request was declined",
       body: `${refund.title}: ${input.reason}`,
       link: customerLinks.booking(refund.bookingId),
-      requestId: paymentSnap.get("requestId") as string,
+      ...aboutBooking(refund.bookingId, paymentSnap.get("requestId") as string),
     });
   });
 }
@@ -245,11 +254,11 @@ async function finishRefund(
       actorRole: "admin",
     });
     notify(tx, refund.customerId, {
-      type: "payment",
+      type: "refund",
       title: `Refund sent: ${money(attempt.environment, amountLkr)}`,
       body: `${refund.title}. Your bank may take several days to show it.`,
       link: customerLinks.booking(refund.bookingId),
-      requestId: payment.requestId,
+      ...aboutBooking(refund.bookingId, payment.requestId),
     });
   });
 }

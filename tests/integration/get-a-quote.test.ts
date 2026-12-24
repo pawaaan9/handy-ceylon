@@ -22,7 +22,8 @@ import {
   withdrawRemoteQuotation,
   withdrawVisitOffer,
 } from "@/features/bookings/server/quotes";
-import { listMessages, sendMessage } from "@/features/messages/server/repository";
+import { sendMessageSchema } from "@/features/messages/schemas";
+import { getConversation, sendMessage } from "@/features/messages/server/repository";
 import { addDays, colomboToday, createServiceRequestSchema } from "@/features/requests/schemas";
 import { createServiceRequest } from "@/features/requests/server/repository";
 import { adminDb } from "@/lib/firebase/admin";
@@ -417,18 +418,19 @@ describe("messages", () => {
     await submitRemoteQuotation("tom", remote(requestId, 15000));
     const conversationId = `${requestId}_tom`;
 
-    const clientKey = "msg-key-0000000000000001";
-    await sendMessage(alice.uid, { conversationId, clientKey, body: "Does the price include grout?" });
-    await sendMessage(alice.uid, { conversationId, clientKey, body: "Does the price include grout?" }); // retry
-    await sendMessage("tom", { conversationId, clientKey: "msg-key-0000000000000002", body: "Yes, grout and sealant." });
+    const message = (n: number, body: string) =>
+      sendMessageSchema.parse({ conversationId, clientKey: `msg-key-000000000000000${n}`, body });
+    await sendMessage(alice.uid, message(1, "Does the price include grout?"));
+    await sendMessage(alice.uid, message(1, "Does the price include grout?")); // retry
+    await sendMessage("tom", message(2, "Yes, grout and sealant."));
 
-    const thread = (await listMessages(alice.uid, conversationId))!;
+    const thread = (await getConversation(alice.uid, conversationId))!.messages;
     expect(thread.map((m) => [m.sender, m.mine, m.body])).toEqual([
       ["customer", true, "Does the price include grout?"],
       ["technician", false, "Yes, grout and sealant."],
     ]);
-    expect(await listMessages(bob.uid, conversationId)).toBeNull();
-    expect(await listMessages("tina", conversationId)).toBeNull();
-    await expect(sendMessage("tina", { conversationId, clientKey: "msg-key-0000000000000003", body: "Hi" })).rejects.toThrow(/could not be found/);
+    expect(await getConversation(bob.uid, conversationId)).toBeNull();
+    expect(await getConversation("tina", conversationId)).toBeNull();
+    await expect(sendMessage("tina", message(3, "Hi"))).rejects.toThrow(/could not be found/);
   });
 });

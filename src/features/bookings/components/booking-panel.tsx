@@ -1,7 +1,9 @@
+import Link from "next/link";
+
 import { Panel } from "@/components/app-shell/page-header";
 import { FormAlert } from "@/components/forms/form-alert";
 import { Conversation } from "@/features/messages/components/conversation";
-import { listMessages } from "@/features/messages/server/repository";
+import { getConversation } from "@/features/messages/server/repository";
 import { PaymentPanel } from "@/features/payments/components/payment-panel";
 import { formatDateTime, formatLkr } from "@/lib/format";
 
@@ -32,7 +34,8 @@ export async function BookingPanel({
   audience: "customer" | "technician" | "admin";
   viewerUid: string;
 }) {
-  const messages = booking.conversationId ? await listMessages(viewerUid, booking.conversationId) : null;
+  // Only the customer and the technician: for an administrator this is null (see features/messages/server/moderation.ts).
+  const conversation = booking.conversationId ? await getConversation(viewerUid, booking.conversationId) : null;
   const visitFeeLabel = booking.mode === "urgent" ? "Inspection fee" : "Visit fee";
 
   return (
@@ -123,14 +126,26 @@ export async function BookingPanel({
         </Panel>
       ) : null}
 
-      {booking.conversationId && messages ? (
+      {conversation ? (
         <Panel title="Messages">
           <Conversation
-            conversationId={booking.conversationId}
-            messages={messages}
+            conversation={conversation}
             otherName={audience === "customer" ? (booking.technician?.displayName ?? "your technician") : "the customer"}
             emptyHint="Use messages to agree details about the job's scope and timing."
           />
+        </Panel>
+      ) : null}
+
+      {audience === "admin" ? (
+        <Panel title="Messages">
+          <p className="text-sm text-muted-foreground">
+            Messages are private to the customer and the technician. If one of them reports the conversation, you can read
+            it under{" "}
+            <Link href="/admin/reports" className="font-medium text-primary hover:underline">
+              Message reports
+            </Link>
+            .
+          </p>
         </Panel>
       ) : null}
 

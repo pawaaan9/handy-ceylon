@@ -4,8 +4,8 @@ import { createHash } from "node:crypto";
 
 import { FieldValue, type DocumentReference, type Transaction } from "firebase-admin/firestore";
 
-import { customerLinks } from "@/features/bookings/server/shared";
-import { notify } from "@/features/notifications/server/notify";
+import { aboutBooking, customerLinks, technicianLinks } from "@/features/bookings/server/shared";
+import { notify, notifyAdmins } from "@/features/notifications/server/notify";
 import { adminDb } from "@/lib/firebase/admin";
 import type { PaymentAttemptDoc, PaymentDoc, PaymentEventDoc } from "@/lib/firestore/models";
 import { assertTransition, canTransition } from "@/lib/state-machine";
@@ -46,7 +46,9 @@ export async function applyProviderEvent(
   },
 ): Promise<EventOutcome> {
   const eventRef = refs.events().doc(eventIdFor(context.provider, event));
-  return adminDb().runTransaction(async (tx) => {
+  let review: { reason: string; bookingId: string; title: string } | null = null;
+  const outcome = await adminDb().runTransaction(async (tx) => {
+    review = null; // a retried transaction starts again
     const [eventSnap, attemptSnap] = await tx.getAll(eventRef, refs.attempt(event.orderId));
     if (eventSnap.exists) {
       tx.update(eventRef, { deliveries: FieldValue.increment(1), lastReceivedAt: FieldValue.serverTimestamp() });
@@ -79,7 +81,10 @@ export async function applyProviderEvent(
     }
 
     const now = FieldValue.serverTimestamp();
-    const flag = (reviewReason: string) => ({ needsReview: true, reviewReason, reviewNote: null, reviewedBy: null, updatedAt: now });
+    const flag = (reviewReason: string) => {
+      review = { reason: reviewReason, bookingId: attempt.bookingId, title: attempt.title };
+      return { needsReview: true, reviewReason, reviewNote: null, reviewedBy: null, updatedAt: now };
+    };
     const problem =
       attempt.provider !== context.provider || (context.environment && attempt.environment !== context.environment)
         ? "PayHere's message came from a different account or environment than this payment."
@@ -115,6 +120,16 @@ export async function applyProviderEvent(
           updatedAt: now,
         });
         if (paymentSnap.get("openAttemptId") === attemptSnap.id) tx.update(paymentSnap.ref, { openAttemptId: null, updatedAt: now });
+        // A customer who closed the payment page knows; a declined card needs saying.
+        if (event.status === "failed") {
+          notify(tx, attempt.customerId, {
+            type: "payment_failed",
+            title: `Your payment of ${money(attempt.environment, attempt.amountLkr)} didn't go through`,
+            body: `${attempt.title}: nothing was charged to this job. You can try again or pay in cash.`,
+            link: customerLinks.booking(attempt.bookingId),
+            ...aboutBooking(attempt.bookingId, attempt.requestId),
+          });
+        }
       }
       return record("applied");
     }
@@ -134,7 +149,7 @@ export async function applyProviderEvent(
       ...(payment.openAttemptId === attemptSnap.id ? { openAttemptId: null } : {}),
     });
     const overpaidLkr = netPaid(next, env) - amountOwed(next);
-    const review = isSecond
+    const attention = isSecond
       ? flag("The customer was charged twice for the same order. Refund this second payment.")
       : overpaidLkr > 0
         ? flag(`This payment takes the job ${money(env, overpaidLkr)} over what is owed. Refund the difference.`)
@@ -147,7 +162,7 @@ export async function applyProviderEvent(
       statusMessage: event.message,
       completedAt: now,
       updatedAt: now,
-      ...review,
+      ...attention,
     };
     if (isSecond) {
       tx.create(refs.attempt(attemptId), { ...attempt, refundedLkr: 0, refundReservedLkr: 0, createdAt: now, ...success });
@@ -169,18 +184,32 @@ export async function applyProviderEvent(
       title: `Payment received: ${money(env, attempt.amountLkr)}`,
       body: isSecond ? `${attempt.title}: you were charged twice. We'll refund the second payment.` : attempt.title,
       link: customerLinks.booking(attempt.bookingId),
-      requestId: attempt.requestId,
+      ...aboutBooking(attempt.bookingId, attempt.requestId),
     });
     if (!isSecond) {
       notify(tx, attempt.technicianId, {
         type: "payment",
         title: `The customer paid ${money(env, attempt.amountLkr)} online`,
         body: `${attempt.title}. Handy Ceylon holds it until your share is settled.`,
-        link: `/technician/jobs/${attempt.bookingId}`,
-        requestId: attempt.requestId,
+        link: technicianLinks.job(attempt.bookingId),
+        ...aboutBooking(attempt.bookingId, attempt.requestId),
       });
     }
     return record(isSecond ? "duplicate_payment" : "applied");
+  });
+  await alertReview(eventRef.id, review);
+  return outcome;
+}
+
+/** A payment that needs a person to look at it. */
+async function alertReview(eventId: string, review: { reason: string; bookingId: string; title: string } | null) {
+  if (!review) return;
+  await notifyAdmins(`payment-review:${eventId}`, {
+    type: "admin_alert",
+    title: "A payment needs checking",
+    body: `${review.title}: ${review.reason}`,
+    link: `/admin/payments/${review.bookingId}`,
+    entity: { type: "booking", id: review.bookingId },
   });
 }
 

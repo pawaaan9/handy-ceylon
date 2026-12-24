@@ -56,6 +56,7 @@ import type { AvailableRequestView, BookingSummaryView, BookingView, MyResponse,
 import {
   BOOKING_NOT_FOUND,
   REQUEST_GONE,
+  aboutBooking,
   assertBookingStep,
   assertTechnicianActive,
   closePendingReschedule,
@@ -68,6 +69,7 @@ import {
   recordRequestEvent,
   refs,
   requireParticipant,
+  technicianLinks,
   toTechnicianView,
   writeConversation,
   type Actor,
@@ -158,11 +160,11 @@ export async function acceptUrgentRequest(
     // conflict, so the busy check above can't be raced.
     tx.update(techSnap.ref, { lastUrgentAcceptedAt: now });
     notify(tx, request.customerId, {
-      type: "booking_status",
+      type: "technician_accepted",
       title: "A technician accepted your request",
       body: `${(techSnap.data() as TechnicianDoc).displayName} can arrive in about ${input.etaMinutes} minutes. Confirm the visit to go ahead.`,
       link: customerLinks.booking(newBookingRef.id),
-      requestId: reqRef.id,
+      ...aboutBooking(newBookingRef.id, reqRef.id),
     });
     tx.update(reqRef, {
       status: "assigned",
@@ -444,23 +446,38 @@ export async function runBookingStep(actor: Actor, bookingId: string, step: Book
     // A pending visit-time change no longer applies once the technician sets off.
     closePendingReschedule(tx, bookingId, booking, def.to);
     recordBookingEvent(tx, bookingId, booking.status, def.to, actor);
-    const update = stepNotifications[step];
+    const { title, ...update } = stepNotifications[step];
     notify(tx, actor.role === "customer" ? booking.technicianId : booking.customerId, {
       type: "booking_status",
-      title: update.title,
+      title,
       body: booking.summary.title,
-      link: actor.role === "customer" ? `/technician/jobs/${bookingId}` : customerLinks.booking(bookingId),
-      requestId: booking.requestId,
+      link: actor.role === "customer" ? technicianLinks.job(bookingId) : customerLinks.booking(bookingId),
+      ...aboutBooking(bookingId, booking.requestId),
+      ...update,
     });
+    if (step === "confirm_visit") {
+      notify(tx, booking.customerId, {
+        type: "visit_confirmed",
+        title: "Your visit is confirmed",
+        body: `${booking.summary.title}${booking.etaMinutes ? `: about ${booking.etaMinutes} minutes away` : ""}. ${
+          booking.inspectionFeeLkr > 0 ? `Inspection fee ${formatLkr(booking.inspectionFeeLkr)}.` : "The inspection is free."
+        }`,
+        link: customerLinks.booking(bookingId),
+        ...aboutBooking(bookingId, booking.requestId),
+      });
+    }
   });
 }
 
-/** What the other party is told after each step. */
-const stepNotifications: Record<BookingStep, { title: string }> = {
-  confirm_visit: { title: "The customer confirmed the visit" },
+/** What the other party is told after each step. Steps they can see happening aren't emailed. */
+const stepNotifications: Record<
+  BookingStep,
+  { title: string; type?: "visit_confirmed" | "booking_status"; inAppOnly?: boolean }
+> = {
+  confirm_visit: { title: "The customer confirmed the visit", type: "visit_confirmed" },
   start_travel: { title: "Your technician is on the way" },
-  arrive: { title: "Your technician has arrived" },
-  start_work: { title: "Work has started" },
+  arrive: { title: "Your technician has arrived", inAppOnly: true },
+  start_work: { title: "Work has started", inAppOnly: true },
   complete_work: { title: "Your job is marked completed" },
 };
 
@@ -562,11 +579,15 @@ export async function submitQuotation(
         : `Quotation v${version}: ${formatLkr(totals.totalLkr)}`,
     );
     notify(tx, booking.customerId, {
-      type: "quotation_received",
-      title: acceptedQuote ? "A price change needs your approval" : "Your quotation is ready to approve",
-      body: `${booking.summary.title}: ${formatLkr(totals.totalLkr)}`,
+      type: version > 1 ? "quotation_revised" : "quotation_received",
+      title: acceptedQuote
+        ? "A price change needs your approval"
+        : version > 1
+          ? "Your revised quotation is ready"
+          : "Your quotation is ready to approve",
+      body: `${booking.summary.title}: ${formatLkr(totals.totalLkr)}${acceptedQuote ? ` (was ${formatLkr(acceptedQuote.totalLkr)})` : ""}`,
       link: customerLinks.booking(input.bookingId),
-      requestId: booking.requestId,
+      ...aboutBooking(input.bookingId, booking.requestId),
     });
     return { id, created: true };
   });
@@ -605,7 +626,8 @@ export async function decideQuotation(customerUid: string, input: DecideQuotatio
         type: "quotation_decided",
         title: "Your quotation expired before approval",
         body: `Send a revised quotation for ${booking.summary.title}.`,
-        link: `/technician/jobs/${quotation.bookingId}`,
+        link: technicianLinks.job(quotation.bookingId),
+        ...aboutBooking(quotation.bookingId, booking.requestId),
       });
       return { expired: true };
     }
@@ -630,6 +652,7 @@ export async function decideQuotation(customerUid: string, input: DecideQuotatio
         payment,
         actor,
         reason: `Quotation rejected: ${input.reason}`,
+        rejectedQuotation: input.reason ?? "",
         outcome,
       });
       return { expired: false };
@@ -671,8 +694,11 @@ export async function decideQuotation(customerUid: string, input: DecideQuotatio
       title: approve
         ? `Quotation approved: ${formatLkr(quotation.totalLkr)}`
         : "The customer asked for a revised quotation",
-      body: approve ? `${booking.summary.title} is confirmed. You can start work.` : (input.reason ?? ""),
-      link: `/technician/jobs/${quotation.bookingId}`,
+      body: approve
+        ? `${booking.summary.title} is confirmed. You can start work.`
+        : `${booking.summary.title}: ${input.reason ?? ""}`,
+      link: technicianLinks.job(quotation.bookingId),
+      ...aboutBooking(quotation.bookingId, booking.requestId),
     });
     recordBookingEvent(
       tx,
@@ -707,6 +733,8 @@ type CancellationWrite = {
   payment: DocumentSnapshot;
   actor: Actor;
   reason: string;
+  /** Set when the customer closed the job by rejecting its quotation: their reason. */
+  rejectedQuotation?: string;
   outcome: CancellationOutcome;
 };
 
@@ -736,24 +764,44 @@ function writeCancellation(tx: Transaction, c: CancellationWrite) {
   // Free the technician's booked visit slot, if this booking holds it.
   if (c.calendarEntry?.exists && c.calendarEntry.get("bookingId") === c.bookingId) tx.delete(c.calendarEntry.ref);
   closePendingReschedule(tx, c.bookingId, booking, "cancelled");
+  const about = aboutBooking(c.bookingId, booking.requestId);
+  const feeNote = outcome.inspectionFeeDue ? ` The visit fee of ${formatLkr(booking.inspectionFeeLkr)} is due.` : "";
   if (actor.role !== "technician") {
     notify(tx, booking.technicianId, {
-      type: "booking_status",
-      title: `Job cancelled by the ${actor.role === "admin" ? "Handy Ceylon team" : "customer"}`,
-      body: `${booking.summary.title}: ${c.reason}`,
-      link: `/technician/jobs/${c.bookingId}`,
-      requestId: booking.requestId,
+      ...(c.rejectedQuotation !== undefined
+        ? {
+            type: "quotation_decided" as const,
+            title: "The customer rejected your quotation",
+            body: `${booking.summary.title}: ${c.rejectedQuotation} The job is closed.${feeNote}`,
+          }
+        : {
+            type: "booking_cancelled" as const,
+            title: `Job cancelled by the ${actor.role === "admin" ? "Handy Ceylon team" : "customer"}`,
+            body: `${booking.summary.title}: ${c.reason}`,
+          }),
+      link: technicianLinks.job(c.bookingId),
+      ...about,
     });
   }
-  if (actor.role !== "customer") {
-    notify(tx, booking.customerId, {
-      type: "booking_status",
-      title: `Job cancelled by ${actor.role === "admin" ? "the Handy Ceylon team" : "the technician"}`,
-      body: `${booking.summary.title}: ${c.reason}${outcome.reopensRequest ? " Your request is open again for other technicians." : ""}`,
-      link: customerLinks.request(booking.requestId),
-      requestId: booking.requestId,
-    });
-  }
+  notify(
+    tx,
+    booking.customerId,
+    actor.role === "customer"
+      ? {
+          type: "booking_cancelled",
+          title: c.rejectedQuotation !== undefined ? "You rejected the quotation and closed the job" : "Your job is cancelled",
+          body: `${booking.summary.title}.${feeNote || " Nothing is due."}`,
+          link: customerLinks.booking(c.bookingId),
+          ...about,
+        }
+      : {
+          type: "booking_cancelled",
+          title: `Job cancelled by ${actor.role === "admin" ? "the Handy Ceylon team" : "the technician"}`,
+          body: `${booking.summary.title}: ${c.reason}${outcome.reopensRequest ? " Your request is open again for other technicians." : ""}`,
+          link: customerLinks.request(booking.requestId),
+          ...about,
+        },
+  );
   if (c.currentQuotation?.get("status") === "submitted") {
     assertTransition(quotationTransitions, "submitted", "withdrawn", actor.role);
     tx.update(c.currentQuotation.ref, { status: "withdrawn", decidedAt: now });

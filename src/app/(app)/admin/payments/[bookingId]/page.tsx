@@ -9,7 +9,7 @@ import { FormAlert } from "@/components/forms/form-alert";
 import { AdminTable, Stack } from "@/features/admin/components/admin-ui";
 import { requireRole } from "@/features/auth/server/dal";
 import { bookingIdSchema } from "@/features/bookings/schemas";
-import { ActionForm } from "@/features/payments/components/action-form";
+import { ActionForm } from "@/components/forms/action-form";
 import { SettlementSummary } from "@/features/payments/components/payment-panel";
 import { AccountPill, AttemptPill, EnvironmentNotice, LedgerList, PaymentBreakdown, RefundPill } from "@/features/payments/components/payment-ui";
 import {

@@ -1,14 +1,15 @@
-import { Clock, Inbox, MessageSquare } from "lucide-react";
+import { Clock, Inbox } from "lucide-react";
 
-import { Conversation } from "@/features/messages/components/conversation";
-import type { MessageView } from "@/features/messages/schemas";
+import { FoldedConversation } from "@/features/messages/components/conversation";
+import type { ConversationView } from "@/features/messages/schemas";
 import { formatDate, formatLkr } from "@/lib/format";
 
 import type { RemoteQuotationView, VisitOfferView } from "../views";
 import { QuotationCard, TechnicianCard } from "./booking-display";
 import { SelectOfferForm, SelectQuotationButton } from "./quote-selection";
 
-type Messages = Record<string, MessageView[] | null>;
+/** Conversations by id. */
+type Threads = Record<string, ConversationView | null>;
 
 function EmptyResponses({ title, description }: { title: string; description: string }) {
   return (
@@ -22,25 +23,15 @@ function EmptyResponses({ title, description }: { title: string; description: st
   );
 }
 
-function Thread({ conversationId, messages, name }: { conversationId: string | null; messages: Messages; name: string }) {
-  if (!conversationId) return null;
-  const thread = messages[conversationId];
+function Thread({ conversationId, threads, name }: { conversationId: string | null; threads: Threads; name: string }) {
+  const conversation = conversationId ? threads[conversationId] : null;
+  if (!conversation) return null;
   return (
-    <details className="group rounded-lg border bg-background">
-      <summary className="flex cursor-pointer list-none items-center gap-2 px-3 py-2 text-sm font-medium text-foreground">
-        <MessageSquare className="size-4 text-primary" aria-hidden="true" />
-        Message {name}
-        {thread && thread.length > 0 ? <span className="text-muted-foreground">({thread.length})</span> : null}
-      </summary>
-      <div className="border-t p-3">
-        <Conversation
-          conversationId={conversationId}
-          messages={thread ?? []}
-          otherName={name}
-          emptyHint="Ask about the scope, materials or timing before you choose."
-        />
-      </div>
-    </details>
+    <FoldedConversation
+      conversation={conversation}
+      otherName={name}
+      emptyHint="Ask about the scope, materials or timing before you choose."
+    />
   );
 }
 
@@ -48,19 +39,19 @@ function Thread({ conversationId, messages, name }: { conversationId: string | n
 export function VisitOffersComparison({
   requestId,
   offers,
-  messages,
+  threads,
   canSelect,
 }: {
   requestId: string;
   offers: VisitOfferView[];
-  messages: Messages;
+  threads: Threads;
   canSelect: boolean;
 }) {
   if (offers.length === 0) {
     return (
       <EmptyResponses
         title="No visit offers yet"
-        description="Technicians who cover your area will offer a visit fee and times. Refresh this page to check for new offers."
+        description="Technicians who cover your area will offer a visit fee and times. New offers appear here by themselves."
       />
     );
   }
@@ -93,7 +84,7 @@ export function VisitOffersComparison({
                 {offer.status === "selected" ? "You chose this offer." : "This offer can't be selected right now."}
               </p>
             )}
-            <Thread conversationId={offer.conversationId} messages={messages} name={name} />
+            <Thread conversationId={offer.conversationId} threads={threads} name={name} />
           </li>
         );
       })}
@@ -104,18 +95,18 @@ export function VisitOffersComparison({
 /** Quote Online: compare sealed quotations (price, timeline, scope, profile) and select one. */
 export function RemoteQuotationsComparison({
   quotations,
-  messages,
+  threads,
   canSelect,
 }: {
   quotations: RemoteQuotationView[];
-  messages: Messages;
+  threads: Threads;
   canSelect: boolean;
 }) {
   if (quotations.length === 0) {
     return (
       <EmptyResponses
         title="No quotations yet"
-        description="Technicians who cover your area will quote from your description, photos and measurements. Refresh to check for new quotations."
+        description="Technicians who cover your area will quote from your description, photos and measurements. New quotations appear here by themselves."
       />
     );
   }
@@ -148,7 +139,7 @@ export function RemoteQuotationsComparison({
             ) : q.status === "expired" ? (
               <p className="text-sm text-muted-foreground">This quotation expired. Message {name} to ask for a new one.</p>
             ) : null}
-            <Thread conversationId={q.conversationId} messages={messages} name={name} />
+            <Thread conversationId={q.conversationId} threads={threads} name={name} />
           </li>
         );
       })}

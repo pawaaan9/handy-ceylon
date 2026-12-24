@@ -19,6 +19,8 @@ import type {
   Urgency,
 } from "@/features/requests/types";
 import type { TimeSlot } from "@/features/requests/types";
+import type { MessageAttachmentType, ReportDecision, ReportReason } from "@/features/messages/types";
+import type { ChannelName, DeliveryStatus, NotificationEntity, NotificationType } from "@/features/notifications/types";
 import type {
   AccountStatus as PaymentAccountStatus,
   AttemptStatus,
@@ -585,36 +587,100 @@ export type ConversationDoc = {
   requestId: string;
   lastMessagePreview: string | null;
   lastMessageAt: Timestamp | null;
+  /** An administrator stopped messages here after a report. */
+  closedByAdmin?: boolean;
   createdAt: Timestamp;
 };
 
-/** conversations/{conversationId}/messages/{messageId} — participants create directly. */
+export type MessageAttachment = {
+  /** Server-owned object; people download it through the app, which checks access. */
+  storagePath: string;
+  name: string;
+  contentType: MessageAttachmentType;
+  sizeBytes: number;
+};
+
+/** conversations/{conversationId}/messages/{messageId} — written only by the server, never edited. */
 export type MessageDoc = {
   senderId: string;
   body: string;
-  attachmentPath: string | null;
+  attachments?: MessageAttachment[];
   createdAt: Timestamp;
 };
 
-/** notifications/{uid}/items/{notificationId} — any role. */
+/**
+ * notifications/{uid}/items/{notificationId} — any role; written only by the
+ * server. The oldest notifications lack the optional fields.
+ */
 export type NotificationDoc = {
-  type:
-    | "request_offer"
-    | "quotation_received"
-    | "quotation_decided"
-    | "booking_status"
-    | "message"
-    | "payment"
-    | "review_received"
-    | "account";
+  recipientId?: string;
+  type: NotificationType;
+  title: string;
+  body: string;
+  /** Path inside the app, e.g. /customer/bookings/{id}. */
+  link: string | null;
+  entityType?: NotificationEntity["type"] | null;
+  entityId?: string | null;
+  /** The request it's about, so request and booking pages can show related updates. */
+  requestId?: string | null;
+  /** How many events this one stands for (e.g. unread messages in one conversation). */
+  count?: number;
+  read: boolean;
+  readAt?: Timestamp | null;
+  createdAt: Timestamp;
+  updatedAt?: Timestamp;
+};
+
+/**
+ * notificationDeliveries/{id} — one notification on one outside channel.
+ * Server only. Never holds an address: it's looked up when sending.
+ */
+export type NotificationDeliveryDoc = {
+  channel: ChannelName;
+  recipientId: string;
+  type: NotificationType;
   title: string;
   body: string;
   link: string | null;
-  /** The request it's about, so request and booking pages can show related updates. */
-  requestId?: string | null;
-  read: boolean; // [owner] the only client-writable field
+  status: DeliveryStatus;
+  attempts: number;
+  /** Next try, or — while sending — when another worker may take over. */
+  nextAttemptAt: Timestamp;
+  provider: string | null;
+  providerMessageId: string | null;
+  /** Why it failed or was skipped, without addresses or credentials. */
+  lastError: string | null;
+  createdAt: Timestamp;
+  updatedAt: Timestamp;
+  sentAt: Timestamp | null;
+};
+
+/** messageReports/{id} — someone reported a conversation. Server only. */
+export type MessageReportDoc = {
+  conversationId: string;
+  requestId: string;
+  bookingId: string | null;
+  reporterId: string;
+  reporterRole: "customer" | "technician";
+  reportedId: string;
+  reason: ReportReason;
+  details: string | null;
+  status: "open" | "resolved";
+  decision: ReportDecision | null;
+  decisionNote: string | null;
+  decidedBy: string | null;
+  decidedAt: Timestamp | null;
   createdAt: Timestamp;
 };
+
+/** messageBlocks/{blockerId}_{blockedId} — stops messages both ways between two people. Server only. */
+export type MessageBlockDoc = { blockerId: string; blockedId: string; createdAt: Timestamp };
+
+/** conversationAccessLog/{id} — an administrator opened a reported conversation. Server only. */
+export type ConversationAccessDoc = { adminId: string; conversationId: string; reportId: string; at: Timestamp };
+
+/** rateLimits/{key} — fixed-window counters. Server only. */
+export type RateLimitDoc = { windows: Record<string, { startedAt: number; count: number }>; updatedAt: Timestamp };
 
 /** reviews/{bookingId} — one per completed booking, public. */
 export type ReviewDoc = {
