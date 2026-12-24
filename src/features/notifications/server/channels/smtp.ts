@@ -62,6 +62,13 @@ export function smtpProvider(settings: SmtpSettings): ChannelProvider {
           subject: message.subject,
           text: message.text,
           html: message.html,
+          attachments: message.images?.map((image) => ({
+            cid: image.cid,
+            filename: image.filename,
+            content: Buffer.from(image.base64, "base64"),
+            contentType: "image/png",
+            contentDisposition: "inline" as const,
+          })),
           // The same on every retry, so mail programs can drop a repeat.
           messageId: `<${message.id}@${domain}>`,
           headers: { "Auto-Submitted": "auto-generated" },

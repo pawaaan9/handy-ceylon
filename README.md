@@ -617,8 +617,17 @@ stops when the conversation is closed or scrolled away.
 Notifications always appear in the app. Email is optional and off until every setting is present; nothing is
 queued or sent before that.
 
+Every email shares one layout in the site's colours (`renderLayout` in `src/features/notifications/email.ts`), with the
+drawn header inside the message, so nothing is loaded from the internet. **Verification and password reset emails** use it
+too, and link to this site's `/auth/action`. They are sent directly, never stored, and limited per account, inbox and
+network address. While email is off, or if the mail server refuses one, Firebase sends its own plain version instead. Set
+**Firebase → Project settings → Public-facing name** to "Handy Ceylon", because that version shows it.
+
 1. Choose a mail provider that offers **SMTP**, and verify your sending domain with it (it will ask for SPF
    and DKIM DNS records). Without this, messages are likely to be refused or marked as spam.
+   *For testing without a domain*, a Gmail account works: turn on 2-Step Verification, create an
+   [app password](https://myaccount.google.com/apppasswords), and use `smtp.gmail.com`, port `465`, that address as
+   `SMTP_USER` and in `EMAIL_FROM`, and the app password as `SMTP_PASSWORD`. Gmail limits how many it sends a day.
 2. Set these on the server (`.env.local`, or your host's secret settings), then restart:
 
    ```bash

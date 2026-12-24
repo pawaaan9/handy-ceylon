@@ -39,6 +39,16 @@ function messageFor(error: unknown): string {
   return error instanceof Error && error.message === SLOW_MESSAGE ? SLOW_MESSAGE : authErrorMessage(error);
 }
 
+/**
+ * A code works once, so it's used once per page load. React runs effects twice
+ * in development, and the second try would report a link that worked as used.
+ */
+const started = new Map<string, Promise<unknown>>();
+function once<T>(oobCode: string, work: () => Promise<T>): Promise<T> {
+  if (!started.has(oobCode)) started.set(oobCode, work());
+  return started.get(oobCode) as Promise<T>;
+}
+
 /** Only same-origin continue URLs are followed. */
 function sameOriginPath(url: string | null): string | null {
   if (!url) return null;
@@ -71,7 +81,7 @@ export function AuthActionHandler({ mode, oobCode, continueUrl }: Props) {
   }
 }
 
-function InvalidLink({ message }: { message: string }) {
+function InvalidLink({ message, verifying = false }: { message: string; verifying?: boolean }) {
   if (message === SLOW_MESSAGE) {
     return (
       <div className="space-y-5">
@@ -89,14 +99,21 @@ function InvalidLink({ message }: { message: string }) {
       <FormAlert tone="error" title="Link can't be used">
         {message}
       </FormAlert>
-      <div className="flex flex-col gap-2 sm:flex-row">
-        <Button asChild size="xl" variant="outline" className="flex-1">
-          <Link href={authRoutes.forgotPassword}>Reset password</Link>
+      {verifying ? (
+        // Often opened a second time: that page says if the address is confirmed, or sends a new link.
+        <Button asChild size="xl" className="w-full">
+          <Link href={authRoutes.verifyEmail}>Check my email or get a new link</Link>
         </Button>
-        <Button asChild size="xl" className="flex-1">
-          <Link href={authRoutes.login}>Log in</Link>
-        </Button>
-      </div>
+      ) : (
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <Button asChild size="xl" variant="outline" className="flex-1">
+            <Link href={authRoutes.forgotPassword}>Reset password</Link>
+          </Button>
+          <Button asChild size="xl" className="flex-1">
+            <Link href={authRoutes.login}>Log in</Link>
+          </Button>
+        </div>
+      )}
     </div>
   );
 }
@@ -207,7 +224,7 @@ function VerifyEmail({ oobCode, continueUrl }: { oobCode: string; continueUrl: s
 
   useEffect(() => {
     const { auth } = getFirebaseClient();
-    withTimeout(applyActionCode(auth, oobCode))
+    withTimeout(once(oobCode, () => applyActionCode(auth, oobCode)))
       .then(async () => {
         // Refresh the local user so the new verified state is visible at once.
         if (auth.currentUser) {
@@ -220,7 +237,7 @@ function VerifyEmail({ oobCode, continueUrl }: { oobCode: string; continueUrl: s
   }, [oobCode, continueUrl]);
 
   if (state === "checking") return <Checking label="Verifying your email…" />;
-  if (typeof state === "object") return <InvalidLink message={state.error} />;
+  if (typeof state === "object") return <InvalidLink message={state.error} verifying />;
   // Only reached after the client-side effect, so `window` is available.
   const next = sameOriginPath(continueUrl) ?? authRoutes.verifyEmail;
   return (
@@ -240,11 +257,12 @@ function RecoverEmail({ oobCode }: { oobCode: string }) {
 
   useEffect(() => {
     const { auth } = getFirebaseClient();
-    checkActionCode(auth, oobCode)
-      .then(async (info) => {
-        await applyActionCode(auth, oobCode);
-        setState({ email: info.data.email ?? "your previous address" });
-      })
+    once(oobCode, async () => {
+      const info = await checkActionCode(auth, oobCode);
+      await applyActionCode(auth, oobCode);
+      return info.data.email ?? "your previous address";
+    })
+      .then((email) => setState({ email }))
       .catch((error) => setState({ error: authErrorMessage(error) }));
   }, [oobCode]);
 

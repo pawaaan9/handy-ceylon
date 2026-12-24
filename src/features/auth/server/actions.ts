@@ -2,6 +2,7 @@
 
 import { FieldValue } from "firebase-admin/firestore";
 import { cookies, headers } from "next/headers";
+import { after } from "next/server";
 import { z } from "zod";
 
 import { accountRef, resolveAccount } from "@/features/users/server/account-store";
@@ -17,7 +18,8 @@ import {
   SESSION_COOKIE_NAME,
 } from "../constants";
 import { authRoutes, postLoginPath } from "../redirects";
-import { completeProfileSchema, signUpSchema } from "../schemas";
+import { completeProfileSchema, forgotPasswordSchema, signUpSchema } from "../schemas";
+import { canSendAccountEmails, countPasswordReset, sendPasswordReset, sendVerificationEmail } from "./account-emails";
 import { completeCustomerProfile, countSignUpAttempt, createCustomerAccount } from "./accounts";
 import { setRoleClaim } from "./claims";
 import { getApplicationStatus, getCurrentUser, requireActionUser } from "./dal";
@@ -130,6 +132,35 @@ export async function completeProfileAction(
       phoneNumber: input.phoneNumber || undefined,
     });
     return { redirectTo: postLoginPath({ role: "customer" }, null) };
+  });
+}
+
+const verificationSchema = z.object({ next: z.string().max(2048).nullish() });
+
+/**
+ * Emails the signed-in person a verification link, to their own address only.
+ * `sent: false` means this site can't send it, so the browser asks Firebase to.
+ */
+export async function requestVerificationEmailAction(values: unknown): Promise<ActionResult<{ sent: boolean }>> {
+  return runAction(async () => {
+    const { next } = verificationSchema.parse(values);
+    const user = await requireActionUser(undefined, { allowIncomplete: true });
+    return { sent: await sendVerificationEmail(user.uid, next) };
+  });
+}
+
+/**
+ * Public: emails a password reset link if the account exists. The answer and
+ * its timing are the same either way. `accepted: false` means this site can't
+ * send email, so the browser asks Firebase to.
+ */
+export async function requestPasswordResetAction(values: unknown): Promise<ActionResult<{ accepted: boolean }>> {
+  return runAction(async () => {
+    const { email } = forgotPasswordSchema.parse(values);
+    if (!canSendAccountEmails()) return { accepted: false };
+    await countPasswordReset(email, clientAddress(await headers()));
+    after(() => sendPasswordReset(email).catch((error) => console.error("[account email] reset failed", (error as Error).message)));
+    return { accepted: true };
   });
 }
 

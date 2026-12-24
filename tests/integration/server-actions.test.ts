@@ -45,6 +45,7 @@ const allowed: Record<string, readonly Who[]> = {
   createServiceRequestAction: [C], cancelServiceRequestAction: [C], adminCancelRequestAction: [A],
   // auth and users
   restoreClientSessionAction: [C, T, A, "no profile"], syncLinkedEmailAction: [C, T, A, "no profile"],
+  requestVerificationEmailAction: [C, T, A, "no profile"],
   completeProfileAction: ["no profile"], setProfilePhotoAction: [C, T, A],
   // bookings
   acceptUrgentRequestAction: [T], declineRequestAction: [T], setAvailabilityAction: [T],
@@ -80,7 +81,7 @@ const allowed: Record<string, readonly Who[]> = {
   createServiceAction: [A], updateServiceAction: [A], setCatalogueActiveAction: [A],
   setCategoryImageAction: [A], removeCategoryImageAction: [A],
 };
-const publicActions = ["signUpAction", "createSessionAction", "signOutAction"];
+const publicActions = ["signUpAction", "createSessionAction", "signOutAction", "requestPasswordResetAction"];
 
 type Action = (...args: unknown[]) => Promise<ActionResult<unknown>>;
 const modules = [addresses, admin, auth, bookings, catalogue, customers, messages, notifications, payments, requests, reviews, support, technicians, users];

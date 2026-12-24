@@ -1,7 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { EmailAuthProvider, linkWithCredential, sendEmailVerification } from "firebase/auth";
+import { EmailAuthProvider, linkWithCredential } from "firebase/auth";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
@@ -13,8 +13,7 @@ import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/c
 import { Input } from "@/components/ui/input";
 
 import { authErrorMessage } from "../client/errors";
-import { continueUrl } from "../client/session";
-import { authRoutes } from "../redirects";
+import { sendVerification } from "../client/emails";
 import { linkEmailSchema, type LinkEmailFormValues } from "../schemas";
 import { syncLinkedEmailAction } from "../server/actions";
 import { useClientAuth } from "./firebase-auth-provider";
@@ -28,7 +27,7 @@ export function LinkEmailForm({ returnTo }: { returnTo?: string }) {
   const router = useRouter();
   const clientAuth = useClientAuth();
   const [error, setError] = useState<string | null>(null);
-  const [done, setDone] = useState<string | null>(null);
+  const [done, setDone] = useState<{ email: string; sent: boolean } | null>(null);
   const form = useForm<LinkEmailFormValues>({
     resolver: zodResolver(linkEmailSchema),
     defaultValues: { email: "", password: "", confirmPassword: "" },
@@ -42,11 +41,13 @@ export function LinkEmailForm({ returnTo }: { returnTo?: string }) {
       const email = values.email.trim().toLowerCase();
       const credential = EmailAuthProvider.credential(email, values.password);
       const { user } = await linkWithCredential(clientAuth.user, credential);
-      const verifyPath = returnTo ? `${authRoutes.verifyEmail}?next=${encodeURIComponent(returnTo)}` : authRoutes.verifyEmail;
-      await sendEmailVerification(user, { url: continueUrl(verifyPath) }).catch(() => {});
+      const sent = await sendVerification(user, returnTo).then(
+        (result) => result.ok,
+        () => false,
+      );
       const synced = await syncLinkedEmailAction();
       if (!synced.ok) throw new Error(synced.error);
-      setDone(email);
+      setDone({ email, sent });
       router.refresh();
     } catch (e) {
       setError(e instanceof Error && !(e as { code?: string }).code ? e.message : authErrorMessage(e));
@@ -56,7 +57,9 @@ export function LinkEmailForm({ returnTo }: { returnTo?: string }) {
   if (done) {
     return (
       <FormAlert tone="success" title="Email added">
-        We sent a verification link to {done}. Open it to finish, then refresh this page.
+        {done.sent
+          ? `We sent a verification link to ${done.email}. Open it to finish, then refresh this page.`
+          : `We couldn't send a verification link to ${done.email} yet. Refresh this page, then choose Resend email.`}
       </FormAlert>
     );
   }

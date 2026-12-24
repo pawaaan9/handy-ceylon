@@ -1,3 +1,4 @@
+import type { EmailImage } from "../../email";
 import type { ChannelName } from "../../types";
 
 /** One message, ready for a provider. `id` is stable across retries. */
@@ -8,6 +9,8 @@ export type OutboundMessage = {
   subject: string;
   text: string;
   html: string;
+  /** Pictures the HTML refers to by cid. Email only. */
+  images?: EmailImage[];
 };
 
 /** `error` is shown to administrators: no addresses, no credentials. */

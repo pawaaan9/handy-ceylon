@@ -1,7 +1,6 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { sendPasswordResetEmail } from "firebase/auth";
 import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 
@@ -9,11 +8,9 @@ import { FormAlert } from "@/components/forms/form-alert";
 import { SubmitButton } from "@/components/forms/submit-button";
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { getFirebaseClient } from "@/lib/firebase/client";
 
 import { authErrorCode, authErrorMessage } from "../client/errors";
-import { continueUrl } from "../client/session";
-import { authRoutes } from "../redirects";
+import { sendPasswordResetLink } from "../client/emails";
 import { forgotPasswordSchema, type ForgotPasswordFormValues } from "../schemas";
 
 /** Errors that say nothing about whether the account exists. */
@@ -35,9 +32,8 @@ export function ForgotPasswordForm() {
   async function onSubmit({ email }: ForgotPasswordFormValues) {
     setFormError(null);
     try {
-      await sendPasswordResetEmail(getFirebaseClient().auth, email, {
-        url: continueUrl(authRoutes.login),
-      });
+      const result = await sendPasswordResetLink(email);
+      if (!result.ok) return setFormError(result.error);
     } catch (error) {
       const code = authErrorCode(error);
       if (code && reportableErrors.has(code)) {

@@ -1,7 +1,6 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { sendEmailVerification } from "firebase/auth";
 import Link from "next/link";
 import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
@@ -20,8 +19,8 @@ import {
 import { Input } from "@/components/ui/input";
 
 import { authErrorMessage } from "../client/errors";
+import { sendVerification } from "../client/emails";
 import {
-  continueUrl,
   establishServerSession,
   navigateAfterAuthChange,
   signInWithPassword,
@@ -72,7 +71,7 @@ export function SignUpForm({ next }: { next: string | null }) {
       const user = await signInWithPassword(values.email, values.password, false);
       const session = await establishServerSession(user, false, next);
       if (!session.ok) throw new Error(session.error);
-      await sendEmailVerification(user, { url: continueUrl(verifyPath) }).catch(() => {
+      await sendVerification(user, next).catch(() => {
         // Non-fatal: the verify page offers a resend button.
       });
       setStage("done");

@@ -1,6 +1,5 @@
 "use client";
 
-import { sendEmailVerification } from "firebase/auth";
 import { MailCheck } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -10,8 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 
 import { authErrorMessage } from "../client/errors";
-import { continueUrl } from "../client/session";
-import { authRoutes } from "../redirects";
+import { sendVerification } from "../client/emails";
 import { useClientAuth } from "./firebase-auth-provider";
 
 export function VerifyEmailPanel({ email, next }: { email: string; next: string | null }) {
@@ -21,15 +19,18 @@ export function VerifyEmailPanel({ email, next }: { email: string; next: string 
   const [message, setMessage] = useState<{ tone: "success" | "error" | "info"; text: string } | null>(null);
 
   const ready = clientAuth.status === "ready";
-  const verifyPath = next ? `${authRoutes.verifyEmail}?next=${encodeURIComponent(next)}` : authRoutes.verifyEmail;
 
   async function resend() {
     if (clientAuth.status !== "ready") return;
     setBusy("resend");
     setMessage(null);
     try {
-      await sendEmailVerification(clientAuth.user, { url: continueUrl(verifyPath) });
-      setMessage({ tone: "success", text: `We've sent a new verification link to ${email}.` });
+      const result = await sendVerification(clientAuth.user, next);
+      setMessage(
+        result.ok
+          ? { tone: "success", text: `We've sent a new verification link to ${email}.` }
+          : { tone: "error", text: result.error },
+      );
     } catch (error) {
       setMessage({ tone: "error", text: authErrorMessage(error) });
     } finally {
