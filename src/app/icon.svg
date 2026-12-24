@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- Same mark as LogoMark in src/components/layout/logo.tsx, in the light theme's primary colour.
+       favicon.ico and apple-icon.png are made from it: change all three together. -->
+  <rect width="32" height="32" rx="8" fill="#00786c"/>
+  <g fill="none" stroke="#fff" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M7.5 14.5 16 8l8.5 6.5"/>
+    <path d="M11.5 15v9M20.5 15v9M11.5 19.5h9"/>
+  </g>
+</svg>
