@@ -43,11 +43,15 @@ const introductionSchema = z
   .min(50, "Write at least 50 characters about your experience")
   .max(1000, "Keep your introduction under 1000 characters");
 
-const yearsSchema = z.coerce
-  .number<string | number>({ error: "Enter your years of experience" })
-  .int("Use whole years")
-  .min(0, "Cannot be negative")
-  .max(60, "Enter 60 or fewer");
+const yearsSchema = z.preprocess(
+  // An empty box would otherwise count as 0 years.
+  (value) => (typeof value === "string" && !value.trim() ? undefined : value),
+  z.coerce
+    .number<string | number>({ error: "Enter your years of experience" })
+    .int("Use whole years")
+    .min(0, "Cannot be negative")
+    .max(60, "Enter 60 or fewer"),
+);
 
 export const technicianApplicationSchema = z.object({
   fullName: fullNameSchema,

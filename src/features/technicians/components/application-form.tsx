@@ -171,11 +171,9 @@ export function TechnicianApplicationForm({
                 <Input
                   {...field}
                   value={String(field.value ?? "")}
+                  onChange={(e) => field.onChange(e.target.value.replace(/[^\d.]/g, ""))}
                   id="years"
-                  type="number"
                   inputMode="numeric"
-                  min={0}
-                  max={60}
                   aria-invalid={fieldState.invalid}
                 />
                 <FieldError errors={[fieldState.error]} />

@@ -74,6 +74,15 @@ describe("technicianAboutSchema", () => {
     expect(parsed.skills).toEqual(["PPR pipes", "water heaters"]);
   });
 
+  it("asks for the years of experience instead of counting an empty box as none", () => {
+    const years = (yearsOfExperience: unknown) => {
+      const result = technicianAboutSchema.safeParse({ ...about, yearsOfExperience });
+      return result.success ? result.data.yearsOfExperience : result.error.issues[0].message;
+    };
+    for (const blank of ["", "  ", undefined, "ten"]) expect(years(blank)).toBe("Enter your years of experience");
+    expect([years("0"), years(7), years("1.5"), years("61")]).toEqual([0, 7, "Use whole years", "Enter 60 or fewer"]);
+  });
+
   it("needs at least one language and a real biography", () => {
     expect(issues(technicianAboutSchema.safeParse({ ...about, languages: [], bio: "Plumber" })).sort()).toEqual([
       "bio",
