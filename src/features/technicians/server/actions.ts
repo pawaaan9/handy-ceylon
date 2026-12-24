@@ -7,8 +7,8 @@ import { runAction, type ActionResult } from "@/lib/action-result";
 
 import {
   addTechnicianDocumentsSchema,
+  documentOnlySchema,
   reinstateTechnicianSchema,
-  removeTechnicianDocumentSchema,
   reviewApplicationSchema,
   suspendTechnicianSchema,
   technicianAboutSchema,
@@ -20,6 +20,7 @@ import {
 } from "../schemas";
 import { reinstateTechnician, suspendTechnician } from "./account-control";
 import { reviewApplication, submitApplication } from "./applications";
+import { discardDocument } from "./documents";
 import {
   addTechnicianDocuments,
   removeTechnicianDocument,
@@ -88,7 +89,16 @@ export async function addTechnicianDocumentsAction(values: unknown): Promise<Act
 }
 
 export async function removeTechnicianDocumentAction(values: unknown): Promise<ActionResult> {
-  return technicianAction((uid) => removeTechnicianDocument(uid, removeTechnicianDocumentSchema.parse(values).path));
+  return technicianAction((uid) => removeTechnicianDocument(uid, documentOnlySchema.parse(values).path));
+}
+
+/** For applicants, who are still customers, and technicians: removes their own upload that nothing uses. */
+export async function discardDocumentAction(values: unknown): Promise<ActionResult> {
+  return runAction(async () => {
+    const user = await requireActionUser(["customer", "technician"]);
+    await discardDocument(user.uid, documentOnlySchema.parse(values).path);
+    return undefined;
+  });
 }
 
 // ── Admin: technician account control ───────────────────────────────────────

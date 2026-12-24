@@ -9,10 +9,10 @@ import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { useClientAuth } from "@/features/auth/components/firebase-auth-provider";
 import { storagePaths } from "@/lib/firestore/collections";
-import { deleteFile, safeObjectName, uploadFile } from "@/lib/firebase/upload";
+import { safeObjectName, uploadFile } from "@/lib/firebase/upload";
 
 import { ALLOWED_DOCUMENT_TYPES, MAX_DOCUMENT_BYTES } from "../schemas";
-import { addTechnicianDocumentsAction, removeTechnicianDocumentAction } from "../server/actions";
+import { addTechnicianDocumentsAction, discardDocumentAction, removeTechnicianDocumentAction } from "../server/actions";
 import { MAX_PROFILE_DOCUMENTS } from "../types";
 
 type DocumentLink = { path: string; name: string; url: string | null };
@@ -54,14 +54,14 @@ export function ProfileDocuments({
       path = await uploadFile(`${storagePaths.technicianDocumentPrefix(uid)}${safeObjectName(file)}`, file, setProgress);
       const result = await addTechnicianDocumentsAction({ paths: [path] });
       if (!result.ok) {
-        await deleteFile(path).catch(() => {});
+        await discardDocumentAction({ path }).catch(() => {});
         setStatus({ tone: "error", text: result.error });
       } else {
         setStatus({ tone: "success", text: "Document added." });
         router.refresh();
       }
     } catch {
-      if (path) await deleteFile(path).catch(() => {});
+      if (path) await discardDocumentAction({ path }).catch(() => {});
       setStatus({ tone: "error", text: "Upload failed. Please try again." });
     } finally {
       setProgress(null);

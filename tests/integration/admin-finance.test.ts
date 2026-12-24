@@ -17,7 +17,7 @@ import {
 import { listPaymentsPage, summarizePayments } from "@/features/admin/server/payments";
 import { getCurrentUser, type CurrentUser } from "@/features/auth/server/dal";
 import { cancelBooking } from "@/features/bookings/server/repository";
-import { reportCash, respondToCash } from "@/features/payments/server/cash";
+import { reportCash } from "@/features/payments/server/cash";
 import { issueRefund, resolveRefund } from "@/features/payments/server/refunds";
 import { recordSettlement } from "@/features/payments/server/settlements";
 import { openCaseSchema } from "@/features/support/schemas";
@@ -27,7 +27,7 @@ import { addDays, colomboToday } from "@/lib/dates";
 import { adminDb } from "@/lib/firebase/admin";
 
 import { resetEmulators, seedCatalogue } from "./helpers";
-import { REPAIRS, VISIT_FEE, completedJob, inspectedJob, ledger, payOnline, root, sandbox } from "./payment-helpers";
+import { answerCash, completedJob, inspectedJob, ledger, payOnline, REPAIRS, root, sandbox, VISIT_FEE } from "./payment-helpers";
 
 vi.mock("@/features/auth/server/dal", async (original) => ({ ...(await original<object>()), getCurrentUser: vi.fn() }));
 
@@ -106,7 +106,7 @@ describe("finance", () => {
   it("counts cash separately and what technicians owe on it", async () => {
     const job = await completedJob();
     await reportCash("tom", { bookingId: job.bookingId, amountLkr: TOTAL });
-    await respondToCash({ uid: job.alice, role: "customer" }, { bookingId: job.bookingId, decision: "confirm", note: null });
+    await answerCash({ uid: job.alice, role: "customer" }, { bookingId: job.bookingId, decision: "confirm", note: null });
     await recordSettlement(root, { bookingId: job.bookingId, expectedPayoutLkr: -TOTAL / 10, reference: "CASH-1", note: null });
     expect(await getFinanceSummary(root, today())).toMatchObject({
       online: { lkr: 0 },

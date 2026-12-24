@@ -4,6 +4,7 @@ import { signUpSchema } from "@/features/auth/schemas";
 import { createCustomerAccount } from "@/features/auth/server/accounts";
 import { requestCompletionSchema } from "@/features/bookings/schemas";
 import { confirmCompletion, requestCompletion } from "@/features/bookings/server/completion";
+import { selectVisitOffer } from "@/features/bookings/server/quotes";
 import { adminDb, adminStorage } from "@/lib/firebase/admin";
 
 export const PROJECT_ID = "demo-handy-ceylon";
@@ -101,7 +102,16 @@ export async function seedCatalogue() {
   await db.doc("services/rewiring").set(service("electrical", null, "Rewiring"));
 }
 
-export async function uploadAs(path: string, contentType: string, bytes: Buffer | Uint8Array = Buffer.from("test")) {
+/** The first bytes of a real file of each type: uploads are recognised by their contents. */
+const samples: Record<string, Buffer> = {
+  "image/jpeg": Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 16, 74, 70, 73, 70, 0, 1]),
+  "application/pdf": Buffer.from("%PDF-1.7\n"),
+  "video/mp4": Buffer.from("\0\0\0\x18ftypisom\0\0\x02\0", "latin1"),
+};
+
+export const JPEG = samples["image/jpeg"];
+
+export async function uploadAs(path: string, contentType: string, bytes: Buffer | Uint8Array = samples[contentType] ?? Buffer.from("test")) {
   await adminStorage().bucket().file(path).save(Buffer.from(bytes), { contentType, resumable: false });
 }
 
@@ -152,4 +162,11 @@ export const completionInput = (bookingId: string, overrides: Record<string, unk
 export async function finishJob(customerUid: string, technicianUid: string, bookingId: string) {
   const { id: completionId } = await requestCompletion(technicianUid, completionInput(bookingId));
   await confirmCompletion(customerUid, { bookingId, completionId });
+}
+
+/** Chooses one of an offer's visit times, sending the time and fee the offer shows, as the page does. */
+export async function chooseOffer(customerUid: string, input: { requestId: string; technicianId: string; visitIndex: number }) {
+  const { requestId, technicianId, visitIndex } = input;
+  const offer = (await adminDb().doc(`serviceRequests/${requestId}/offers/${technicianId}`).get()).data()!;
+  return selectVisitOffer(customerUid, { requestId, technicianId, visit: offer.proposedVisits[visitIndex], inspectionFeeLkr: offer.inspectionFeeLkr });
 }

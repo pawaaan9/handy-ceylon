@@ -29,7 +29,7 @@ const panels = {
     photo: "electricalPanel",
     position: "object-center",
     title: "Your account and bookings, protected.",
-    points: ["Verified email and mobile", "Passwords never stored by us", "Addresses shared only after booking"],
+    points: ["Confirmed email addresses", "Passwords never stored by us", "Addresses shared only after booking"],
   },
 } as const satisfies Record<string, { photo: PhotoKey; position: string; title: string; points: readonly string[] }>;
 

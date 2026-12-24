@@ -5,7 +5,7 @@ import { getCurrentUser, type CurrentUser } from "@/features/auth/server/dal";
 import { disputeCompletion, requestCompletion } from "@/features/bookings/server/completion";
 import { disputeCompletionSchema } from "@/features/bookings/schemas";
 import { listNotifications } from "@/features/notifications/server/notify";
-import { reportCash, respondToCash } from "@/features/payments/server/cash";
+import { reportCash } from "@/features/payments/server/cash";
 import { reducePrice } from "@/features/payments/server/adjustments";
 import { getPaymentView } from "@/features/payments/server/queries";
 import { issueRefund, resolveRefund } from "@/features/payments/server/refunds";
@@ -26,7 +26,21 @@ import { openCaseSchema, replySchema } from "@/features/support/schemas";
 import { adminDb, adminStorage } from "@/lib/firebase/admin";
 
 import { completionInput, createCustomer, resetEmulators, seedCatalogue, uploadAs } from "./helpers";
-import { REPAIRS, VISIT_FEE, account, completedJob, inspectedJob, ledger, payOnline, read, root, sandbox, stubPayHere, workingJob } from "./payment-helpers";
+import {
+  account,
+  answerCash,
+  completedJob,
+  inspectedJob,
+  ledger,
+  payOnline,
+  read,
+  REPAIRS,
+  root,
+  sandbox,
+  stubPayHere,
+  VISIT_FEE,
+  workingJob,
+} from "./payment-helpers";
 
 vi.mock("@/features/auth/server/dal", async (original) => ({ ...(await original<object>()), getCurrentUser: vi.fn() }));
 
@@ -362,7 +376,7 @@ describe("price reductions from a case", () => {
     await expect(reducePrice(root, reduce(bookingId, "no-case", 100))).rejects.toThrow(/isn't about this job/);
     await reportCash("tom", { bookingId, amountLkr: TOTAL });
     await expect(reducePrice(root, reduce(bookingId, caseId, 100))).rejects.toThrow(/cash payment is waiting/);
-    await respondToCash(tom, { bookingId, decision: "withdraw", note: null });
+    await answerCash(tom, { bookingId, decision: "withdraw", note: null });
     await payOnline({ alice, bookingId }, TOTAL);
     await expect(reducePrice(root, reduce(bookingId, caseId, 100))).rejects.toThrow(/Nothing is owed/);
   });

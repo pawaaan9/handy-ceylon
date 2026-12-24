@@ -11,7 +11,6 @@ import type {
   TechnicianDoc,
 } from "@/lib/firestore/models";
 import { AuthError, UserFacingError } from "@/lib/errors";
-import { colomboToday } from "@/lib/dates";
 import { formatLkr } from "@/lib/format";
 import { keyedId } from "@/lib/keyed-id";
 
@@ -29,6 +28,7 @@ import {
   type SubmitVisitOfferInput,
 } from "../schemas";
 import { assertTransition, offerTransitions, quotationTransitions, serviceRequestTransitions } from "../state-machine";
+import { sameSlot, slotHasPassed } from "../reschedule";
 import { bookingModeLabels, type BookingMode } from "../types";
 import type { RemoteQuotationView, TechnicianRequestView, VisitOfferView } from "../views";
 import { toQuotationView } from "./repository";
@@ -212,14 +212,21 @@ export async function selectVisitOffer(
     if (!offer || offer.status !== "pending") {
       throw new UserFacingError("This offer is no longer available. The technician may have withdrawn it.");
     }
-    const visit = offer.proposedVisits[input.visitIndex];
-    if (!visit) throw new UserFacingError("Choose one of the technician's visit times.", "visitIndex");
-    if (visit.date < colomboToday()) throw new UserFacingError("That visit time has passed. Choose another.", "visitIndex");
+    const visit = offer.proposedVisits.find((slot) => sameSlot(slot, input.visit));
+    if (!visit) throw new UserFacingError("The technician no longer offers that visit time. Choose one of their current times.", "visit");
+    const feeLkr = offer.inspectionFeeLkr ?? 0;
+    if (feeLkr !== input.inspectionFeeLkr) {
+      throw new UserFacingError(
+        `The technician has changed their visit fee to ${feeLkr > 0 ? formatLkr(feeLkr) : "free"}. Check the offer, then choose again.`,
+        "inspectionFeeLkr",
+      );
+    }
+    if (slotHasPassed(visit)) throw new UserFacingError("That visit time has passed. Choose another.", "visit");
     const tech = techSnap.data() as TechnicianDoc | undefined;
     const eligibility = tech ? technicianEligibility(input.technicianId, tech, request) : null;
     if (!eligibility?.eligible) throw new UserFacingError("This technician can't take jobs right now. Choose another offer.");
     if (visitSlotConflict(tech!, visit)) {
-      throw new UserFacingError("The technician is no longer available at that time. Choose another time or offer.", "visitIndex");
+      throw new UserFacingError("The technician is no longer available at that time. Choose another time or offer.", "visit");
     }
     // The slot document is created below; a concurrent booking of the same
     // technician and slot conflicts on it, so only one can succeed.
@@ -227,7 +234,7 @@ export async function selectVisitOffer(
     if (slotSnap.exists) {
       throw new UserFacingError(
         "The technician has since been booked at that time. Choose another of their times or another offer.",
-        "visitIndex",
+        "visit",
       );
     }
     const others = await tx.get(refs.offers(input.requestId).where("status", "==", "pending"));
@@ -254,9 +261,7 @@ export async function selectVisitOffer(
       requestId: input.requestId,
       createdAt: now,
     } satisfies Record<keyof TechnicianCalendarDoc, unknown>);
-    const visitSummary = `${request.title} — ${formatVisitSlot(visit)}. ${
-      offer.inspectionFeeLkr ? `Visit fee ${formatLkr(offer.inspectionFeeLkr)}.` : "The visit is free."
-    }`;
+    const visitSummary = `${request.title} — ${formatVisitSlot(visit)}. ${feeLkr > 0 ? `Visit fee ${formatLkr(feeLkr)}.` : "The visit is free."}`;
     notify(tx, input.technicianId, {
       type: "visit_confirmed",
       title: "Your visit offer was selected",
@@ -283,7 +288,7 @@ export async function selectVisitOffer(
       request,
       technicianId: input.technicianId,
       status: "visit_scheduled",
-      inspectionFeeLkr: offer.inspectionFeeLkr ?? 0,
+      inspectionFeeLkr: feeLkr,
       technicianMessage: offer.message,
       scheduledVisit: visit,
       visitConfirmed: true,
@@ -302,7 +307,7 @@ export async function selectVisitOffer(
       null,
       "visit_scheduled",
       actor,
-      `Visit ${visit.date} (${visit.timeSlot}), visit fee ${formatLkr(offer.inspectionFeeLkr ?? 0)}`,
+      `Visit ${visit.date} (${visit.timeSlot}), visit fee ${formatLkr(feeLkr)}`,
     );
     return { bookingId: bookingRef.id, created: true, expired: false };
   });
@@ -561,7 +566,8 @@ export async function listRemoteQuotations(customerUid: string, requestId: strin
     .where("status", "in", ["submitted", "accepted", "expired"])
     .get();
   const quotes = snap.docs
-    .filter((d) => d.get("bookingId") === null || d.get("status") === "accepted")
+    // An accepted one counts only for the current job, not for one its technician has since left.
+    .filter((d) => (d.get("status") === "accepted" ? d.get("bookingId") === reqSnap.get("bookingId") : d.get("bookingId") === null))
     .filter((d) => !d.get("revisionOfQuotationId"));
   const technicians = await loadTechnicianViews(quotes.map((d) => d.get("technicianId")));
   return quotes

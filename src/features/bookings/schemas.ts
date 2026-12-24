@@ -311,10 +311,16 @@ export type RespondRescheduleInput = z.output<typeof respondRescheduleSchema>;
 
 export const withdrawRescheduleSchema = z.object({ bookingId: bookingIdSchema, rescheduleId });
 
+/**
+ * The visit and fee the customer agreed to, as they were shown. The server
+ * compares both with the technician's current offer, so an offer edited in the
+ * meantime is never booked unseen.
+ */
 export const selectVisitOfferSchema = z.object({
   requestId,
   technicianId: uid,
-  visitIndex: z.coerce.number<string | number>().int().min(0).max(MAX_PROPOSED_VISITS - 1),
+  visit: visitSlotSchema,
+  inspectionFeeLkr: z.number().int().min(0),
 });
 export type SelectVisitOfferInput = z.output<typeof selectVisitOfferSchema>;
 

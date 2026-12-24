@@ -3,24 +3,15 @@ import "server-only";
 import { FieldValue } from "firebase-admin/firestore";
 import { getDownloadURL } from "firebase-admin/storage";
 
+import { inspectFile } from "@/features/attachments/server/store";
 import { adminAuth, adminStorage } from "@/lib/firebase/admin";
-import { storagePaths } from "@/lib/firestore/collections";
+import { isOwnedPath, storagePaths } from "@/lib/firestore/collections";
 import { UserFacingError } from "@/lib/errors";
 
 import { accountRef, resolveAccount } from "./account-store";
 
 export const MAX_AVATAR_BYTES = 5 * 1024 * 1024;
 export const AVATAR_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
-
-/** Rejects anything outside the caller's own folder (no traversal, no other users). */
-export function isOwnedPath(path: string, prefix: string): boolean {
-  return (
-    path.startsWith(prefix) &&
-    path.length > prefix.length &&
-    !path.includes("..") &&
-    !path.slice(prefix.length).includes("/")
-  );
-}
 
 /**
  * The browser uploads to avatars/{uid}/* (Storage Rules restrict this to
@@ -38,9 +29,9 @@ export async function setProfilePhoto(uid: string, storagePath: string): Promise
   const [exists] = await file.exists();
   if (!exists) throw new UserFacingError("Upload not found. Please try again.");
 
-  const [metadata] = await file.getMetadata();
-  const size = Number(metadata.size ?? 0);
-  if (!AVATAR_TYPES.includes(metadata.contentType as (typeof AVATAR_TYPES)[number]) || size > MAX_AVATAR_BYTES) {
+  // What the file is, not what the browser called it: this photo is public.
+  const photo = await inspectFile(storagePath, "photo");
+  if (!photo || !(AVATAR_TYPES as readonly string[]).includes(photo.contentType) || photo.sizeBytes > MAX_AVATAR_BYTES) {
     await file.delete().catch(() => {});
     throw new UserFacingError("Use a JPG, PNG or WebP image under 5 MB.");
   }

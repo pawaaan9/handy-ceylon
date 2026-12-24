@@ -1,6 +1,5 @@
 import Link from "next/link";
 
-import { siteConfig } from "@/config/site";
 import { cn } from "@/lib/utils";
 
 export function LogoMark({ className }: { className?: string }) {
@@ -45,7 +44,6 @@ export function Logo({
     <Link
       href={href}
       className={cn("inline-flex items-center gap-2.5 rounded-md", className)}
-      aria-label={`${siteConfig.name} home`}
     >
       <LogoMark />
       <span
@@ -55,6 +53,7 @@ export function Logo({
         )}
       >
         Handy<span className={inverted ? "text-[oklch(0.82_0.11_180)]" : "text-primary"}>Ceylon</span>
+        <span className="sr-only"> home</span>
       </span>
     </Link>
   );

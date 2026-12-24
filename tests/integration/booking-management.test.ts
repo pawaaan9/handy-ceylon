@@ -11,14 +11,14 @@ import {
   type Actor,
 } from "@/features/bookings/server/repository";
 import { requestReschedule, respondToReschedule, withdrawReschedule } from "@/features/bookings/server/reschedule";
-import { selectVisitOffer, submitVisitOffer } from "@/features/bookings/server/quotes";
+import { submitVisitOffer } from "@/features/bookings/server/quotes";
 import type { QueueFilters } from "@/features/bookings/queue";
 import { listNotifications, listRequestNotifications } from "@/features/notifications/server/notify";
 import { addDays, colomboToday, createServiceRequestSchema } from "@/features/requests/schemas";
 import { createServiceRequest, listCustomerRequestsPage } from "@/features/requests/server/repository";
 import { adminDb } from "@/lib/firebase/admin";
 
-import { createCustomerWithAddress, resetEmulators, seedCatalogue, seedTechnician } from "./helpers";
+import { chooseOffer, createCustomerWithAddress, resetEmulators, seedCatalogue, seedTechnician } from "./helpers";
 
 beforeEach(async () => {
   await resetEmulators();
@@ -72,7 +72,7 @@ async function visitBooking() {
       message: "",
     }),
   );
-  const { bookingId } = await selectVisitOffer(alice.uid, { requestId, technicianId: "tom", visitIndex: 0 });
+  const { bookingId } = await chooseOffer(alice.uid, { requestId, technicianId: "tom", visitIndex: 0 });
   return {
     alice,
     requestId,
@@ -174,7 +174,7 @@ describe("Rescheduling a visit", () => {
       "tom",
       submitVisitOfferSchema.parse({ requestId: otherRequest, inspectionFeeLkr: 0, proposedVisits: [{ date: day(3), timeSlot: "morning" }], message: "" }),
     );
-    const two = await selectVisitOffer(bob.uid, { requestId: otherRequest, technicianId: "tom", visitIndex: 0 });
+    const two = await chooseOffer(bob.uid, { requestId: otherRequest, technicianId: "tom", visitIndex: 0 });
     const a = await requestReschedule(one.customer, ask(one.bookingId, 5));
     const b = await requestReschedule({ uid: bob.uid, role: "customer" }, ask(two.bookingId, 5));
     const results = await Promise.allSettled([

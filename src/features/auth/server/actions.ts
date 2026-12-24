@@ -1,12 +1,13 @@
 "use server";
 
 import { FieldValue } from "firebase-admin/firestore";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { z } from "zod";
 
 import { accountRef, resolveAccount } from "@/features/users/server/account-store";
 import { adminAuth } from "@/lib/firebase/admin";
 import { runAction, type ActionResult } from "@/lib/action-result";
+import { clientAddress } from "@/lib/client-address";
 import { AuthError, UserFacingError } from "@/lib/errors";
 
 import {
@@ -17,7 +18,7 @@ import {
 } from "../constants";
 import { authRoutes, postLoginPath } from "../redirects";
 import { completeProfileSchema, signUpSchema } from "../schemas";
-import { completeCustomerProfile, createCustomerAccount } from "./accounts";
+import { completeCustomerProfile, countSignUpAttempt, createCustomerAccount } from "./accounts";
 import { setRoleClaim } from "./claims";
 import { getApplicationStatus, getCurrentUser, requireActionUser } from "./dal";
 
@@ -27,6 +28,7 @@ const idTokenSchema = z.string().min(20).max(8192);
 export async function signUpAction(values: unknown): Promise<ActionResult> {
   return runAction(async () => {
     const input = signUpSchema.parse(values);
+    await countSignUpAttempt(clientAddress(await headers()));
     await createCustomerAccount(input);
     return undefined;
   });
@@ -103,11 +105,13 @@ export async function signOutAction(): Promise<ActionResult> {
 /**
  * Re-establishes the browser SDK sign-in from a valid server session (e.g. a
  * new tab when the client used session persistence). The custom token carries
- * no extra claims; the user's real claims are applied by Firebase.
+ * no extra claims; the user's real claims are applied by Firebase. They are
+ * first matched to the recorded role, in case an earlier update failed.
  */
 export async function restoreClientSessionAction(): Promise<ActionResult<{ token: string }>> {
   return runAction(async () => {
     const user = await requireActionUser(undefined, { allowIncomplete: true });
+    if (user.role) await setRoleClaim(user.uid, user.role);
     return { token: await adminAuth().createCustomToken(user.uid) };
   });
 }

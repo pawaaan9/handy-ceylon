@@ -68,7 +68,7 @@
   --card-foreground: oklch(0.25 0.045 262);
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.25 0.045 262);
-  --primary: oklch(0.52 0.1 184);
+  --primary: oklch(0.51 0.1 184);
   --primary-foreground: oklch(0.99 0.004 184);
   --secondary: oklch(0.967 0.006 247);
   --secondary-foreground: oklch(0.25 0.045 262);
@@ -79,16 +79,16 @@
   --destructive: oklch(0.577 0.245 27.325);
   --border: oklch(0.922 0.008 252);
   --input: oklch(0.9 0.01 252);
-  --ring: oklch(0.52 0.1 184);
+  --ring: oklch(0.51 0.1 184);
 
   /* Brand extensions */
   --brand-soft: oklch(0.965 0.025 184);
-  --urgent: oklch(0.58 0.18 42);
+  --urgent: oklch(0.55 0.18 42);
   --urgent-foreground: oklch(0.99 0.005 60);
   --urgent-soft: oklch(0.97 0.025 60);
   --navy: oklch(0.24 0.05 262);
   --navy-foreground: oklch(0.97 0.006 247);
-  --success: oklch(0.55 0.13 155);
+  --success: oklch(0.48 0.12 155);
   /* Flat accent swatches for illustrations and tiles (never blended). */
   --sand: oklch(0.95 0.035 80);
   --sand-strong: oklch(0.83 0.08 75);
@@ -97,7 +97,7 @@
   --skin: oklch(0.68 0.08 55);
   --sky: oklch(0.95 0.025 220);
 
-  --chart-1: oklch(0.52 0.1 184);
+  --chart-1: oklch(0.51 0.1 184);
   --chart-2: oklch(0.58 0.18 42);
   --chart-3: oklch(0.45 0.08 262);
   --chart-4: oklch(0.7 0.1 184);
@@ -105,12 +105,12 @@
   --radius: 0.625rem;
   --sidebar: oklch(0.985 0.003 247);
   --sidebar-foreground: oklch(0.25 0.045 262);
-  --sidebar-primary: oklch(0.52 0.1 184);
+  --sidebar-primary: oklch(0.51 0.1 184);
   --sidebar-primary-foreground: oklch(0.99 0.004 184);
   --sidebar-accent: oklch(0.965 0.018 184);
   --sidebar-accent-foreground: oklch(0.3 0.06 200);
   --sidebar-border: oklch(0.922 0.008 252);
-  --sidebar-ring: oklch(0.52 0.1 184);
+  --sidebar-ring: oklch(0.51 0.1 184);
 }
 
 /* Dark theme tokens are defined for future dashboards; the marketing site is light-only. */

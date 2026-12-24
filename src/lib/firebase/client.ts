@@ -1,10 +1,6 @@
 "use client";
 
-import {
-  getAnalytics,
-  isSupported as isAnalyticsSupported,
-  type Analytics,
-} from "firebase/analytics";
+import type { Analytics } from "firebase/analytics";
 import { getApps, initializeApp, type FirebaseApp } from "firebase/app";
 import {
   browserLocalPersistence,
@@ -26,6 +22,7 @@ import {
 } from "firebase/storage";
 
 import { getClientEnv } from "@/config/env.client";
+import { EMULATORS_IN_PRODUCTION, emulatorsAllowed } from "@/config/emulators";
 
 /**
  * Browser Firebase SDK. Used for sign-in, realtime reads allowed by Security
@@ -45,7 +42,8 @@ let client: FirebaseClient | null = null;
  * Persistence is chosen explicitly at sign-in (localStorage for "remember me",
  * sessionStorage otherwise), so IndexedDB is never needed. Skipping it also
  * avoids the SDK stalling when a browser's IndexedDB is slow or unavailable.
- * No popup/redirect resolver: only email/password sign-in is used.
+ * The popup resolver is left to Google sign-in (auth/client/session.ts), so
+ * its script is only loaded by people who use it.
  */
 function createAuth(app: FirebaseApp): Auth {
   try {
@@ -61,6 +59,9 @@ export function getFirebaseClient(): FirebaseClient {
   if (client) return client;
 
   const env = getClientEnv();
+  if (env.NEXT_PUBLIC_USE_FIREBASE_EMULATORS && !emulatorsAllowed(env.NEXT_PUBLIC_FIREBASE_PROJECT_ID)) {
+    throw new Error(EMULATORS_IN_PRODUCTION);
+  }
   const app =
     getApps()[0] ??
     initializeApp({
@@ -89,14 +90,19 @@ export function getFirebaseClient(): FirebaseClient {
 
 let analytics: Promise<Analytics | null> | null = null;
 
-/** Analytics only runs in supported browsers and when a measurement ID is set. */
+/**
+ * Analytics only runs in supported browsers and when a measurement ID is set.
+ * Nothing calls it yet, so it's downloaded only when used; its addresses also
+ * have to be allowed in config/security-headers.ts first.
+ */
 export function getFirebaseAnalytics(): Promise<Analytics | null> {
   analytics ??= (async () => {
     const env = getClientEnv();
     if (!env.NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID || env.NEXT_PUBLIC_USE_FIREBASE_EMULATORS) {
       return null;
     }
-    if (!(await isAnalyticsSupported())) return null;
+    const { getAnalytics, isSupported } = await import("firebase/analytics");
+    if (!(await isSupported())) return null;
     return getAnalytics(getFirebaseClient().app);
   })();
   return analytics;

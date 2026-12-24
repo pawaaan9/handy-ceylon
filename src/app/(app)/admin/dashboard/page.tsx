@@ -6,6 +6,7 @@ import { Suspense } from "react";
 import { SectionTitle, WelcomeBanner } from "@/components/app-shell/dashboard-kit";
 import { PageSkeleton, Panel } from "@/components/app-shell/page-header";
 import { Button } from "@/components/ui/button";
+import { TableScroll } from "@/components/ui/table-scroll";
 import { paymentEnvironment } from "@/config/payments.server";
 import { DateRangeFilter } from "@/features/admin/components/date-range-filter";
 import { CustomerMoney, EarnedMoney } from "@/features/admin/components/finance-ui";
@@ -253,7 +254,7 @@ function RequestTable({ counts }: { counts: RequestCounts }) {
   const total = (values: number[]) => values.reduce((a, b) => a + b, 0);
   return (
     <div className="space-y-4">
-      <div className="overflow-x-auto">
+      <TableScroll label="Service requests by status and booking method">
         <table className="w-full text-sm">
           <caption className="sr-only">Service requests by status and booking method</caption>
           <thead className="border-b text-xs text-muted-foreground">
@@ -286,7 +287,7 @@ function RequestTable({ counts }: { counts: RequestCounts }) {
             </tr>
           </tfoot>
         </table>
-      </div>
+      </TableScroll>
       <p className="text-xs text-muted-foreground">“Technician assigned” includes jobs that have since been completed. “Expired” means nobody took the request in time.</p>
     </div>
   );

@@ -13,7 +13,7 @@ import {
   submitQuotation,
   type Actor,
 } from "@/features/bookings/server/repository";
-import { selectVisitOffer, submitRemoteQuotation, submitVisitOffer } from "@/features/bookings/server/quotes";
+import { submitRemoteQuotation, submitVisitOffer } from "@/features/bookings/server/quotes";
 import { listNotifications, markNotificationsRead, countUnreadNotifications } from "@/features/notifications/server/notify";
 import { addDays, colomboToday, createServiceRequestSchema } from "@/features/requests/schemas";
 import { createServiceRequest } from "@/features/requests/server/repository";
@@ -37,7 +37,7 @@ import {
 import { weekdays } from "@/features/technicians/types";
 import { adminAuth, adminDb } from "@/lib/firebase/admin";
 
-import { createCustomer, createCustomerWithAddress, resetEmulators, seedCatalogue, seedTechnician, uploadAs } from "./helpers";
+import { chooseOffer, createCustomer, createCustomerWithAddress, resetEmulators, seedCatalogue, seedTechnician, uploadAs } from "./helpers";
 
 /*
  * Phase 7: what pending, rejected, document-requested, approved and
@@ -329,7 +329,7 @@ describe("suspended technicians", () => {
     await seedTechnician("tom");
     await submitVisitOffer("tom", visitOffer(visit, [{ date: day(2), timeSlot: "morning" }]));
     await suspendTechnician(admin, { technicianUid: "tom", reason: "Customer complaints are under review." });
-    await expect(selectVisitOffer(alice.uid, { requestId: visit, technicianId: "tom", visitIndex: 0 })).rejects.toThrow(
+    await expect(chooseOffer(alice.uid, { requestId: visit, technicianId: "tom", visitIndex: 0 })).rejects.toThrow(
       /can't take jobs right now/,
     );
   });
@@ -450,7 +450,7 @@ describe("availability and existing assignments", () => {
         unavailableDates: [day(4)],
       }),
     );
-    await expect(selectVisitOffer(alice.uid, { requestId: visit, technicianId: "tom", visitIndex: 0 })).rejects.toThrow(
+    await expect(chooseOffer(alice.uid, { requestId: visit, technicianId: "tom", visitIndex: 0 })).rejects.toThrow(
       /no longer available at that time/,
     );
   });
@@ -466,8 +466,8 @@ describe("availability and existing assignments", () => {
     await submitVisitOffer("tom", visitOffer(bobRequest, [slot]));
 
     const results = await Promise.allSettled([
-      selectVisitOffer(alice.uid, { requestId: aliceRequest, technicianId: "tom", visitIndex: 0 }),
-      selectVisitOffer(bob.uid, { requestId: bobRequest, technicianId: "tom", visitIndex: 0 }),
+      chooseOffer(alice.uid, { requestId: aliceRequest, technicianId: "tom", visitIndex: 0 }),
+      chooseOffer(bob.uid, { requestId: bobRequest, technicianId: "tom", visitIndex: 0 }),
     ]);
     const won = results.findIndex((r) => r.status === "fulfilled");
     expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
@@ -488,7 +488,7 @@ describe("availability and existing assignments", () => {
     const { bookingId } = (results[won] as PromiseFulfilledResult<{ bookingId: string }>).value;
     await cancelBooking({ uid: winner.uid, role: "customer" }, { bookingId, reason: "Plans changed" });
     expect((await adminDb().collection("technicians/tom/calendar").get()).empty).toBe(true);
-    await selectVisitOffer(loser.customer.uid, { requestId: loser.requestId, technicianId: "tom", visitIndex: 0 });
+    await chooseOffer(loser.customer.uid, { requestId: loser.requestId, technicianId: "tom", visitIndex: 0 });
     expect(await listUpcomingVisits("tom")).toHaveLength(1);
   });
 
@@ -527,7 +527,7 @@ describe("notifications and the dashboard", () => {
     const before = await getWorkspaceOverview("tom");
     expect(before.pendingOffers).toMatchObject({ ok: true, data: [{ requestId: visit, inspectionFeeLkr: 1500 }] });
 
-    const { bookingId } = await selectVisitOffer(alice.uid, { requestId: visit, technicianId: "tom", visitIndex: 0 });
+    const { bookingId } = await chooseOffer(alice.uid, { requestId: visit, technicianId: "tom", visitIndex: 0 });
     const [tomInbox, tinaInbox] = [await listNotifications("tom"), await listNotifications("tina")];
     expect(tomInbox).toEqual([
       expect.objectContaining({ title: "Your visit offer was selected", link: `/technician/jobs/${bookingId}`, read: false }),

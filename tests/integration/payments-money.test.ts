@@ -10,17 +10,18 @@ import { adminDb } from "@/lib/firebase/admin";
 
 import { resetEmulators, seedCatalogue } from "./helpers";
 import {
-  REPAIRS,
-  VISIT_FEE,
   account,
+  answerCash,
   completedJob,
   inspectedJob,
   ledger,
   payOnline,
   read,
+  REPAIRS,
   root,
-  stubPayHere,
   sandbox,
+  stubPayHere,
+  VISIT_FEE,
 } from "./payment-helpers";
 
 const TOTAL = VISIT_FEE + REPAIRS;
@@ -179,9 +180,9 @@ describe("cash", () => {
     await expect(reportCash("tom", { bookingId: job.bookingId, amountLkr: TOTAL + 1 })).rejects.toThrow(/Only/);
     await reportCash("tom", { bookingId: job.bookingId, amountLkr: 10_000 });
     expect((await account(job.bookingId)).creditedLkr).toBe(0);
-    await expect(respondToCash(job.tom, { bookingId: job.bookingId, decision: "confirm", note: null })).rejects.toThrow(/other party/);
+    await expect(answerCash(job.tom, { bookingId: job.bookingId, decision: "confirm", note: null })).rejects.toThrow(/other party/);
 
-    const confirm = () => respondToCash(job.customer, { bookingId: job.bookingId, decision: "confirm", note: null });
+    const confirm = () => answerCash(job.customer, { bookingId: job.bookingId, decision: "confirm", note: null });
     const results = await Promise.allSettled([confirm(), confirm()]);
     expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
     expect(await account(job.bookingId)).toMatchObject({ status: "due", cashPaidLkr: 10_000, online: null });
@@ -191,9 +192,25 @@ describe("cash", () => {
   it("records a dispute without crediting it", async () => {
     const job = await completedJob();
     await reportCash("tom", { bookingId: job.bookingId, amountLkr: 5000 });
-    await respondToCash(job.customer, { bookingId: job.bookingId, decision: "dispute", note: "I paid nothing yet" });
+    await answerCash(job.customer, { bookingId: job.bookingId, decision: "dispute", note: "I paid nothing yet" });
     expect(await account(job.bookingId)).toMatchObject({ status: "due", cashPaidLkr: 0, pendingCash: null });
     expect(await ledger(job.bookingId)).toMatchObject([{ type: "cash_disputed", effectLkr: 0, note: "I paid nothing yet" }]);
+  });
+
+  it("takes an answer only about the report the customer was shown", async () => {
+    const job = await completedJob();
+    await reportCash("tom", { bookingId: job.bookingId, amountLkr: 5000 });
+    const shown = (await getPaymentView(job.customer, job.bookingId))!.pendingCash!;
+    expect(shown.amountLkr).toBe(5000);
+
+    // The technician swaps in a larger amount while the customer's page still says 5,000.
+    await answerCash(job.tom, { bookingId: job.bookingId, decision: "withdraw", note: null });
+    await reportCash("tom", { bookingId: job.bookingId, amountLkr: 20_000 });
+    for (const decision of ["confirm", "dispute"] as const) {
+      await expect(respondToCash(job.customer, { bookingId: job.bookingId, reportId: shown.id, decision, note: "I paid 5,000" })).rejects.toThrow(/now says .*20,000/);
+    }
+    expect(await account(job.bookingId)).toMatchObject({ cashPaidLkr: 0, pendingCash: { amountLkr: 20_000 } });
+    expect(await ledger(job.bookingId)).toEqual([]);
   });
 });
 

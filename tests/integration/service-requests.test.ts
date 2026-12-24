@@ -12,7 +12,7 @@ import {
 import { adminDb, adminStorage } from "@/lib/firebase/admin";
 import { storagePaths } from "@/lib/firestore/collections";
 
-import { addressInput, createCustomerWithAddress, resetEmulators, seedCatalogue, uploadAs } from "./helpers";
+import { addressInput, createCustomerWithAddress, JPEG, resetEmulators, seedCatalogue, uploadAs } from "./helpers";
 
 beforeEach(async () => {
   await resetEmulators();
@@ -202,27 +202,52 @@ describe("attachments", () => {
     );
 
     const view = (await getCustomerRequest(alice.uid, id))!;
-    expect(view.attachments.map((a) => [a.storagePath, a.kind, a.contentType])).toEqual([
-      [`serviceRequests/${id}/media/1-sink.jpg`, "image", "image/jpeg"],
-      [`serviceRequests/${id}/media/2-leak.mp4`, "video", "video/mp4"],
+    expect(view.attachments.map((a) => [a.name, a.kind, a.contentType])).toEqual([
+      ["1-sink.jpg", "image", "image/jpeg"],
+      ["2-leak.mp4", "video", "video/mp4"],
     ]);
-    expect(await fileExists(`serviceRequests/${id}/media/1-sink.jpg`)).toBe(true);
+    for (const a of view.attachments) {
+      expect(a.storagePath.startsWith(`serviceRequests/${id}/media/`)).toBe(true);
+      expect(await fileExists(a.storagePath)).toBe(true);
+    }
     // The whole draft folder is cleaned up.
     expect(await fileExists(draft(alice.uid, "1-sink.jpg"))).toBe(false);
     expect(await fileExists(draft(alice.uid, "3-removed.jpg"))).toBe(false);
   });
 
-  it("uses the stored file's real type, not the type the browser claimed", async () => {
+  it("goes by what a file contains, not what the browser called it", async () => {
     const { alice } = await twoCustomers();
+    const submit = (name: string) => createServiceRequest(alice.uid, request(alice.addressId, { attachments: [ref(draft(alice.uid, name))] }));
+    await uploadAs(draft(alice.uid, "page.jpg"), "image/jpeg", Buffer.from("<!doctype html><script>alert(1)</script>"));
+    await expect(submit("page.jpg")).rejects.toThrow(/JPG, PNG/);
     await uploadAs(draft(alice.uid, "notes.jpg"), "text/plain");
-    await expect(
-      createServiceRequest(alice.uid, request(alice.addressId, { attachments: [ref(draft(alice.uid, "notes.jpg"))] })),
-    ).rejects.toThrow(/JPG, PNG/);
+    await expect(submit("notes.jpg")).rejects.toThrow(/JPG, PNG/);
+    // Refused files leave nothing behind in the server's folder.
+    expect((await adminStorage().bucket().getFiles({ prefix: "serviceRequests/" }))[0]).toEqual([]);
+
+    // A video that was called a photo is saved, and served, as the video it is.
+    await uploadAs(draft(alice.uid, "clip.jpg"), "image/jpeg", Buffer.from("\0\0\0\x18ftypmp42\0\0\0\0", "latin1"));
+    const { id } = await submit("clip.jpg");
+    const [saved] = (await getCustomerRequest(alice.uid, id))!.attachments;
+    expect(saved).toMatchObject({ kind: "video", contentType: "video/mp4" });
+    expect((await adminStorage().bucket().file(saved.storagePath).getMetadata())[0].contentType).toBe("video/mp4");
+  });
+
+  it("keeps one set of files when the same submission arrives twice at once", async () => {
+    const { alice } = await twoCustomers();
+    await uploadAs(draft(alice.uid, "1-sink.jpg"), "image/jpeg");
+    const input = request(alice.addressId, { attachments: [ref(draft(alice.uid, "1-sink.jpg"))] });
+    const results = await Promise.all([createServiceRequest(alice.uid, input), createServiceRequest(alice.uid, input)]);
+    expect(new Set(results.map((r) => r.id)).size).toBe(1);
+    expect(results.filter((r) => r.created)).toHaveLength(1);
+    const [attachment] = (await getCustomerRequest(alice.uid, results[0].id))!.attachments;
+    const [files] = await adminStorage().bucket().getFiles({ prefix: "serviceRequests/" });
+    expect(files.map((f) => f.name)).toEqual([attachment.storagePath]);
   });
 
   it("rejects oversized, missing and other people's files", async () => {
     const { alice, bob } = await twoCustomers();
-    await uploadAs(draft(alice.uid, "huge.jpg"), "image/jpeg", Buffer.alloc(10 * 1024 * 1024 + 1));
+    await uploadAs(draft(alice.uid, "huge.jpg"), "image/jpeg", Buffer.concat([JPEG, Buffer.alloc(10 * 1024 * 1024)]));
     await expect(
       createServiceRequest(alice.uid, request(alice.addressId, { attachments: [ref(draft(alice.uid, "huge.jpg"))] })),
     ).rejects.toThrow(/10 MB/);
@@ -241,10 +266,10 @@ describe("attachments", () => {
     expect((await listCustomerRequests(alice.uid)).length).toBe(0);
   });
 
-  it("counts videos by their stored type", async () => {
+  it("counts videos by their contents", async () => {
     const { alice } = await twoCustomers();
     for (const n of [1, 2, 3]) await uploadAs(draft(alice.uid, `${n}.mp4`), "video/mp4");
-    // The browser claims they're photos; the server reads the real metadata.
+    // The browser claims they're photos; the server looks inside.
     const attachments = [1, 2, 3].map((n) => ref(draft(alice.uid, `${n}.mp4`), "image/jpeg"));
     await expect(createServiceRequest(alice.uid, request(alice.addressId, { attachments }))).rejects.toThrow(
       /up to 2 videos/,

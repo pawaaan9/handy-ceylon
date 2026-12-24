@@ -191,7 +191,7 @@ async function RequestPageContent({ params, searchParams }: PageProps<"/customer
       ) : null}
 
       <div className="grid gap-5 lg:grid-cols-[1.5fr_1fr]">
-        <div className="space-y-5">
+        <div className="min-w-0 space-y-5">
           <Panel title="The job">
             <p className="break-words whitespace-pre-line text-foreground">{request.description}</p>
             <dl className="mt-5 grid gap-4 border-t pt-5 text-sm sm:grid-cols-2">
@@ -202,14 +202,10 @@ async function RequestPageContent({ params, searchParams }: PageProps<"/customer
                 <Detail label="Open until" value={formatDateTime(new Date(request.expiresAt))} />
               ) : null}
               {request.measurements ? (
-                <div className="sm:col-span-2">
-                  <Detail label="Measurements" value={request.measurements} />
-                </div>
+                <Detail label="Measurements" value={request.measurements} wide />
               ) : null}
               {request.siteConditions ? (
-                <div className="sm:col-span-2">
-                  <Detail label="Site details" value={request.siteConditions} />
-                </div>
+                <Detail label="Site details" value={request.siteConditions} wide />
               ) : null}
             </dl>
           </Panel>
@@ -246,7 +242,7 @@ async function RequestPageContent({ params, searchParams }: PageProps<"/customer
           </Panel>
         </div>
 
-        <div className="space-y-5">
+        <div className="min-w-0 space-y-5">
           <Panel title="Address" description="Saved with this request. Later changes to your saved addresses don't affect it.">
             {request.address ? (
               <div className="space-y-2 text-sm text-muted-foreground">
@@ -325,9 +321,9 @@ async function RequestPageContent({ params, searchParams }: PageProps<"/customer
   );
 }
 
-function Detail({ label, value }: { label: string; value: React.ReactNode }) {
+function Detail({ label, value, wide = false }: { label: string; value: React.ReactNode; wide?: boolean }) {
   return (
-    <div>
+    <div className={wide ? "sm:col-span-2" : undefined}>
       <dt className="text-muted-foreground">{label}</dt>
       <dd className="mt-0.5 font-medium break-words whitespace-pre-line text-foreground">{value}</dd>
     </div>

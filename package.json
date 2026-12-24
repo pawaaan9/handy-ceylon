@@ -10,6 +10,7 @@
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run --project unit",
     "test:emulators": "firebase emulators:exec --project demo-handy-ceylon --only auth,firestore,storage \"vitest run --project emulator\"",
+    "test:e2e": "firebase emulators:exec --project demo-handy-ceylon --only auth,firestore,storage \"vitest run --project e2e\"",
     "admin:grant": "node --env-file=.env.local scripts/grant-admin.mjs",
     "emulators": "firebase emulators:start",
     "seed:catalogue": "node --env-file-if-exists=.env.local scripts/seed-catalogue.mjs"

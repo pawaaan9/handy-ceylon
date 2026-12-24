@@ -60,23 +60,23 @@ export async function PaymentPanel({ viewer, bookingId }: { viewer: Actor; booki
 }
 
 function CustomerActions({ payment: p }: { payment: PaymentView }) {
-  const { payable } = p;
-  if (p.pendingCashLkr !== null) {
+  const { payable, pendingCash } = p;
+  if (pendingCash) {
     return (
       <div className="space-y-3 rounded-lg border border-urgent/30 bg-urgent-soft p-4">
-        <p className="font-semibold text-foreground">Did you pay {formatLkr(p.pendingCashLkr)} in cash?</p>
+        <p className="font-semibold text-foreground">Did you pay {formatLkr(pendingCash.amountLkr)} in cash?</p>
         <p className="text-sm text-muted-foreground">Your technician says you did. Only confirm if you handed over the money.</p>
         <div className="flex flex-wrap gap-2">
           <ActionForm
             action={respondCashAction}
-            values={{ bookingId: p.bookingId, decision: "confirm" }}
+            values={{ bookingId: p.bookingId, reportId: pendingCash.id, decision: "confirm" }}
             openLabel="Yes, I paid"
-            submitLabel={`Confirm ${formatLkr(p.pendingCashLkr)} in cash`}
+            submitLabel={`Confirm ${formatLkr(pendingCash.amountLkr)} in cash`}
             intro="This records the payment. It can't be undone."
           />
           <ActionForm
             action={respondCashAction}
-            values={{ bookingId: p.bookingId, decision: "dispute" }}
+            values={{ bookingId: p.bookingId, reportId: pendingCash.id, decision: "dispute" }}
             fields={[{ name: "note", label: "What happened?", type: "textarea" }]}
             openLabel="That isn't right"
             submitLabel="Send"
@@ -158,14 +158,14 @@ function CustomerActions({ payment: p }: { payment: PaymentView }) {
 function TechnicianActions({ payment: p }: { payment: PaymentView }) {
   return (
     <>
-      {p.pendingCashLkr !== null ? (
+      {p.pendingCash ? (
         <div className="space-y-3 rounded-lg border p-4">
           <p className="text-sm text-foreground">
-            You reported {formatLkr(p.pendingCashLkr)} in cash. It counts once the customer confirms.
+            You reported {formatLkr(p.pendingCash.amountLkr)} in cash. It counts once the customer confirms.
           </p>
           <ActionForm
             action={respondCashAction}
-            values={{ bookingId: p.bookingId, decision: "withdraw" }}
+            values={{ bookingId: p.bookingId, reportId: p.pendingCash.id, decision: "withdraw" }}
             openLabel="Take this back"
             submitLabel="Remove cash report"
             tone="outline"

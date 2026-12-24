@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
 
 import {
@@ -7,10 +8,14 @@ import {
   AppSidebarSkeleton,
 } from "@/components/app-shell/app-header";
 import { PageSkeleton } from "@/components/app-shell/page-header";
+import { SkipLink } from "@/components/layout/skip-link";
 import { Toaster } from "@/components/ui/sonner";
 import { FirebaseAuthProvider } from "@/features/auth/components/firebase-auth-provider";
 import { getCurrentUser } from "@/features/auth/server/dal";
 import { LiveNotificationsProvider, NotificationListener } from "@/features/notifications/live";
+
+/** Personal pages: search engines have no use for them. */
+export const metadata: Metadata = { robots: { index: false, follow: false } };
 
 /**
  * Shell for signed-in areas. Authorization is NOT decided here (layouts don't
@@ -19,6 +24,7 @@ import { LiveNotificationsProvider, NotificationListener } from "@/features/noti
 export default function AppLayout({ children }: LayoutProps<"/">) {
   return (
     <LiveNotificationsProvider>
+      <SkipLink />
       <div className="flex min-h-dvh flex-1 bg-sand/40">
         <Suspense fallback={<AppSidebarSkeleton />}>
           <AppSidebar />

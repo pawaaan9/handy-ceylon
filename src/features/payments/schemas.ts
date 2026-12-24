@@ -33,8 +33,9 @@ export const simulatePaymentSchema = z.object({
 });
 
 export const reportCashSchema = z.object({ bookingId: bookingIdSchema, amountLkr });
+/** `reportId` is the cash report the person was shown: a newer one, for another amount, needs its own answer. */
 export const respondCashSchema = z
-  .object({ bookingId: bookingIdSchema, decision: z.enum(["confirm", "dispute", "withdraw"]), note })
+  .object({ bookingId: bookingIdSchema, reportId: id("Invalid cash report"), decision: z.enum(["confirm", "dispute", "withdraw"]), note })
   .superRefine((v, ctx) => {
     if (v.decision === "dispute" && (v.note ?? "").length < 5) {
       ctx.addIssue({ code: "custom", path: ["note"], message: "Tell us what happened (at least 5 characters)" });

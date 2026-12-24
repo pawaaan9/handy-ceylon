@@ -93,7 +93,7 @@ async function Content({ searchParams }: PageProps<"/admin/requests">) {
                 r.customerName,
                 `${r.city}, ${r.district}`,
                 <span key="o" className="tabular-nums">
-                  {r.mode === "quote_online" ? `${r.quotationCount} quotes` : `${r.offerCount} offers`}
+                  {r.mode === "quote_online" ? `${r.quotationCount} quote${r.quotationCount === 1 ? "" : "s"}` : `${r.offerCount} offer${r.offerCount === 1 ? "" : "s"}`}
                 </span>,
                 r.bookingStatus ? (
                   <BookingStatusBadge key="s" status={r.bookingStatus} />

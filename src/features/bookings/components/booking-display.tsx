@@ -1,6 +1,7 @@
 import { BadgeCheck, Briefcase, Check, MapPin, Phone, Star } from "lucide-react";
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { TableScroll } from "@/components/ui/table-scroll";
 import { formatDate, formatLkr, formatLocalMobile, initials } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -141,7 +142,7 @@ export function TechnicianCard({ technician, compact }: { technician: Technician
           <span className="inline-flex items-center gap-1.5">
             <Star className="size-4 text-clay" aria-hidden="true" />
             {technician.ratingCount > 0
-              ? `${technician.ratingAverage.toFixed(1)} (${technician.ratingCount} reviews)`
+              ? `${technician.ratingAverage.toFixed(1)} (${technician.ratingCount} review${technician.ratingCount === 1 ? "" : "s"})`
               : "No reviews yet"}
           </span>
           <span className="inline-flex items-center gap-1.5">
@@ -239,7 +240,7 @@ export function QuotationCard({ quotation: q, audience }: { quotation: Quotation
             <p className="mt-1 break-words whitespace-pre-line text-muted-foreground">{q.inspectionFindings}</p>
           </div>
         ) : null}
-        <div className="overflow-x-auto">
+        <TableScroll label="Quotation items">
           <table className="w-full min-w-[28rem] text-left">
             <caption className="sr-only">Quotation items</caption>
             <thead className="text-xs text-muted-foreground">
@@ -263,7 +264,7 @@ export function QuotationCard({ quotation: q, audience }: { quotation: Quotation
               ))}
             </tbody>
           </table>
-        </div>
+        </TableScroll>
         <dl className="ml-auto max-w-xs space-y-1.5">
           <TotalRow label="Labour" value={q.labourLkr} />
           <TotalRow label="Materials" value={q.materialsLkr} />

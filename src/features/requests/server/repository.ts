@@ -1,6 +1,6 @@
 import "server-only";
 
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 
 import { FieldValue, Timestamp } from "firebase-admin/firestore";
 
@@ -8,15 +8,16 @@ import { snapshotAddress } from "@/features/addresses/server/repository";
 import { adminLinks } from "@/features/admin/links";
 import { assertAdmin, type AdminActor } from "@/features/admin/server/actor";
 import { recordAudit } from "@/features/admin/server/audit";
+import { allOrFirstError, copyAndInspect, deleteFolder } from "@/features/attachments/server/store";
+import { sniffMediaType } from "@/features/attachments/types";
 import { isPastDeadline } from "@/features/bookings/eligibility";
 import { aboutRequest, customerLinks, technicianLinks } from "@/features/bookings/server/shared";
 import { serviceRequestTransitions } from "@/features/bookings/state-machine";
 import type { BookingMode } from "@/features/bookings/types";
 import { getSelectableService } from "@/features/catalogue/server/repository";
 import { notify } from "@/features/notifications/server/notify";
-import { isOwnedPath } from "@/features/users/server/profile-photo";
 import { adminDb, adminStorage } from "@/lib/firebase/admin";
-import { collections, docIds, storagePaths, subcollections } from "@/lib/firestore/collections";
+import { collections, docIds, isOwnedPath, storagePaths, subcollections } from "@/lib/firestore/collections";
 import type {
   RequestAttachment,
   ServiceRequestDoc,
@@ -67,57 +68,30 @@ export function requestIdFor(uid: string, submissionKey: string): string {
 }
 
 /**
- * Re-checks each upload on the server and copies it from the customer's draft
- * folder (which they can still delete) into the request's server-owned folder.
- * Type and size come from the stored object, never from the client. If a
- * concurrent duplicate submission already moved a file, its copy is reused.
+ * Copies each upload from the customer's draft folder, which they can still
+ * change, into the request's server-owned folder and checks the copy: its
+ * size, and the type its contents show. Nothing comes from the client.
  */
-async function storeAttachments(
-  uid: string,
-  submissionKey: string,
-  requestId: string,
-  inputs: AttachmentInput[],
-): Promise<RequestAttachment[]> {
-  const bucket = adminStorage().bucket();
-  const draftPrefix = storagePaths.requestDraftPrefix(uid, submissionKey);
-  const mediaPrefix = storagePaths.requestMediaPrefix(requestId);
-
-  const checked = await Promise.all(
-    inputs.map(async (input) => {
-      if (!isOwnedPath(input.storagePath, draftPrefix)) {
-        throw new UserFacingError(`"${input.name}" can't be used. Please upload it again.`, "attachments");
+async function storeAttachments(draftPrefix: string, mediaPrefix: string, inputs: AttachmentInput[]): Promise<RequestAttachment[]> {
+  const results = await Promise.allSettled(
+    inputs.map(async ({ storagePath: draftPath, name }): Promise<RequestAttachment> => {
+      if (!isOwnedPath(draftPath, draftPrefix)) {
+        throw new UserFacingError(`"${name}" can't be used. Please upload it again.`, "attachments");
       }
-      const draft = bucket.file(input.storagePath);
-      const copy = bucket.file(mediaPrefix + input.storagePath.slice(draftPrefix.length));
-      const [draftExists] = await draft.exists();
-      const source = draftExists ? draft : (await copy.exists())[0] ? copy : null;
-      if (!source) {
-        throw new UserFacingError(`"${input.name}" is missing. Please upload it again.`, "attachments");
-      }
-
-      const [metadata] = await source.getMetadata();
-      const contentType = metadata.contentType ?? "";
-      const sizeBytes = Number(metadata.size ?? 0);
-      const problem = validateAttachmentFile({ type: contentType, size: sizeBytes });
-      if (problem) throw new UserFacingError(`"${input.name}": ${problem}`, "attachments");
-
-      const attachment: RequestAttachment = {
-        storagePath: copy.name,
-        contentType,
-        sizeBytes,
-        kind: attachmentKind(contentType)!,
-        name: input.name,
-      };
-      return { attachment, copyFromDraft: source === draft ? () => draft.copy(copy) : null };
+      const storagePath = mediaPrefix + draftPath.slice(draftPrefix.length);
+      const copy = await copyAndInspect(draftPath, storagePath, sniffMediaType);
+      if (!copy) throw new UserFacingError(`"${name}" is missing. Please upload it again.`, "attachments");
+      const contentType = copy.contentType ?? "";
+      const problem = validateAttachmentFile({ type: contentType, size: copy.sizeBytes });
+      if (problem) throw new UserFacingError(`"${name}": ${problem}`, "attachments");
+      return { storagePath, contentType, sizeBytes: copy.sizeBytes, kind: attachmentKind(contentType)!, name };
     }),
   );
-
-  if (checked.filter((c) => c.attachment.kind === "video").length > MAX_VIDEOS) {
+  const attachments = allOrFirstError(results);
+  if (attachments.filter((a) => a.kind === "video").length > MAX_VIDEOS) {
     throw new UserFacingError(`Attach up to ${MAX_VIDEOS} videos.`, "attachments");
   }
-  // Copy only once every file has passed.
-  await Promise.all(checked.map((c) => c.copyFromDraft?.()));
-  return checked.map((c) => c.attachment);
+  return attachments;
 }
 
 /** Creates the request, or returns the one this submission key already created. */
@@ -137,9 +111,11 @@ export async function createServiceRequest(
   }
   // Throws "not found" for anyone else's address: it's read from the caller's own folder.
   const address = await snapshotAddress(uid, input.addressId);
-  const attachments = await storeAttachments(uid, input.submissionKey, ref.id, input.attachments);
+  const draftPrefix = storagePaths.requestDraftPrefix(uid, input.submissionKey);
+  // Names of its own for this attempt: a double submit can't replace files the first one has checked.
+  const mediaPrefix = `${storagePaths.requestMediaPrefix(ref.id)}${randomUUID().slice(0, 8)}-`;
 
-  const created = await db.runTransaction(async (tx) => {
+  const save = (attachments: RequestAttachment[]) => db.runTransaction(async (tx) => {
     const [snap, open] = await Promise.all([
       tx.get(ref),
       tx.get(
@@ -213,12 +189,22 @@ export async function createServiceRequest(
     return true;
   });
 
+  let created = false;
+  try {
+    created = await save(await storeAttachments(draftPrefix, mediaPrefix, input.attachments));
+  } catch (error) {
+    // A double submit may have saved the request and cleared the drafts while this one was
+    // reading them, or this one was saved but the answer got lost: then its files stay.
+    const saved = (await ref.get()).data() as ServiceRequestDoc | undefined;
+    if (!saved) {
+      await deleteFolder(mediaPrefix);
+      throw error;
+    }
+    created = saved.attachments.some((a) => a.storagePath.startsWith(mediaPrefix));
+  }
+  if (!created) await deleteFolder(mediaPrefix);
   // The draft folder is no longer needed (including files removed before submitting).
-  await adminStorage()
-    .bucket()
-    .deleteFiles({ prefix: storagePaths.requestDraftPrefix(uid, input.submissionKey) })
-    .catch(() => {});
-
+  await deleteFolder(draftPrefix);
   return { id: ref.id, created };
 }
 

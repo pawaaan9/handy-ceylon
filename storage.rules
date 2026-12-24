@@ -11,10 +11,6 @@ service firebase.storage {
       return isSignedIn() && request.auth.uid == userId;
     }
 
-    function isAdmin() {
-      return isSignedIn() && request.auth.token.get('role', '') == 'admin';
-    }
-
     function hasVerifiedEmail() {
       return request.auth.token.email_verified == true;
     }
@@ -39,11 +35,18 @@ service firebase.storage {
       return request.resource.contentType == 'application/pdf';
     }
 
+    // Uploading over an existing file also counts as "create", so every create
+    // below needs a new name: a file the server has checked can't be swapped.
+    function isNewFile() {
+      return resource == null;
+    }
+
+    // Profile photos are public one at a time; nobody can list them. The server
+    // removes the old photo when a new one is set.
     match /avatars/{userId}/{fileName} {
-      allow read: if true;
-      allow create: if isOwner(userId) && isWebPhoto() && isUnderMb(5);
-      allow delete: if isOwner(userId);
-      allow update: if false;
+      allow get: if true;
+      allow create: if isOwner(userId) && isNewFile() && isWebPhoto() && isUnderMb(5);
+      allow list, update, delete: if false;
     }
 
     // Category pictures, shown on the public pages. The server checks each one
@@ -58,6 +61,7 @@ service firebase.storage {
     match /requestMedia/{userId}/{draftId}/{fileName} {
       allow read: if isOwner(userId);
       allow create: if isOwner(userId)
+        && isNewFile()
         && draftId.matches('[A-Za-z0-9_-]{16,64}')
         && ((isImage() && isUnderMb(10)) || (isVideo() && isUnderMb(50)));
       allow delete: if isOwner(userId);
@@ -71,19 +75,23 @@ service firebase.storage {
     // Attachments of a submitted request: written only by the server. Readable
     // by the customer and by the technician currently assigned to it.
     match /serviceRequests/{requestId}/media/{fileName} {
-      allow read: if isAdmin()
-        || (isSignedIn()
-          && (requestOf(requestId).customerId == request.auth.uid
-            || requestOf(requestId).selectedTechnicianId == request.auth.uid));
+      allow read: if isSignedIn()
+        && (requestOf(requestId).customerId == request.auth.uid
+          || requestOf(requestId).selectedTechnicianId == request.auth.uid);
       allow write: if false;
     }
 
     // Administrators open these through the app, which records each opening.
+    // Once uploaded, no browser can replace or delete a document: the app
+    // removes one only while no application or profile names it.
     match /technicianDocuments/{userId}/{fileName} {
       allow read: if isOwner(userId);
-      allow create: if isOwner(userId) && hasVerifiedEmail() && (isImage() || isPdf()) && isUnderMb(10);
-      allow delete: if isOwner(userId);
-      allow update: if false;
+      allow create: if isOwner(userId)
+        && isNewFile()
+        && hasVerifiedEmail()
+        && (isWebPhoto() || isPdf())
+        && isUnderMb(10);
+      allow update, delete: if false;
     }
 
     // Files for something being written. The server copies them to a folder no
@@ -91,9 +99,8 @@ service firebase.storage {
     // checks what they really are, and serves them through the app after an
     // access check.
     function isNewDraft(userId, draftId) {
-      // Uploading over an existing file also counts as "create".
       return isOwner(userId)
-        && resource == null
+        && isNewFile()
         && draftId.matches('[A-Za-z0-9_-]{16,64}')
         && (isWebPhoto() || isPdf())
         && isUnderMb(10);

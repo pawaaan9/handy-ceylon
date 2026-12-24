@@ -105,7 +105,9 @@ export function SelectOfferForm({
   proposedVisits: VisitSlot[];
   inspectionFeeLkr: number;
 }) {
-  const [visitIndex, setVisitIndex] = useState(0);
+  const [picked, setPicked] = useState(0);
+  // The list can get shorter while the page is open, when the technician edits their offer.
+  const visitIndex = picked < proposedVisits.length ? picked : 0;
   const chosen = proposedVisits[visitIndex];
   return (
     <div className="space-y-3">
@@ -121,7 +123,7 @@ export function SelectOfferForm({
                 type="radio"
                 name={`visit-${technicianId}`}
                 checked={visitIndex === i}
-                onChange={() => setVisitIndex(i)}
+                onChange={() => setPicked(i)}
                 className="mt-0.5 accent-primary"
               />
               {formatVisitSlot(slot)}
@@ -148,7 +150,8 @@ export function SelectOfferForm({
           </>
         }
         onConfirm={async () => {
-          const r = await selectVisitOfferAction({ requestId, technicianId, visitIndex });
+          // Sent as shown here, so an offer changed in the meantime is refused rather than booked.
+          const r = await selectVisitOfferAction({ requestId, technicianId, visit: chosen, inspectionFeeLkr });
           return r.ok ? { ok: true } : { ok: false, error: r.error };
         }}
       />

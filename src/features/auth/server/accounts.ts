@@ -1,5 +1,7 @@
 import "server-only";
 
+import { createHash } from "node:crypto";
+
 import { FieldValue } from "firebase-admin/firestore";
 
 import {
@@ -10,6 +12,7 @@ import {
 import { adminAuth, adminDb } from "@/lib/firebase/admin";
 import { collections } from "@/lib/firestore/collections";
 import { UserFacingError } from "@/lib/errors";
+import { countAgainstLimit, rateLimitRef } from "@/lib/rate-limit";
 
 import type { SignUpInput } from "../schemas";
 import { setRoleClaim } from "./claims";
@@ -88,6 +91,26 @@ export async function completeCustomerProfile(
     phoneNumber,
   });
   await adminAuth().updateUser(uid, { displayName: input.fullName });
+}
+
+/** Generous, because many people can share one mobile network address. */
+const signUpLimits = [
+  { name: "hour", limit: 20, windowMs: 60 * 60_000 },
+  { name: "day", limit: 100, windowMs: 24 * 60 * 60_000 },
+];
+
+/**
+ * Counts a sign-up attempt from this network address, or refuses it.
+ * Accounts are created here on the server, where Firebase's own per-address
+ * limits don't apply. Failed attempts count too: each one can tell whether an
+ * email or number is registered. Only a hash of the address is kept.
+ */
+export async function countSignUpAttempt(address: string | null): Promise<void> {
+  if (!address) return;
+  const ref = rateLimitRef("sign-up", createHash("sha256").update(address).digest("base64url").slice(0, 22));
+  await adminDb().runTransaction(async (tx) =>
+    countAgainstLimit(tx, await tx.get(ref), signUpLimits, "Too many sign-ups from your network. Try again in an hour, or continue with Google or your mobile number."),
+  );
 }
 
 /**

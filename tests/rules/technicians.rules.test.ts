@@ -7,7 +7,7 @@ import {
   type RulesTestEnvironment,
 } from "@firebase/rules-unit-testing";
 import { addDoc, collection, deleteDoc, doc, getDoc, setDoc, updateDoc } from "firebase/firestore";
-import { getBytes, ref, uploadBytes } from "firebase/storage";
+import { deleteObject, getBytes, listAll, ref, updateMetadata, uploadBytes } from "firebase/storage";
 import { afterAll, beforeAll, beforeEach, describe, it } from "vitest";
 
 /*
@@ -138,6 +138,22 @@ describe("administrators' browsers", () => {
   });
 });
 
+describe("profile photos in Storage", () => {
+  const png = { contentType: "image/png" };
+  it("are public one by one, but can't be listed, replaced or uploaded for someone else", async () => {
+    const mine = ref(as("tom", "technician").storage(), "avatars/tom/1-me.png");
+    await assertSucceeds(uploadBytes(mine, pdf, png));
+    const visitor = env.unauthenticatedContext().storage();
+    await assertSucceeds(getBytes(ref(visitor, "avatars/tom/1-me.png")));
+    await assertFails(listAll(ref(visitor, "avatars/tom")));
+    await assertFails(listAll(ref(visitor, "avatars")));
+    await assertFails(uploadBytes(mine, pdf, png));
+    await assertFails(deleteObject(mine));
+    await assertFails(uploadBytes(ref(as("tina", "technician").storage(), "avatars/tom/2-fake.png"), pdf, png));
+    await assertFails(uploadBytes(ref(as("tom", "technician").storage(), "avatars/tom/3.svg"), pdf, { contentType: "image/svg+xml" }));
+  });
+});
+
 describe("category pictures in Storage", () => {
   it("are public, and saved only by the server", async () => {
     const path = "catalogueImages/plumbing/abc123/1.png";
@@ -199,5 +215,17 @@ describe("private technician documents in Storage", () => {
         contentType: "text/html",
       }),
     );
+    await assertFails(
+      uploadBytes(ref(as("tom", "technician", { email_verified: false }).storage(), "technicianDocuments/tom/5-early.pdf"), pdf, {
+        contentType: "application/pdf",
+      }),
+    );
+  });
+
+  it("can't be replaced or deleted by their owner once uploaded, so what was reviewed stays", async () => {
+    const mine = ref(as("tom", "technician").storage(), "technicianDocuments/tom/1-nvq.pdf");
+    await assertFails(uploadBytes(mine, new Uint8Array([1, 2, 3]), { contentType: "application/pdf" }));
+    await assertFails(updateMetadata(mine, { contentType: "image/png" }));
+    await assertFails(deleteObject(mine));
   });
 });

@@ -2,8 +2,8 @@ import "server-only";
 
 import { Readable } from "node:stream";
 
-import { isOwnedPath } from "@/features/users/server/profile-photo";
 import { adminStorage } from "@/lib/firebase/admin";
+import { isOwnedPath } from "@/lib/firestore/collections";
 import type { StoredFile } from "@/lib/firestore/models";
 import { UserFacingError } from "@/lib/errors";
 
@@ -24,38 +24,52 @@ type StoreParams = {
 const cleanName = (name: string) => name.replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069/\\]+/g, " ").trim().slice(0, 120);
 
 /**
- * Copies uploads from the sender's draft folder to a folder only the server
- * can write, then checks the copies: size, and the type their first bytes
- * really show. Checking the copy means the sender can't swap the file
- * afterwards. The caller removes the copies if anything fails.
+ * Copies one upload to where only the server can write, then reads the copy's
+ * size and the type its first bytes really show. Checking the copy means the
+ * sender can't swap the file afterwards. Null if the upload is gone.
  */
-async function storeUploads({ uploads, draftPrefix, mediaPrefix, photosOnly = false }: StoreParams): Promise<StoredFile[]> {
+export async function copyAndInspect<T extends string>(
+  from: string,
+  to: string,
+  sniff: (bytes: Uint8Array) => T | null,
+): Promise<{ sizeBytes: number; contentType: T | null } | null> {
   const bucket = adminStorage().bucket();
+  const draft = bucket.file(from);
+  if (!(await draft.exists())[0]) return null;
+  const copy = bucket.file(to);
+  await draft.copy(copy);
+  const [metadata] = await copy.getMetadata();
+  const sizeBytes = Number(metadata.size ?? 0);
+  const contentType = sizeBytes > 0 ? sniff(await firstBytes(copy)) : null;
+  if (contentType && metadata.contentType !== contentType) await copy.setMetadata({ contentType });
+  return { sizeBytes, contentType };
+}
+
+/** Copies and checks uploads from the sender's draft folder. The caller removes the copies if anything fails. */
+async function storeUploads({ uploads, draftPrefix, mediaPrefix, photosOnly = false }: StoreParams): Promise<StoredFile[]> {
   const results = await Promise.allSettled(
     uploads.map(async (upload, index): Promise<StoredFile> => {
       const name = cleanName(upload.name) || "file";
-      const draft = bucket.file(upload.storagePath);
-      if (!isOwnedPath(upload.storagePath, draftPrefix) || !(await draft.exists())[0]) {
-        throw new UserFacingError(`"${name}" is missing. Please attach it again.`, "attachments");
-      }
-      const copy = bucket.file(`${mediaPrefix}${index}`);
-      await draft.copy(copy);
-      const [metadata] = await copy.getMetadata();
-      const sizeBytes = Number(metadata.size ?? 0);
-      const contentType = sizeBytes > 0 ? sniffAttachmentType(await firstBytes(copy)) : null;
+      const storagePath = `${mediaPrefix}${index}`;
+      const copy = isOwnedPath(upload.storagePath, draftPrefix) ? await copyAndInspect(upload.storagePath, storagePath, sniffAttachmentType) : null;
+      if (!copy) throw new UserFacingError(`"${name}" is missing. Please attach it again.`, "attachments");
+      const { sizeBytes, contentType } = copy;
       const problem = contentType
         ? attachmentProblem({ type: contentType, size: sizeBytes }, photosOnly)
         : `This isn't a JPG, PNG or WebP photo${photosOnly ? "" : ", or a PDF"}.`;
       if (problem || !contentType) throw new UserFacingError(`"${name}": ${problem}`, "attachments");
-      return { storagePath: copy.name, name, contentType, sizeBytes };
+      return { storagePath, name, contentType, sizeBytes };
     }),
   );
-  // Wait for every copy before reporting a problem, so none appears after the caller has tidied up.
-  return results.map((r) => {
+  return allOrFirstError(results);
+}
+
+/** For copies made in parallel: waits for all of them before reporting a problem, so none appears after the caller has tidied up. */
+export const allOrFirstError = <T>(results: PromiseSettledResult<T>[]): T[] =>
+  results.map((r) => {
     if (r.status === "rejected") throw r.reason;
     return r.value;
   });
-}
 
 async function firstBytes(file: StorageFile): Promise<Uint8Array> {
   const [bytes] = await file.download({ start: 0, end: 15 });
@@ -73,7 +87,7 @@ export async function inspectFile(storagePath: string, name: string): Promise<St
 }
 
 /** Best effort: a leftover file is never reachable without a record that names it. */
-const deleteFolder = (prefix: string) =>
+export const deleteFolder = (prefix: string) =>
   adminStorage()
     .bucket()
     .deleteFiles({ prefix })

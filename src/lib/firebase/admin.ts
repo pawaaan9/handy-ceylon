@@ -11,6 +11,7 @@ import { getAuth, type Auth } from "firebase-admin/auth";
 import { getFirestore, type Firestore } from "firebase-admin/firestore";
 import { getStorage, type Storage } from "firebase-admin/storage";
 
+import { EMULATORS_IN_PRODUCTION, emulatorsAllowed } from "@/config/emulators";
 import { getServerEnv } from "@/config/env.server";
 
 /**
@@ -26,6 +27,8 @@ function getAdminApp(): App {
 
   // Emulators accept unauthenticated admin calls; no credentials needed.
   if (usingEmulators()) {
+    // With an Auth emulator set, the SDK would accept anyone's unsigned token.
+    if (!emulatorsAllowed(env.FIREBASE_ADMIN_PROJECT_ID)) throw new Error(EMULATORS_IN_PRODUCTION);
     return initializeApp({
       projectId: env.FIREBASE_ADMIN_PROJECT_ID,
       storageBucket: env.FIREBASE_STORAGE_BUCKET,
@@ -50,7 +53,9 @@ function getAdminApp(): App {
 
 export function usingEmulators(): boolean {
   return Boolean(
-    process.env.FIREBASE_AUTH_EMULATOR_HOST || process.env.FIRESTORE_EMULATOR_HOST,
+    process.env.FIREBASE_AUTH_EMULATOR_HOST ||
+      process.env.FIRESTORE_EMULATOR_HOST ||
+      process.env.FIREBASE_STORAGE_EMULATOR_HOST,
   );
 }
 

@@ -47,19 +47,10 @@ export function FirebaseAuthProvider({
   useEffect(() => {
     if (!isFirebaseClientConfigured()) return;
     const { auth } = getFirebaseClient();
+    // How often this tab has tried to pick up a changed role.
+    let roleTries = 0;
 
-    return onIdTokenChanged(auth, async (user) => {
-      if (user && user.uid === uid) {
-        const token = await user.getIdTokenResult();
-        // Approval or other role changes: pull the new claims for Security Rules.
-        if (role && token.claims.role !== role) {
-          await user.getIdToken(true);
-          return; // onIdTokenChanged fires again with the refreshed token
-        }
-        setState({ status: "ready", user });
-        return;
-      }
-
+    const restore = async () => {
       if (restoring.current) return;
       restoring.current = true;
       setState({ status: "loading", user: null });
@@ -77,6 +68,24 @@ export function FirebaseAuthProvider({
       } finally {
         restoring.current = false;
       }
+    };
+
+    return onIdTokenChanged(auth, async (user) => {
+      if (user?.uid !== uid) return restore();
+      try {
+        const token = await user.getIdTokenResult();
+        // Approval or another role change: pull the new claims for Security Rules.
+        // Each try ends in a new token, which brings us back here.
+        if (role && token.claims.role !== role && roleTries < 2) {
+          roleTries += 1;
+          if (roleTries === 1) await user.getIdToken(true);
+          else await restore(); // the claim itself is behind: the server puts it right
+          return;
+        }
+      } catch {
+        // No connection. The sign-in itself stands; the server checks every action anyway.
+      }
+      setState({ status: "ready", user });
     });
   }, [uid, role]);
 

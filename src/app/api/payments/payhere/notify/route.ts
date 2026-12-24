@@ -13,12 +13,28 @@ import { parseNotification } from "@/features/payments/server/providers/payhere"
 const MAX_BODY_BYTES = 16 * 1024;
 const reply = (status: number, text: string) => new Response(text, { status, headers: { "Cache-Control": "no-store" } });
 
+/** Stops reading at the limit, whatever length the sender declared. Null if there was more. */
+async function readUpTo(request: Request, limit: number): Promise<string | null> {
+  if (Number(request.headers.get("content-length") ?? 0) > limit) return null;
+  const reader = request.body?.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for (let part = await reader?.read(); part?.value; part = await reader?.read()) {
+    size += part.value.byteLength;
+    if (size > limit) {
+      await reader?.cancel();
+      return null;
+    }
+    chunks.push(part.value);
+  }
+  return Buffer.concat(chunks).toString("utf8");
+}
+
 export async function POST(request: Request) {
   const config = getPaymentConfig();
   if (!config.payhere) return reply(503, "Payments are not configured");
-  if (Number(request.headers.get("content-length") ?? 0) > MAX_BODY_BYTES) return reply(413, "Too large");
-  const body = await request.text();
-  if (body.length > MAX_BODY_BYTES) return reply(413, "Too large");
+  const body = await readUpTo(request, MAX_BODY_BYTES);
+  if (body === null) return reply(413, "Too large");
 
   const parsed = parseNotification(new URLSearchParams(body), config.payhere);
   if (!parsed.ok) {

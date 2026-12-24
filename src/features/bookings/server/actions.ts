@@ -59,8 +59,8 @@ function refresh() {
   revalidatePath("/admin", "layout");
 }
 
-async function currentActor(): Promise<Actor> {
-  const user = await requireActionUser(["customer", "technician", "admin"]);
+async function currentActor(roles: readonly Actor["role"][]): Promise<Actor> {
+  const user = await requireActionUser(roles);
   return { uid: user.uid, role: user.role as Actor["role"] };
 }
 
@@ -93,7 +93,7 @@ export async function setAvailabilityAction(values: unknown): Promise<ActionResu
 
 export async function bookingStepAction(values: unknown): Promise<ActionResult> {
   return runAction(async () => {
-    const actor = await currentActor();
+    const actor = await currentActor(["customer", "technician"]);
     const { bookingId, step } = bookingStepSchema.parse(values);
     await runBookingStep(actor, bookingId, step);
     refresh();
@@ -121,7 +121,7 @@ export async function decideQuotationAction(values: unknown): Promise<ActionResu
 
 export async function cancelBookingAction(values: unknown): Promise<ActionResult<CancellationOutcome>> {
   return runAction(async () => {
-    const actor = await currentActor();
+    const actor = await currentActor(["customer", "technician", "admin"]);
     const outcome = await cancelBooking(actor, cancelBookingSchema.parse(values));
     refresh();
     return outcome;

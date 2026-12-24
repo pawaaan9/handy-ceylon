@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { cancelBooking, runBookingStep } from "@/features/bookings/server/repository";
-import { selectVisitOffer, submitVisitOffer } from "@/features/bookings/server/quotes";
+import { submitVisitOffer } from "@/features/bookings/server/quotes";
 import { reportConversationSchema, sendMessageSchema } from "@/features/messages/schemas";
 import { openMessageAttachment } from "@/features/messages/server/attachments";
 import {
@@ -19,7 +19,7 @@ import { addDays, colomboToday, createServiceRequestSchema } from "@/features/re
 import { createServiceRequest } from "@/features/requests/server/repository";
 import { adminDb, adminStorage } from "@/lib/firebase/admin";
 
-import { createCustomerWithAddress, resetEmulators, seedCatalogue, seedTechnician, uploadAs } from "./helpers";
+import { chooseOffer, createCustomerWithAddress, resetEmulators, seedCatalogue, seedTechnician, uploadAs } from "./helpers";
 
 beforeEach(async () => {
   await resetEmulators();
@@ -61,7 +61,7 @@ async function setup({ choose = true } = {}) {
   for (const uid of ["tom", "tina"]) {
     await submitVisitOffer(uid, { requestId, inspectionFeeLkr: 1000, proposedVisits: [{ date: day(2), timeSlot: "morning" }], message: null });
   }
-  const bookingId = choose ? (await selectVisitOffer(alice.uid, { requestId, technicianId: "tom", visitIndex: 0 })).bookingId : null;
+  const bookingId = choose ? (await chooseOffer(alice.uid, { requestId, technicianId: "tom", visitIndex: 0 })).bookingId : null;
   return { alice: alice.uid, requestId, bookingId: bookingId!, withTom: `${requestId}_tom`, withTina: `${requestId}_tina` };
 }
 
@@ -100,7 +100,7 @@ describe("who can read and write", () => {
   it("closes for a technician who wasn't chosen, while history stays readable", async () => {
     const before = await setup({ choose: false });
     await say(before.alice, before.withTina, "Can you come earlier?");
-    await selectVisitOffer(before.alice, { requestId: before.requestId, technicianId: "tom", visitIndex: 0 });
+    await chooseOffer(before.alice, { requestId: before.requestId, technicianId: "tom", visitIndex: 0 });
     expect(await posting("tina", before.withTina)).toMatchObject({ canPost: false, reason: expect.stringContaining("ended") });
     await expect(say("tina", before.withTina)).rejects.toThrow(/closed/);
     await expect(say(before.alice, before.withTina)).rejects.toThrow(/closed/);

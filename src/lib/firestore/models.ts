@@ -46,7 +46,7 @@ import type {
  * Firestore document shapes. Field-level write ownership is noted per field:
  *   [server]  — written only via the Admin SDK (rules deny client writes)
  *   [owner]   — the document owner may update it directly (rules enforce the field list)
- * Full relationships and rules: docs/ARCHITECTURE.md.
+ * Full relationships and rules: README.md.
  */
 
 /** Works for both the web SDK and Admin SDK Timestamp classes. */
@@ -702,7 +702,7 @@ export type MessageBlockDoc = { blockerId: string; blockedId: string; createdAt:
 export type ConversationAccessDoc = { adminId: string; conversationId: string; reportId: string; at: Timestamp };
 
 /** rateLimits/{key} — fixed-window counters. Server only. */
-export type RateLimitDoc = { windows: Record<string, { startedAt: number; count: number }>; updatedAt: Timestamp };
+export type RateLimitDoc = { windows: Record<string, { startedAt: number; count: number }>; updatedAt: Timestamp; expiresAt?: Timestamp };
 
 /** reviews/{bookingId} — one per completed booking. Written only by the server. */
 export type ReviewDoc = {

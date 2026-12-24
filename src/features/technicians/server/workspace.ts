@@ -27,7 +27,7 @@ import type {
   TechnicianServicesInput,
 } from "../schemas";
 import { MAX_PROFILE_DOCUMENTS, type Certification, type Language, type VerificationStatus, type Weekday } from "../types";
-import { verifyDocuments } from "./applications";
+import { assertNotReviewed, documentName, verifyDocuments } from "./documents";
 
 /**
  * The technician's own profile and schedule. Every write takes the uid from
@@ -39,7 +39,6 @@ const db = () => adminDb();
 const technicianRef = (uid: string) => db().collection(collections.technicians).doc(uid);
 const calendarRef = (uid: string) => technicianRef(uid).collection(subcollections.technicianCalendar);
 const iso = (t: unknown) => (t as Timestamp | null | undefined)?.toDate().toISOString() ?? null;
-export const documentName = (path: string) => path.split("/").pop()?.replace(/^\d+-/, "") ?? path;
 
 export type TechnicianProfileView = {
   uid: string;
@@ -231,6 +230,7 @@ export async function updateTechnicianContact(uid: string, input: TechnicianCont
 /** Adds the technician's own uploads (re-checked on the server) to their private documents. */
 export async function addTechnicianDocuments(uid: string, paths: string[]): Promise<void> {
   const verified = await verifyDocuments(uid, paths);
+  await assertNotReviewed(uid, verified);
   await updateOwnProfile(uid, (tech) => {
     const next = [...new Set([...(tech.documentPaths ?? []), ...verified])];
     if (next.length > MAX_PROFILE_DOCUMENTS) {

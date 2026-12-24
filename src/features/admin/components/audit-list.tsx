@@ -19,7 +19,7 @@ export function AuditList({ entries, showTarget = false, empty = "Nothing record
                 {" · "}
                 {auditTargetLabels[e.targetType] ?? e.targetType}{" "}
                 {e.link ? (
-                  <Link href={e.link} className="font-medium text-primary hover:underline">
+                  <Link href={e.link} className="font-medium text-primary underline underline-offset-4">
                     {e.targetLabel}
                   </Link>
                 ) : (

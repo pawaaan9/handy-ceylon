@@ -8,18 +8,19 @@ import { adminDb } from "@/lib/firebase/admin";
 
 import { createCustomer, finishJob, resetEmulators, seedCatalogue } from "./helpers";
 import {
-  REPAIRS,
-  VISIT_FEE,
   account,
+  answerCash,
   completedJob,
   deliver,
   inspectedJob,
   ledger,
   payOnline,
   read,
+  REPAIRS,
+  sandbox,
   signed,
   stubPayHere,
-  sandbox,
+  VISIT_FEE,
 } from "./payment-helpers";
 
 beforeEach(async () => {
@@ -243,10 +244,10 @@ describe("PayHere callbacks", () => {
 
 /** Stands in for cash confirmed while a checkout is open. */
 async function payOnlineWithoutCheckout(bookingId: string, amountLkr: number) {
-  const { reportCash, respondToCash } = await import("@/features/payments/server/cash");
+  const { reportCash } = await import("@/features/payments/server/cash");
   const customerId = (await account(bookingId)).customerId as string;
   await reportCash("tom", { bookingId, amountLkr });
-  await respondToCash({ uid: customerId, role: "customer" }, { bookingId, decision: "confirm", note: null });
+  await answerCash({ uid: customerId, role: "customer" }, { bookingId, decision: "confirm", note: null });
 }
 
 describe("missed callbacks", () => {

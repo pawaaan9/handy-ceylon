@@ -34,6 +34,15 @@ export type CurrentUser = {
   photoURL: string | null;
 };
 
+/** Ordinary reasons a session is over. Anything else is a fault someone should hear about. */
+const ENDED_SESSION = new Set([
+  "auth/session-cookie-expired",
+  "auth/session-cookie-revoked",
+  "auth/user-disabled",
+  "auth/user-not-found",
+  "auth/argument-error", // not one of our session cookies at all
+]);
+
 export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
   // Session checks depend on the current time (cookie expiry, revocation), so
   // they must never run during a prerender or prefetch — only per request.
@@ -45,7 +54,11 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
   try {
     // checkRevoked: disabled users and revoked sessions are rejected immediately.
     decoded = await adminAuth().verifySessionCookie(sessionCookie, true);
-  } catch {
+  } catch (error) {
+    // Signed out either way. But an outage or a wrong key signs everyone out,
+    // so that must not pass silently.
+    const code = String((error as { code?: unknown } | null)?.code ?? "unknown");
+    if (!ENDED_SESSION.has(code)) console.error("[auth] sessions can't be checked", code, error);
     return null;
   }
 

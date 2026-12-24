@@ -20,7 +20,7 @@ export function BookingList({ bookings, hrefBase }: { bookings: BookingSummaryVi
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div className="min-w-0">
                 <p className="text-xs font-semibold tracking-wide text-primary uppercase">{bookingModeLabels[b.mode]}</p>
-                <h3 className="mt-0.5 font-semibold break-words text-foreground">{b.title}</h3>
+                <h2 className="mt-0.5 font-semibold break-words text-foreground">{b.title}</h2>
                 <p className="text-sm text-muted-foreground">{b.serviceName}</p>
               </div>
               <BookingStatusBadge status={b.status} />

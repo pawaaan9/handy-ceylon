@@ -198,7 +198,7 @@ const documentPath = z.string().min(1).max(300);
 export const addTechnicianDocumentsSchema = z.object({
   paths: z.array(documentPath).min(1).max(MAX_PROFILE_DOCUMENTS),
 });
-export const removeTechnicianDocumentSchema = z.object({ path: documentPath });
+export const documentOnlySchema = z.object({ path: documentPath });
 
 // ── Admin: technician account control ───────────────────────────────────────
 

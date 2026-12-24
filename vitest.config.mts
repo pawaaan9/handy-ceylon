@@ -37,6 +37,19 @@ export default defineConfig({
           retry: { count: 2, condition: /Transaction is invalid or closed/ },
         },
       },
+      {
+        resolve: { alias },
+        test: {
+          name: "e2e",
+          environment: "node",
+          include: ["tests/e2e/**/*.test.ts"],
+          setupFiles: ["tests/setup-emulator.ts"],
+          globalSetup: ["tests/e2e/server.ts"],
+          fileParallelism: false,
+          testTimeout: 60_000,
+          hookTimeout: 60_000,
+        },
+      },
     ],
   },
 });

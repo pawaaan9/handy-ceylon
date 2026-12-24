@@ -13,7 +13,8 @@ addresses, customer service requests (Phase 4), **Get Help Now** (Phase 5), **Ge
 Technician Visit and Quote Online (Phase 6) — the **technician workspace and profiles** (Phase 7),
 **technician discovery and booking management** (Phase 8), **payments and financial records** (Phase 9),
 **notifications and communication** (Phase 10), **job completion, reviews and support** (Phase 11) and the
-**admin dashboard and marketplace management** (Phase 12) are built. Online payment is **off by default** and real-money
+**admin dashboard and marketplace management** (Phase 12) are built, and the whole application has been through a
+**security audit with end-to-end tests** (Phase 13, see [Security model](#security-model) and [Tests](#tests)). Online payment is **off by default** and real-money
 mode is locked: it has not been run against a PayHere account yet. See [Payments](#payments). Email is **off**
 until a mail provider is configured. See [Email and other channels](#email-and-other-channels).
 
@@ -105,7 +106,8 @@ npm run dev                     # http://localhost:3000
 | `npm run dev` / `build` / `start` | Develop, build, serve |
 | `npm run lint` · `npm run typecheck` | ESLint · route types + `tsc --noEmit` |
 | `npm test` | Unit tests (Vitest) |
-| `npm run test:emulators` | Repository + Security Rules tests against the Auth/Firestore/Storage emulators (Java 21+) |
+| `npm run test:emulators` | Repository, Server Action and Security Rules tests against the Auth/Firestore/Storage emulators (Java 21+) |
+| `npm run test:e2e` | Builds the app for production into `.next-e2e` and uses it over HTTP against the emulators — see [Tests](#tests) |
 | `npm run seed:catalogue [-- --dry-run]` | Seed/refresh the service catalogue (idempotent, never deletes, leaves anything edited in the admin panel alone) |
 | `npm run admin:grant -- <email> [--revoke \| --create]` | Grant or revoke the administrator role, or create a dedicated admin login |
 | `npm run emulators` | Start the Firebase Emulator Suite |
@@ -134,7 +136,8 @@ All variables are documented in [.env.example](.env.example).
 | `EMAIL_PROVIDER` | Server only | Empty (default, no email) · `smtp` — see [Email and other channels](#email-and-other-channels) |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD` | **Server only** | Your mail provider's SMTP settings; port `587` by default |
 | `EMAIL_FROM` | Server only | Sender, e.g. `Handy Ceylon <no-reply@your-domain>` |
-| `APP_PUBLIC_URL` | Server only | The site's public `https` address, for links in emails |
+| `APP_PUBLIC_URL` | Server only | The site's public `https` address, for links in emails, link previews and the sitemap; set it for the build too |
+| `CLIENT_IP_HEADER` | Server only | The header your host puts the visitor's address in, e.g. `x-real-ip`; used to limit sign-ups. Default: the first `X-Forwarded-For` entry, which visitors can forge on some hosts |
 | `CRON_SECRET` | **Server only** | Optional, 32+ characters; lets a scheduler retry emails |
 | `SMS_PROVIDER`, `WHATSAPP_PROVIDER`, `PUSH_PROVIDER` | Server only | Leave empty; no provider is built in yet |
 
@@ -167,6 +170,7 @@ Never prefix Admin, PayHere or SMTP credentials with `NEXT_PUBLIC_` or commit `.
    live unread count, email delivery and message reports (`items`, `notificationDeliveries`, `messageReports`),
    and the ones for reviews and support cases (`reviews`, `supportCases`).
    Wait until they finish building in **Firestore → Indexes** before testing in production.
+   It also turns on automatic deletion of old counters (`rateLimits.expiresAt`).
 10. *Recommended:* in **Google Cloud Console → Cloud Storage → your bucket → Lifecycle**, add a rule
    to delete objects with the prefixes `requestMedia/`, `messageDrafts/` and `evidenceDrafts/` older than 7 days.
    This removes files that were uploaded but never submitted or sent. Don't add `completionMedia/`,
@@ -229,11 +233,11 @@ Security Rules: `firestore.rules` and `storage.rules`. Full field-level types: `
 
 ### Service requests
 
-| Path | Fields | Who can read |
+| Path | Fields | Who can read (from a browser) |
 |---|---|---|
-| `serviceRequests/{id}` | `customerId`, `mode` (`urgent` · `quote_visit` · `quote_online`), `status` (`open` · `assigned` · `cancelled` · `expired`), `categoryId`, `serviceId`, `catalogue` (category/service/subcategory names at submission), `addressId`, `city`, `district`, `title`, `description`, `urgency`, `preferredSchedule` (`asap` · `flexible` · `scheduled` + date & time slot, Asia/Colombo), `measurements`, `attachments[]`, `selectedTechnicianId`, `acceptedQuotationId`, `bookingId`, `offerCount`, `quotationCount`, `cancellation`, `expiresAt`, `createdAt`, `updatedAt` | Owner, admins, the assigned technician; while `open`, approved and active technicians covering its category and district |
-| `…/private/details` | `address` (full snapshot of the saved address), `accessInstructions` | Owner, admins, assigned technician |
-| `…/history/{eventId}` | Append-only audit log: `from`, `to`, `actorId`, `actorRole`, `note`, `at` | Owner, admins, assigned technician |
+| `serviceRequests/{id}` | `customerId`, `mode` (`urgent` · `quote_visit` · `quote_online`), `status` (`open` · `assigned` · `cancelled` · `expired`), `categoryId`, `serviceId`, `catalogue` (category/service/subcategory names at submission), `addressId`, `city`, `district`, `title`, `description`, `urgency`, `preferredSchedule` (`asap` · `flexible` · `scheduled` + date & time slot, Asia/Colombo), `measurements`, `attachments[]`, `selectedTechnicianId`, `acceptedQuotationId`, `bookingId`, `offerCount`, `quotationCount`, `cancellation`, `expiresAt`, `createdAt`, `updatedAt` | Owner, the assigned technician; while `open`, approved and active technicians covering its category and district |
+| `…/private/details` | `address` (full snapshot of the saved address), `accessInstructions` | Owner, assigned technician |
+| `…/history/{eventId}` | Append-only audit log: `from`, `to`, `actorId`, `actorRole`, `note`, `at` | Owner, assigned technician |
 
 - **Writes are server-only.** Customers create and cancel requests through Server Actions; rules deny
   every client write, so nobody can set a status or assign a technician from the browser.
@@ -511,9 +515,10 @@ PayHere's documentation: [checkout](https://support.payhere.lk/api-&-mobile-sdk/
       (`PAYMENTS_MAX_ONLINE_LKR`; plans differ in their limit per payment and in API access).
 - [ ] `PLATFORM_COMMISSION_PERCENT=10` is set on the host, how soon technicians are paid is decided, and the
       terms page states the commission, payout and refund rules.
-- [ ] Rules and indexes are deployed: `firebase deploy --only firestore:rules,firestore:indexes`.
+- [ ] Rules and indexes are deployed: `firebase deploy --only firestore:rules,firestore:indexes,storage`.
 - [ ] On the deployed site with sandbox credentials: one successful payment, one declined, one abandoned,
       and one full and one partial refund. Each shows the expected messages in **Admin → Payments → the job**.
+- [ ] The open items under [Still open](#still-open) have been read and decided.
 - [ ] Live credentials are in the host's secret settings, not in the repository.
 - [ ] Only then set `PAYMENTS_LIVE_VERIFIED_MERCHANT_ID` to the live merchant ID, make one small real
       payment and refund it.
@@ -759,32 +764,97 @@ direct access to the Firebase project can still change the database, so keep tha
 
 ## Security model
 
-- The server decides roles from the role collections; the browser's claims are only used by Security Rules.
-- All account, address, application, catalogue, request, booking and quotation writes go through Server Actions using the Admin SDK,
-  with Zod validation, session-derived user ids and state-machine checks. Rules deny direct client writes.
-- Verified email/phone values always come from Firebase Auth, never from form input.
-- Technician profiles can't be written from the browser at all: each profile section has its own
-  Server Action that accepts only that section's fields, so a technician can never change their
-  verification status, role, ratings or job counts. Rules let a technician read only their own
-  profile and calendar.
-- An administrator's browser can't read customers, addresses, technicians, applications, request addresses or
-  documents directly. The admin panel gets them from the server, which masks them and records when they are shown.
-- Open requests are readable in the browser only by technicians whose stored profile is approved,
-  active and covers the request (Rules read `technicians/{uid}`, not just the token claim).
-- Requests to move a visit (`bookings/{id}/reschedules`) are readable by the booking's two parties
-  and admins only, and written only by the server. The directory exposes a fixed set of public
-  profile fields to customers; it never reads private documents or contact details.
-- Notifications are readable only by their owner and conversations only by their two participants. Clients
-  can't write either, and administrators see a conversation only through a report. Email deliveries, reports,
-  blocks, access records and rate limits are closed to every client.
-- Message files are uploaded to `messageDrafts/{uid}/…`, checked and moved by the server, and never readable
-  from Storage by a client. Completion photos and support files work the same way from `evidenceDrafts/{uid}/…`.
-- Completion requests, reviews, review reports and support cases (with their internal notes) are closed to every
-  client, administrators included. Pages get them from the server, which decides what each person may see.
-- Every completion, review, moderation, support, refund and price decision is recorded with who made it and when.
-- Technician documents live at `technicianDocuments/{uid}/…` in Storage: uploads only into the
-  uploader's own folder (PDF or image, ≤ 10 MB, verified email); readable by the owner, and opened by
-  administrators through the app.
+No set of checks makes an application certainly secure. This is what is in place and tested; [Still open](#still-open) lists
+what isn't, and what needs a person to decide or verify.
+
+**Who may do what**
+
+- The server decides roles from the role collections on every page and every action; the browser's claims are only used
+  by Security Rules. `src/proxy.ts` only saves a page load for people who aren't logged in: it protects nothing by itself.
+- All writes go through Server Actions using the Admin SDK, which **bypasses Security Rules**. So each one checks the
+  session, role, ownership and state itself, validates its input with Zod, and takes user ids from the session only.
+  `tests/integration/server-actions.test.ts` lists who may call every action, and fails when a new one isn't listed.
+- Every page under `/admin`, `/customer` and `/technician` calls `requireRole` itself. `src/app/access.test.ts` fails
+  when a page or API route is added without its check.
+- Sessions are `httpOnly`, `Secure` (production), `SameSite=Lax` cookies checked against Firebase on each request, so
+  disabling a login or revoking its sessions works at once. Suspended technicians can log in and read why, but not work.
+- Verified email values always come from Firebase Auth, never from form input. A mobile number typed on the sign-up form
+  is **not** verified; one used to log in by SMS is.
+- An account can never change its own role, verification status, ratings or job counts: each form's action accepts only that
+  form's fields. Administrators can't approve their own application, and only `npm run admin:grant` creates administrators.
+
+**What a browser can read directly**
+
+Rules deny everything that isn't named, and every client write to Firestore. Pages get the rest from the server.
+
+| Data | Readable by |
+|---|---|
+| Own account, addresses, application, notifications | Their owner |
+| Active categories and services; profile photos and category pictures | Everyone |
+| Requests | Their customer and the chosen technician; while open, approved, active technicians covering it (Rules read `technicians/{uid}`, not just the claim) |
+| Bookings, quotations, moves of a visit, conversations, what a job costs and what was paid (`payments/{bookingId}`) | The two people in the job |
+| Checkouts, provider messages, refunds, settlements, the ledger, completion requests, reviews, reports, support cases, audit log, deliveries, rate limits | Nobody: they hold administrators' notes or other people's details |
+
+An administrator's browser has no direct access either: the panel gets data from the server, which masks contact details
+and records when they are shown. `tests/rules/default-deny.rules.test.ts` tries every collection in
+`src/lib/firestore/collections.ts` as every kind of person.
+
+**Files**
+
+- Uploads go to the uploader's own folder and can't be replaced afterwards. The server then recognises each file by its first
+  bytes, whatever its name or declared type says, and copies it to a folder no browser can write to.
+- Certificates and identity documents (`technicianDocuments/{uid}/…`) are readable by their owner, and opened by
+  administrators through the app, one at a time and recorded. Once an application is sent, its documents can't be removed.
+- Files are served with `nosniff` and a policy that stops them running as pages. Only profile photos and category pictures are public.
+
+**Requests at the same time, or twice**
+
+Changes run in Firestore transactions that check the current state, and forms carry a submission key, so a double click, a
+retry or two people pressing at once has one result. Actions that answer something (an offer, a cash report, a completion
+request) send what the person was looking at, and are refused if it has changed since. PayHere's messages are applied once,
+however often they arrive, and only if their signature, amount and currency match.
+
+**Response headers**
+
+`src/config/security-headers.ts` sets a Content Security Policy, HSTS (production), and the usual protections against framing and
+type guessing. A new browser-side service (Analytics, a map, an error tracker) must be added there first, or browsers will
+block it. The policy allows inline scripts, because prerendered pages can't carry a per-visit nonce.
+
+**Emulators**
+
+A production build refuses to build or start with emulator settings for a real project: emulators accept unsigned logins. Only
+projects named `demo-…`, which have no real data, may use them.
+
+### Tests
+
+| Suite | What it covers |
+|---|---|
+| `npm test` | Rules of the business, validation, signatures, headers, page protection |
+| `npm run test:emulators` | Every workflow and its refusals, simultaneous requests, Security Rules for every collection and folder, who may call each action |
+| `npm run test:e2e` | The production build over HTTP: all three booking methods from request to settlement, with a stranger trying each step first; every page and file as every kind of visitor; headers; secrets in the browser's files |
+
+The end-to-end tests empty every setting in your `.env` files and use made-up ones, so they never touch your project or
+PayHere. While editing them, `E2E_REUSE_BUILD=1` keeps the build between runs (delete `.next-e2e` when done). They send what
+a browser would send, but don't run one: check pages by hand in a browser after changing the Content Security Policy.
+
+### Still open
+
+- **PayHere**: only tested with made-up credentials and signed messages. Follow [PayHere setup](#payhere-setup-manual) and the
+  [go-live checklist](#go-live-checklist) with a real sandbox account first.
+- **Firebase App Check** isn't set up, so scripts can call Firebase's own sign-in and upload addresses with the public web key.
+  Consider it, and reCAPTCHA for sign-in, before launch. In Google Cloud, restrict the web API key to your domain.
+- **Administrators** have no second login step. Protect those email accounts, and consider multi-factor sign-in.
+- **`CLIENT_IP_HEADER`** depends on your host; until it's right, someone can get around the sign-up limit.
+- **Signing out** ends that browser's session. A stolen cookie keeps working until it expires (1 day, or 14 with "remember me")
+  or an administrator of the Firebase project revokes the account's sessions.
+- **Sign-up** says when an email or mobile number already has an account. It's limited per network address.
+- **Profile photos** are public and kept as uploaded, including any location a phone saved in them.
+- **Technicians** can add service categories after approval without another review.
+- **Requests nobody answers** are only marked expired when someone opens them, and an accepted urgent visit the customer never
+  confirms stays open until one of them cancels it.
+- **Composite indexes** aren't enforced by the emulators: after deploying, open each list and filter once.
+- **Terms and Privacy** are placeholders and need legal review, including how long personal data is kept.
+- An independent security review and penetration test are still worthwhile before taking real money.
 
 ## Design
 

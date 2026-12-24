@@ -7,6 +7,7 @@ import { Suspense } from "react";
 import { PageSkeleton, Panel } from "@/components/app-shell/page-header";
 import { SectionError } from "@/components/app-shell/states";
 import { ActionForm } from "@/components/forms/action-form";
+import { TableScroll } from "@/components/ui/table-scroll";
 import { Pill } from "@/features/admin/components/admin-ui";
 import { AuditList } from "@/features/admin/components/audit-list";
 import { ContactReveal } from "@/features/admin/components/contact-reveal";
@@ -98,7 +99,7 @@ async function Content({ params }: PageProps<"/admin/requests/[requestId]">) {
       ) : null}
 
       <div className="grid gap-5 lg:grid-cols-[1.5fr_1fr]">
-        <div className="space-y-5">
+        <div className="min-w-0 space-y-5">
           <Panel title="The job">
             <p className="break-words whitespace-pre-line text-foreground">{request.description}</p>
             <dl className="mt-5 grid gap-4 border-t pt-5 text-sm sm:grid-cols-2">
@@ -143,7 +144,7 @@ async function Content({ params }: PageProps<"/admin/requests/[requestId]">) {
             {quotations.length === 0 ? (
               <p className="text-sm text-muted-foreground">No quotations yet.</p>
             ) : (
-              <div className="overflow-x-auto">
+              <TableScroll label="Quotations for this request">
                 <table className="w-full min-w-[32rem] text-left text-sm">
                   <caption className="sr-only">Quotations for this request</caption>
                   <thead className="text-muted-foreground">
@@ -174,7 +175,7 @@ async function Content({ params }: PageProps<"/admin/requests/[requestId]">) {
                     ))}
                   </tbody>
                 </table>
-              </div>
+              </TableScroll>
             )}
           </Panel>
 
@@ -200,7 +201,7 @@ async function Content({ params }: PageProps<"/admin/requests/[requestId]">) {
           </Panel>
         </div>
 
-        <div className="space-y-5">
+        <div className="min-w-0 space-y-5">
           <Panel title="Customer and address">
             <div className="space-y-3 text-sm">
               <p className="flex gap-2">

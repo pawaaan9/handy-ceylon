@@ -34,5 +34,7 @@ export function countAgainstLimit(
     if (active && current.count >= rule.limit) throw new UserFacingError(message);
     windows[rule.name] = active ? { startedAt: current.startedAt, count: current.count + 1 } : { startedAt: now, count: 1 };
   }
-  tx.set(snap.ref, { windows, updatedAt: FieldValue.serverTimestamp() });
+  // Firestore deletes the counter some time after this, once no window can still be open (firestore.indexes.json).
+  const expiresAt = new Date(now + Math.max(...rules.map((r) => r.windowMs)));
+  tx.set(snap.ref, { windows, updatedAt: FieldValue.serverTimestamp(), expiresAt });
 }

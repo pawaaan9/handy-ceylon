@@ -5,6 +5,7 @@ import { Suspense } from "react";
 
 import { PageHeader, PageSkeleton } from "@/components/app-shell/page-header";
 import { EmptyState } from "@/components/app-shell/states";
+import { TableScroll } from "@/components/ui/table-scroll";
 import { requireRole } from "@/features/auth/server/dal";
 import { getCatalogue } from "@/features/catalogue/server/queries";
 import { RatingSummary, TechnicianAvatar, scheduleSummary } from "@/features/technicians/components/directory-ui";
@@ -100,7 +101,7 @@ async function Content({ searchParams }: PageProps<"/customer/technicians/compar
           </p>
         </EmptyState>
       ) : (
-        <div className="overflow-x-auto rounded-xl border bg-card">
+        <TableScroll label="Technicians compared side by side" className="rounded-xl border bg-card">
           <table className="w-full min-w-[40rem] text-left text-sm">
             <caption className="sr-only">Technicians compared side by side</caption>
             <thead>
@@ -134,7 +135,7 @@ async function Content({ searchParams }: PageProps<"/customer/technicians/compar
               ))}
             </tbody>
           </table>
-        </div>
+        </TableScroll>
       )}
       <p className="text-sm text-muted-foreground">
         Ready to go ahead?{" "}

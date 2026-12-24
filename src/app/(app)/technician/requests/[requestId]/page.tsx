@@ -78,7 +78,7 @@ async function TechnicianRequestContent({ params }: PageProps<"/technician/reque
       ) : null}
 
       <div className="grid gap-5 lg:grid-cols-[1fr_1.2fr]">
-        <div className="space-y-5">
+        <div className="min-w-0 space-y-5">
           <Panel title="The job">
             <p className="text-sm break-words whitespace-pre-line text-foreground">{request.description}</p>
             <dl className="mt-5 grid gap-4 border-t pt-5 text-sm">
@@ -117,7 +117,7 @@ async function TechnicianRequestContent({ params }: PageProps<"/technician/reque
           </Panel>
         </div>
 
-        <div className="space-y-5">
+        <div className="min-w-0 space-y-5">
           {request.mode === "quote_visit" ? (
             <Panel
               title={request.myOffer?.status === "pending" ? "Your offer" : "Offer a visit"}
@@ -157,7 +157,7 @@ async function TechnicianRequestContent({ params }: PageProps<"/technician/reque
               title={pendingQuote ? "Your quotation" : "Send a quotation"}
               description="Quotations are private: the customer sees every technician's price, but technicians never see each other's."
             >
-              <div className="space-y-5">
+              <div className="min-w-0 space-y-5">
                 {request.myQuotations.map((q) => (
                   <QuotationCard key={q.id} quotation={q} audience="technician" />
                 ))}

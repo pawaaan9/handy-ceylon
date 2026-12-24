@@ -65,6 +65,9 @@ export async function respondToCash(actor: Actor, input: RespondCashInput): Prom
     if (actor.role !== allowed) throw new UserFacingError("Only the other party can do that.");
     const report = payment?.pendingCash;
     if (!payment || !report) throw new UserFacingError("There's no cash payment waiting for an answer. Refresh to see the latest.");
+    if (report.id !== input.reportId) {
+      throw new UserFacingError(`The cash report has changed. It now says ${formatLkr(report.amountLkr)}. Check it, then answer again.`);
+    }
 
     if (input.decision === "confirm") {
       const payable = payableNow(payment, booking.status, env);

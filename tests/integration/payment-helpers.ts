@@ -2,15 +2,17 @@ import { vi } from "vitest";
 
 import { POST } from "@/app/api/payments/payhere/notify/route";
 import { submitQuotationSchema } from "@/features/bookings/schemas";
-import { selectVisitOffer, submitVisitOffer } from "@/features/bookings/server/quotes";
+import { submitVisitOffer } from "@/features/bookings/server/quotes";
 import { decideQuotation, runBookingStep, submitQuotation, type Actor } from "@/features/bookings/server/repository";
+import type { RespondCashInput } from "@/features/payments/schemas";
+import { respondToCash } from "@/features/payments/server/cash";
 import { startCheckout } from "@/features/payments/server/checkout";
 import { formatPayHereAmount, notificationSignature } from "@/features/payments/server/providers/payhere";
 import { addDays, colomboToday, createServiceRequestSchema } from "@/features/requests/schemas";
 import { createServiceRequest } from "@/features/requests/server/repository";
 import { adminDb } from "@/lib/firebase/admin";
 
-import { createCustomerWithAddress, finishJob, seedTechnician } from "./helpers";
+import { chooseOffer, createCustomerWithAddress, finishJob, seedTechnician } from "./helpers";
 
 export const root = { uid: "root", role: "admin" } as const;
 export const VISIT_FEE = 1500;
@@ -87,7 +89,7 @@ export async function inspectedJob() {
     proposedVisits: [{ date: day(2), timeSlot: "morning" }],
     message: null,
   });
-  const { bookingId } = await selectVisitOffer(alice.uid, { requestId, technicianId: "tom", visitIndex: 0 });
+  const { bookingId } = await chooseOffer(alice.uid, { requestId, technicianId: "tom", visitIndex: 0 });
   const tom: Actor = { uid: "tom", role: "technician" };
   await runBookingStep(tom, bookingId, "start_travel");
   await runBookingStep(tom, bookingId, "arrive");
@@ -155,4 +157,10 @@ export async function payOnline(job: { alice: string; bookingId: string }, amoun
   const status = await deliver(signed({ orderId, paymentId, amount: formatPayHereAmount(amountLkr) }));
   if (status !== 200) throw new Error(`callback answered ${status}`);
   return { orderId, paymentId };
+}
+
+/** Answers the cash report the job's page is showing. */
+export async function answerCash(actor: Actor, input: Omit<RespondCashInput, "reportId">) {
+  const reportId = ((await account(input.bookingId)).pendingCash?.id as string | undefined) ?? "none";
+  return respondToCash(actor, { ...input, reportId });
 }

@@ -2,6 +2,7 @@ import { Inbox } from "lucide-react";
 import Link from "next/link";
 
 import { cn } from "@/lib/utils";
+import { TableScroll } from "@/components/ui/table-scroll";
 
 /** Filter chips that link to `?{param}=value` on the same page. */
 export function FilterTabs({
@@ -69,7 +70,7 @@ export function AdminTable({
     );
   }
   return (
-    <div className="overflow-x-auto rounded-xl border bg-card">
+    <TableScroll label={caption} className="rounded-xl border bg-card">
       <table className="w-full min-w-[44rem] text-left text-sm">
         <caption className="sr-only">{caption}</caption>
         <thead className="border-b bg-muted/40 text-xs text-muted-foreground">
@@ -99,7 +100,7 @@ export function AdminTable({
           ))}
         </tbody>
       </table>
-    </div>
+    </TableScroll>
   );
 }
 

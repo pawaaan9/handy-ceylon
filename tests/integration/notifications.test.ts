@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { GET as runDeliveries } from "@/app/api/notifications/deliver/route";
 import { cancelBooking, decideQuotation, runBookingStep, submitQuotation } from "@/features/bookings/server/repository";
 import { requestReschedule, respondToReschedule } from "@/features/bookings/server/reschedule";
-import { selectVisitOffer, submitVisitOffer, withdrawVisitOffer } from "@/features/bookings/server/quotes";
+import { submitVisitOffer, withdrawVisitOffer } from "@/features/bookings/server/quotes";
 import { submitQuotationSchema } from "@/features/bookings/schemas";
 import { simulatePayment, startCheckout } from "@/features/payments/server/checkout";
 import { requestRefund } from "@/features/payments/server/refunds";
@@ -31,7 +31,7 @@ import { addDays, colomboToday, createServiceRequestSchema } from "@/features/re
 import { cancelServiceRequest, createServiceRequest } from "@/features/requests/server/repository";
 import { adminAuth, adminDb } from "@/lib/firebase/admin";
 
-import { createCustomer, createCustomerWithAddress, resetEmulators, seedCatalogue, seedTechnician } from "./helpers";
+import { chooseOffer, createCustomer, createCustomerWithAddress, resetEmulators, seedCatalogue, seedTechnician } from "./helpers";
 import { REPAIRS, VISIT_FEE, completedJob, inspectedJob, root, sandbox } from "./payment-helpers";
 import { mailText, startMailServer } from "./smtp-server";
 
@@ -188,7 +188,7 @@ describe("events", () => {
     await seedTechnician("tom");
     const { id: requestId } = await createServiceRequest(alice.uid, visitRequest(alice.addressId));
     await submitVisitOffer("tom", { requestId, inspectionFeeLkr: 0, proposedVisits: [{ date: day(2), timeSlot: "morning" }], message: null });
-    const { bookingId } = await selectVisitOffer(alice.uid, { requestId, technicianId: "tom", visitIndex: 0 });
+    const { bookingId } = await chooseOffer(alice.uid, { requestId, technicianId: "tom", visitIndex: 0 });
     const customer = { uid: alice.uid, role: "customer" as const };
     const { id } = await requestReschedule(customer, { bookingId, to: { date: day(3), timeSlot: "afternoon" }, reason: "Working that morning" });
     expect((await listNotifications("tom"))[0]).toMatchObject({ type: "visit_rescheduled", title: "The customer asked to move the visit" });

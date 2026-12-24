@@ -1,6 +1,6 @@
 /**
  * Single source of truth for Firestore paths. Keep in sync with
- * firestore.rules and docs/ARCHITECTURE.md.
+ * firestore.rules and the data model in README.md.
  */
 export const collections = {
   /** One collection per role; a uid's role is the collection its account lives in. */
@@ -108,3 +108,13 @@ export const roleCollections = {
   technician: collections.technicians,
   admin: collections.admins,
 } as const satisfies Record<UserRole, string>;
+
+/** Rejects anything outside the caller's own folder (no traversal, no other users). */
+export function isOwnedPath(path: string, prefix: string): boolean {
+  return (
+    path.startsWith(prefix) &&
+    path.length > prefix.length &&
+    !path.includes("..") &&
+    !path.slice(prefix.length).includes("/")
+  );
+}

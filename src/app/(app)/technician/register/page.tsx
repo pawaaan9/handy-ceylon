@@ -18,7 +18,11 @@ import { resubmittableStatuses } from "@/features/technicians/types";
 import { getCatalogue } from "@/features/catalogue/server/queries";
 import { formatLocalMobile } from "@/lib/format";
 
-export const metadata: Metadata = { title: "Become a technician" };
+export const metadata: Metadata = {
+  title: "Become a technician",
+  description: "Join Handy Ceylon as a verified technician and receive home-service requests in the districts you choose.",
+  robots: { index: true, follow: true },
+};
 
 const benefits = [
   { icon: BadgeCheck, text: "Get verified once and receive requests in the districts you choose." },

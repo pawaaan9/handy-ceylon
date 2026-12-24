@@ -54,7 +54,7 @@ export function AddressActions({ id, label, isDefault }: { id: string; label: st
           </Link>
         </Button>
         {!isDefault ? (
-          <Button variant="ghost" size="lg" disabled={pending} onClick={() => run("default")} aria-label={`Make ${label} the default address`}>
+          <Button variant="ghost" size="lg" disabled={pending} onClick={() => run("default")} aria-label={`Set as default: ${label}`}>
             {busy === "default" ? <Spinner data-icon="inline-start" aria-hidden="true" /> : <Star data-icon="inline-start" aria-hidden="true" />}
             Set as default
           </Button>

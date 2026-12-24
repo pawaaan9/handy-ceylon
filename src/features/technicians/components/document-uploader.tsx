@@ -8,9 +8,10 @@ import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { useClientAuth } from "@/features/auth/components/firebase-auth-provider";
 import { storagePaths } from "@/lib/firestore/collections";
-import { deleteFile, safeObjectName, uploadFile } from "@/lib/firebase/upload";
+import { safeObjectName, uploadFile } from "@/lib/firebase/upload";
 
 import { ALLOWED_DOCUMENT_TYPES, MAX_APPLICATION_DOCUMENTS, MAX_DOCUMENT_BYTES } from "../schemas";
+import { discardDocumentAction } from "../server/actions";
 
 export function documentName(path: string): string {
   return path.split("/").pop()?.replace(/^\d+-/, "") ?? path;
@@ -66,7 +67,7 @@ export function DocumentUploader({
 
   async function remove(path: string) {
     onChange(value.filter((p) => p !== path));
-    if (!submittedPaths.includes(path)) await deleteFile(path).catch(() => {});
+    if (!submittedPaths.includes(path)) await discardDocumentAction({ path }).catch(() => {}); // best effort
   }
 
   return (

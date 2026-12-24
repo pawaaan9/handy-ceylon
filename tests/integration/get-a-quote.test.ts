@@ -1,5 +1,5 @@
 import { Timestamp } from "firebase-admin/firestore";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { submitQuotationSchema, submitRemoteQuotationSchema } from "@/features/bookings/schemas";
 import {
@@ -28,7 +28,7 @@ import { addDays, colomboToday, createServiceRequestSchema } from "@/features/re
 import { createServiceRequest } from "@/features/requests/server/repository";
 import { adminDb } from "@/lib/firebase/admin";
 
-import { createCustomerWithAddress, finishJob, resetEmulators, seedCatalogue, seedTechnician, uploadAs } from "./helpers";
+import { chooseOffer, createCustomerWithAddress, finishJob, resetEmulators, seedCatalogue, seedTechnician, uploadAs } from "./helpers";
 
 beforeEach(async () => {
   await resetEmulators();
@@ -135,7 +135,7 @@ describe("Technician Visit", () => {
     ]);
     expect(offers[1].technician).toMatchObject({ verified: true, ratingAverage: 4.6, phoneNumber: null });
 
-    const { bookingId } = await selectVisitOffer(alice.uid, { requestId, technicianId: "tom", visitIndex: 1 });
+    const { bookingId } = await chooseOffer(alice.uid, { requestId, technicianId: "tom", visitIndex: 1 });
     const booking = (await getBookingView(customer, bookingId))!;
     expect(booking).toMatchObject({
       mode: "quote_visit",
@@ -169,8 +169,8 @@ describe("Technician Visit", () => {
     await submitVisitOffer("tom", offer(requestId, 1500));
     await submitVisitOffer("tina", offer(requestId, 1000));
     const results = await Promise.allSettled([
-      selectVisitOffer(alice.uid, { requestId, technicianId: "tom", visitIndex: 0 }),
-      selectVisitOffer(alice.uid, { requestId, technicianId: "tina", visitIndex: 0 }),
+      chooseOffer(alice.uid, { requestId, technicianId: "tom", visitIndex: 0 }),
+      chooseOffer(alice.uid, { requestId, technicianId: "tina", visitIndex: 0 }),
     ]);
     expect(results.filter((r) => r.status === "fulfilled").length).toBe(1);
     const bookings = await adminDb().collection("bookings").where("requestId", "==", requestId).get();
@@ -183,7 +183,7 @@ describe("Technician Visit", () => {
     const { alice, requestId } = await setup("quote_visit");
     await submitVisitOffer("tom", offer(requestId, 1500));
     const [select, withdraw] = await Promise.allSettled([
-      selectVisitOffer(alice.uid, { requestId, technicianId: "tom", visitIndex: 0 }),
+      chooseOffer(alice.uid, { requestId, technicianId: "tom", visitIndex: 0 }),
       withdrawVisitOffer("tom", requestId),
     ]);
     expect([select.status, withdraw.status].filter((s) => s === "fulfilled").length).toBe(1);
@@ -194,9 +194,42 @@ describe("Technician Visit", () => {
   it("returns the same booking when a selection is retried", async () => {
     const { alice, requestId } = await setup("quote_visit");
     await submitVisitOffer("tom", offer(requestId, 1500));
-    const a = await selectVisitOffer(alice.uid, { requestId, technicianId: "tom", visitIndex: 0 });
-    const b = await selectVisitOffer(alice.uid, { requestId, technicianId: "tom", visitIndex: 0 });
+    const a = await chooseOffer(alice.uid, { requestId, technicianId: "tom", visitIndex: 0 });
+    const b = await chooseOffer(alice.uid, { requestId, technicianId: "tom", visitIndex: 0 });
     expect(b).toEqual({ bookingId: a.bookingId, created: false });
+  });
+
+  it("books only the fee and time the customer was shown", async () => {
+    const { alice, requestId } = await setup("quote_visit");
+    await submitVisitOffer("tom", offer(requestId, 1000, [2, 3]));
+    const shown = { requestId, technicianId: "tom", visit: { date: day(2), timeSlot: "morning" as const }, inspectionFeeLkr: 1000 };
+
+    // The technician edits the offer while the customer's page still shows the first one.
+    await submitVisitOffer("tom", offer(requestId, 4500, [2, 3]));
+    await expect(selectVisitOffer(alice.uid, shown)).rejects.toThrow(/changed their visit fee to .*4,500/);
+    await submitVisitOffer("tom", offer(requestId, 1000, [6]));
+    await expect(selectVisitOffer(alice.uid, shown)).rejects.toThrow(/no longer offers that visit time/);
+    expect((await doc(`serviceRequests/${requestId}`)).status).toBe("open");
+
+    await submitVisitOffer("tom", offer(requestId, 1000, [6, 2]));
+    const { bookingId } = await selectVisitOffer(alice.uid, { ...shown, visit: { date: day(6), timeSlot: "morning" } });
+    expect(await doc(`bookings/${bookingId}`)).toMatchObject({ inspectionFeeLkr: 1000, scheduledVisit: { date: day(6), timeSlot: "morning" } });
+  });
+
+  it("won't book a visit time that has already ended today", async () => {
+    const { alice, requestId } = await setup("quote_visit");
+    await submitVisitOffer("tom", offer(requestId, 1000, [2, 2]));
+    const date = day(2);
+    const choose = (timeSlot: "morning" | "afternoon") =>
+      selectVisitOffer(alice.uid, { requestId, technicianId: "tom", visit: { date, timeSlot }, inspectionFeeLkr: 1000 });
+    const noon = new Date(`${date}T12:30:00+05:30`);
+    vi.useFakeTimers({ toFake: ["Date"], now: noon });
+    try {
+      await expect(choose("morning")).rejects.toThrow(/has passed/);
+      await expect(choose("afternoon")).resolves.toMatchObject({ created: true });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("only takes offers from eligible technicians on open visit requests", async () => {
@@ -223,13 +256,13 @@ describe("Technician Visit", () => {
     const bob = await createCustomerWithAddress("bob@example.com", "0779999999");
     await submitVisitOffer("tom", offer(requestId, 1500));
     expect(await listVisitOffers(bob.uid, requestId)).toBeNull();
-    await expect(selectVisitOffer(bob.uid, { requestId, technicianId: "tom", visitIndex: 0 })).rejects.toThrow(/could not be found/);
+    await expect(chooseOffer(bob.uid, { requestId, technicianId: "tom", visitIndex: 0 })).rejects.toThrow(/could not be found/);
   });
 
   it("closes the job with the visit fee due when the customer rejects the final quotation", async () => {
     const { alice, tom, requestId } = await setup("quote_visit");
     await submitVisitOffer("tom", offer(requestId, 1500));
-    const { bookingId } = await selectVisitOffer(alice.uid, { requestId, technicianId: "tom", visitIndex: 0 });
+    const { bookingId } = await chooseOffer(alice.uid, { requestId, technicianId: "tom", visitIndex: 0 });
     await runBookingStep(tom, bookingId, "start_travel");
     await runBookingStep(tom, bookingId, "arrive");
     const { id } = await submitQuotation("tom", onSite(bookingId, 9000));
@@ -245,7 +278,7 @@ describe("Technician Visit", () => {
     const { alice, tom, requestId } = await setup("quote_visit");
     await submitVisitOffer("tom", offer(requestId, 1500));
     await submitVisitOffer("tina", offer(requestId, 1000));
-    const { bookingId } = await selectVisitOffer(alice.uid, { requestId, technicianId: "tom", visitIndex: 0 });
+    const { bookingId } = await chooseOffer(alice.uid, { requestId, technicianId: "tom", visitIndex: 0 });
 
     await cancelBooking(tom, { bookingId, reason: "Family emergency" });
     expect((await doc(`serviceRequests/${requestId}`)).status).toBe("open");
@@ -253,7 +286,7 @@ describe("Technician Visit", () => {
     expect((await doc(`serviceRequests/${requestId}/offers/tom`)).status).toBe("withdrawn");
     expect((await doc(`payments/${bookingId}`)).status).toBe("void");
 
-    const second = await selectVisitOffer(alice.uid, { requestId, technicianId: "tina", visitIndex: 0 });
+    const second = await chooseOffer(alice.uid, { requestId, technicianId: "tina", visitIndex: 0 });
     expect(second.bookingId).not.toBe(bookingId);
   });
 });
@@ -349,6 +382,22 @@ describe("Quote Online", () => {
     const accepted = (await adminDb().collection("quotations").where("status", "==", "accepted").get()).size;
     expect(accepted).toBe(1);
     expect((await adminDb().collection("bookings").where("requestId", "==", requestId).get()).size).toBe(1);
+  });
+
+  it("offers the customer only the others' quotations once the chosen technician leaves", async () => {
+    const { alice, tom, requestId } = await setup("quote_online");
+    const { id: toms } = await submitRemoteQuotation("tom", remote(requestId, 9000));
+    const { id: tinas } = await submitRemoteQuotation("tina", remote(requestId, 12_000));
+    const { bookingId } = await selectRemoteQuotation(alice.uid, toms);
+    expect((await listRemoteQuotations(alice.uid, requestId))!.map((q) => q.id)).toEqual([toms]);
+
+    await runBookingStep(tom, bookingId, "start_travel");
+    await cancelBooking(tom, { bookingId, reason: "The van broke down" });
+    expect((await doc(`serviceRequests/${requestId}`)).status).toBe("open");
+    expect((await listRemoteQuotations(alice.uid, requestId))!.map((q) => [q.id, q.status])).toEqual([[tinas, "submitted"]]);
+    // The quotation accepted for the job that ended can't be picked again.
+    await expect(selectRemoteQuotation(alice.uid, toms)).rejects.toThrow();
+    await expect(selectRemoteQuotation(alice.uid, tinas)).resolves.toMatchObject({ created: true });
   });
 
   it("refuses an expired quotation and marks it expired", async () => {

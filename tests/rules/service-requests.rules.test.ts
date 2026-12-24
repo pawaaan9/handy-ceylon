@@ -7,7 +7,7 @@ import {
   type RulesTestEnvironment,
 } from "@firebase/rules-unit-testing";
 import { deleteDoc, doc, getDoc, setDoc, updateDoc } from "firebase/firestore";
-import { getBytes, ref, uploadBytes } from "firebase/storage";
+import { deleteObject, getBytes, ref, uploadBytes } from "firebase/storage";
 import { afterAll, beforeAll, beforeEach, describe, it } from "vitest";
 
 /*
@@ -108,6 +108,9 @@ describe("request media in Storage", () => {
     await assertSucceeds(uploadBytes(ref(storage, draft("alice")), jpeg, { contentType: "image/jpeg" }));
     await assertSucceeds(uploadBytes(ref(storage, draft("alice", "leak.mp4")), jpeg, { contentType: "video/mp4" }));
     await assertSucceeds(getBytes(ref(storage, draft("alice"))));
+    // Changing a picture means removing it and uploading another, never swapping it in place.
+    await assertFails(uploadBytes(ref(storage, draft("alice")), jpeg, { contentType: "image/jpeg" }));
+    await assertSucceeds(deleteObject(ref(storage, draft("alice"))));
   });
 
   it("rejects other folders, bad draft ids, wrong types and oversized photos", async () => {
@@ -128,6 +131,7 @@ describe("request media in Storage", () => {
   it("lets only the request's customer read submitted media, and nobody write it", async () => {
     await assertSucceeds(getBytes(ref(as("alice").storage(), "serviceRequests/r1/media/sink.jpg")));
     await assertFails(getBytes(ref(as("bob").storage(), "serviceRequests/r1/media/sink.jpg")));
+    await assertFails(getBytes(ref(as("root", "admin").storage(), "serviceRequests/r1/media/sink.jpg")));
     await assertFails(
       uploadBytes(ref(as("alice").storage(), "serviceRequests/r1/media/new.jpg"), jpeg, { contentType: "image/jpeg" }),
     );

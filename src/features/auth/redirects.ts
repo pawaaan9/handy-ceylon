@@ -32,6 +32,8 @@ export const technicianWorkspacePaths = [
   "/technician/requests",
   "/technician/jobs",
   "/technician/calendar",
+  "/technician/earnings",
+  "/technician/reviews",
   "/technician/profile",
   "/technician/notifications",
   "/technician/settings",

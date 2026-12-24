@@ -15,10 +15,6 @@ service cloud.firestore {
       return isSignedIn() && request.auth.token.get('role', '') == role;
     }
 
-    function isAdmin() {
-      return hasRole('admin');
-    }
-
     function isTechnician() {
       return hasRole('technician');
     }
@@ -64,10 +60,10 @@ service cloud.firestore {
         && req.district in technicianProfile().serviceDistricts;
     }
 
-    // Administrators see private records through the server, which masks contact
-    // details until a reason is given and records each time they are shown.
-    // Their browser gets no direct access: a stolen admin session can't be used
-    // to copy everyone's details, addresses or documents unnoticed.
+    // Nothing below names administrators. They work through the server, which
+    // checks their account on every request, masks contact details until a
+    // reason is given and records what was opened. A stolen token, or one that
+    // outlives a revoked administrator by up to an hour, reads nothing here.
     match /customers/{userId} {
       allow read: if isOwner(userId);
       allow write: if false;
@@ -114,20 +110,19 @@ service cloud.firestore {
     }
 
     match /serviceCategories/{categoryId} {
-      allow read: if resource.data.active == true || isAdmin();
+      allow read: if resource.data.active == true;
       allow write: if false;
     }
 
     match /services/{serviceId} {
-      allow read: if resource.data.active == true || isAdmin();
+      allow read: if resource.data.active == true;
       allow write: if false;
     }
 
     // Written only by the server (customers create and cancel through Server
     // Actions), so no client can set a status or assign a technician.
     match /serviceRequests/{requestId} {
-      allow read: if isAdmin()
-        || isOwner(resource.data.customerId)
+      allow read: if isOwner(resource.data.customerId)
         || isOwner(resource.data.selectedTechnicianId)
         || (resource.data.status == 'open' && isEligibleTechnicianFor(resource.data));
       allow write: if false;
@@ -138,35 +133,34 @@ service cloud.firestore {
       }
 
       match /history/{eventId} {
-        allow read: if isAdmin() || isRequestCustomer(requestId) || isAssignedTechnician(requestId);
+        allow read: if isRequestCustomer(requestId) || isAssignedTechnician(requestId);
         allow write: if false;
       }
 
       match /offers/{technicianId} {
-        allow read: if isAdmin() || isOwner(technicianId) || isRequestCustomer(requestId);
+        allow read: if isOwner(technicianId) || isRequestCustomer(requestId);
         allow write: if false;
       }
     }
 
     match /quotations/{quotationId} {
-      allow read: if isAdmin()
-        || isOwner(resource.data.customerId)
+      allow read: if isOwner(resource.data.customerId)
         || isOwner(resource.data.technicianId);
       allow write: if false;
     }
 
     match /bookings/{bookingId} {
-      allow read: if isAdmin() || isListedParticipant();
+      allow read: if isListedParticipant();
       allow write: if false;
 
       match /statusHistory/{eventId} {
-        allow read: if isAdmin() || isBookingParticipant(bookingId);
+        allow read: if isBookingParticipant(bookingId);
         allow write: if false;
       }
 
       // Requests to move the visit and their outcomes; written by the server.
       match /reschedules/{rescheduleId} {
-        allow read: if isAdmin() || isBookingParticipant(bookingId);
+        allow read: if isBookingParticipant(bookingId);
         allow write: if false;
       }
     }
@@ -184,43 +178,19 @@ service cloud.firestore {
       }
     }
 
-    // Money is written only by the server, after trusted confirmation from the
-    // payment provider. No client — not even an admin's browser — can mark
-    // anything paid, refunded or settled.
+    // What a job costs and what has been paid, for its two people. Written only
+    // by the server, after trusted confirmation from the payment provider. No
+    // client can mark anything paid, refunded or settled.
     match /payments/{bookingId} {
-      allow read: if isAdmin() || isListedParticipant();
-      allow write: if false;
-
-      // Includes platform settlement entries; each party's view comes from the server.
-      match /ledger/{entryId} {
-        allow read: if isAdmin();
-        allow write: if false;
-      }
-    }
-
-    match /paymentAttempts/{orderId} {
-      allow read: if isAdmin() || isOwner(resource.data.customerId);
-      allow write: if false;
-    }
-
-    match /paymentEvents/{eventId} {
-      allow read: if isAdmin();
-      allow write: if false;
-    }
-
-    match /refunds/{refundId} {
-      allow read: if isAdmin() || isOwner(resource.data.customerId);
-      allow write: if false;
-    }
-
-    match /settlements/{bookingId} {
-      allow read: if isAdmin() || isOwner(resource.data.technicianId);
+      allow read: if isListedParticipant();
       allow write: if false;
     }
 
     // Everything else is server-only, including:
     // - adminAuditLog: administrators read it in the admin panel, and no
     //   browser can add to it, change it or delete from it
+    // - paymentAttempts, paymentEvents, refunds, settlements and the ledger:
+    //   they hold administrators' notes; each person's view comes from the server
     // - reviews and reviewReports: pages show published reviews with a first
     //   name only; the records hold customer ids and reviews taken down
     // - bookings/{id}/completions: evidence with its file locations

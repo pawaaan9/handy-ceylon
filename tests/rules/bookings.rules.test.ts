@@ -69,10 +69,10 @@ beforeEach(async () => {
 const as = (uid: string, role = "customer") => env.authenticatedContext(uid, { role });
 
 describe("requests to move a visit", () => {
-  it("are readable by the booking's customer, technician and admins only", async () => {
+  it("are readable by the booking's customer and technician only", async () => {
     await assertSucceeds(getDoc(doc(as("alice").firestore(), "bookings/b1/reschedules/x1")));
     await assertSucceeds(getDoc(doc(as("tom", "technician").firestore(), "bookings/b1/reschedules/x1")));
-    await assertSucceeds(getDoc(doc(as("root", "admin").firestore(), "bookings/b1/reschedules/x1")));
+    await assertFails(getDoc(doc(as("root", "admin").firestore(), "bookings/b1/reschedules/x1")));
     await assertFails(getDoc(doc(as("bob").firestore(), "bookings/b1/reschedules/x1")));
     await assertFails(getDoc(doc(as("tina", "technician").firestore(), "bookings/b1/reschedules/x1")));
     await assertFails(getDoc(doc(env.unauthenticatedContext().firestore(), "bookings/b1/reschedules/x1")));
@@ -178,28 +178,15 @@ describe("payments and conversations", () => {
     await assertFails(updateDoc(doc(as("tom", "technician").firestore(), "payments/b1"), { totalDueLkr: 9000 }));
   });
 
-  it("keeps payment records readable only by those they concern, and written only by the server", async () => {
+  it("keeps the money records behind it on the server, with the notes administrators write on them", async () => {
+    const parties = { bookingId: "b1", customerId: "alice", technicianId: "tom", participantIds: ["alice", "tom"] };
+    const records = ["payments/b1/ledger/l1", "paymentAttempts/o1", "paymentEvents/e1", "refunds/f1", "settlements/b1"];
     await env.withSecurityRulesDisabled(async (ctx) => {
-      const db = ctx.firestore();
-      const parties = { bookingId: "b1", customerId: "alice", technicianId: "tom" };
-      await setDoc(doc(db, "payments/b1/ledger/l1"), { type: "online_payment", amountLkr: 100 });
-      await setDoc(doc(db, "paymentAttempts/o1"), { ...parties, status: "pending" });
-      await setDoc(doc(db, "paymentEvents/e1"), { ...parties, outcome: "applied" });
-      await setDoc(doc(db, "refunds/f1"), { ...parties, status: "requested" });
-      await setDoc(doc(db, "settlements/b1"), { ...parties, payoutLkr: 90 });
+      for (const path of records) await setDoc(doc(ctx.firestore(), path), { ...parties, reviewNote: "Customer's bank called about this one" });
     });
-    const readers: Record<string, string[]> = {
-      "payments/b1/ledger/l1": [],
-      "paymentAttempts/o1": ["alice"],
-      "paymentEvents/e1": [],
-      "refunds/f1": ["alice"],
-      "settlements/b1": ["tom"],
-    };
-    const people = { alice: as("alice"), bob: as("bob"), tom: as("tom", "technician"), tina: as("tina", "technician"), root: as("root", "admin") };
-    for (const [path, allowed] of Object.entries(readers)) {
-      for (const [name, person] of Object.entries(people)) {
-        const read = getDoc(doc(person.firestore(), path));
-        await (name === "root" || allowed.includes(name) ? assertSucceeds(read) : assertFails(read));
+    for (const person of [as("alice"), as("bob"), as("tom", "technician"), as("tina", "technician"), as("root", "admin")]) {
+      for (const path of records) {
+        await assertFails(getDoc(doc(person.firestore(), path)));
         // Not even an administrator's browser can mark something paid.
         await assertFails(setDoc(doc(person.firestore(), path), { status: "successful" }, { merge: true }));
       }

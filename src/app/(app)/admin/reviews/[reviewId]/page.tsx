@@ -49,7 +49,7 @@ async function Content({ params }: PageProps<"/admin/reviews/[reviewId]">) {
       <PageHeader title={`Review of ${review.technicianName}`} description={`${review.serviceName}, by ${review.customerName}.`} />
 
       <div className="grid gap-5 lg:grid-cols-[1.5fr_1fr]">
-        <div className="space-y-5">
+        <div className="min-w-0 space-y-5">
           <Panel>
             <div className="space-y-3">
               <div className="flex flex-wrap items-center gap-3">
@@ -86,7 +86,7 @@ async function Content({ params }: PageProps<"/admin/reviews/[reviewId]">) {
             </ol>
           </Panel>
         </div>
-        <div className="space-y-5">
+        <div className="min-w-0 space-y-5">
           <Panel title="Reports">
             {review.reports.length === 0 ? (
               <p className="text-sm text-muted-foreground">Nobody has reported this review.</p>

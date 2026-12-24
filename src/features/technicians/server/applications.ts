@@ -9,22 +9,16 @@ import { recordAudit } from "@/features/admin/server/audit";
 import { setRoleClaim } from "@/features/auth/server/claims";
 import { assertActiveCategoryIds } from "@/features/catalogue/server/repository";
 import type { CurrentUser } from "@/features/auth/server/dal";
-import { isOwnedPath } from "@/features/users/server/profile-photo";
 import { preparePhoneChange } from "@/features/users/server/phone-index";
-import { adminAuth, adminDb, adminStorage } from "@/lib/firebase/admin";
-import { collections, storagePaths } from "@/lib/firestore/collections";
+import { adminAuth, adminDb } from "@/lib/firebase/admin";
+import { collections } from "@/lib/firestore/collections";
 import type { CustomerDoc, TechnicianApplicationDoc, TechnicianDoc } from "@/lib/firestore/models";
 import { AuthError, UserFacingError } from "@/lib/errors";
 import { resolveCursor, scanPage } from "@/lib/firestore/paging";
 import { PAGE_SIZE, type Page, type PageRequest } from "@/lib/pagination";
 import { assertTransition } from "@/lib/state-machine";
 
-import {
-  ALLOWED_DOCUMENT_TYPES,
-  MAX_DOCUMENT_BYTES,
-  type ReviewApplicationInput,
-  type TechnicianApplicationInput,
-} from "../schemas";
+import type { ReviewApplicationInput, TechnicianApplicationInput } from "../schemas";
 import { notify, notifyAdmins } from "@/features/notifications/server/notify";
 
 import {
@@ -34,6 +28,7 @@ import {
   technicianApplicationStatuses,
   type TechnicianApplicationStatus,
 } from "../types";
+import { verifyDocuments } from "./documents";
 
 /** Serialisable view for pages (Timestamps → ISO strings). */
 export type TechnicianApplicationView = Omit<
@@ -60,29 +55,6 @@ export async function getApplication(uid: string): Promise<TechnicianApplication
 
 export const technicianExists = async (uid: string): Promise<boolean> =>
   (await adminDb().collection(collections.technicians).doc(uid).get()).exists;
-
-/** Each document must be the uploader's own file, of an allowed type and size. */
-export async function verifyDocuments(uid: string, paths: string[]): Promise<string[]> {
-  const unique = [...new Set(paths)];
-  const prefix = storagePaths.technicianDocumentPrefix(uid);
-  const bucket = adminStorage().bucket();
-  for (const path of unique) {
-    if (!isOwnedPath(path, prefix)) {
-      throw new UserFacingError("One of your documents can't be used. Please upload it again.");
-    }
-    const file = bucket.file(path);
-    const [exists] = await file.exists();
-    if (!exists) throw new UserFacingError("A document upload is missing. Please upload it again.");
-    const [metadata] = await file.getMetadata();
-    if (
-      !ALLOWED_DOCUMENT_TYPES.includes(metadata.contentType as (typeof ALLOWED_DOCUMENT_TYPES)[number]) ||
-      Number(metadata.size ?? 0) > MAX_DOCUMENT_BYTES
-    ) {
-      throw new UserFacingError("Documents must be PDF, JPG, PNG or WebP files under 10 MB.");
-    }
-  }
-  return unique;
-}
 
 /**
  * Creates (or resubmits after rejection) the caller's application. It never
@@ -312,8 +284,12 @@ export async function reviewApplication(
 
   if (input.decision === "approved") {
     // Firestore is already authoritative for server checks; the claim lets
-    // Security Rules recognise the technician once their token refreshes.
-    await setRoleClaim(input.applicantUid, "technician");
+    // Security Rules recognise the technician once their token refreshes. The
+    // decision is saved, so a failure here is no failed approval: the claim is
+    // put right the next time the technician signs in or opens the app.
+    await setRoleClaim(input.applicantUid, "technician").catch((error) =>
+      console.error("[applications] role claim not updated", input.applicantUid, error),
+    );
   }
 }
 

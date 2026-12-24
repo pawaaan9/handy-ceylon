@@ -87,7 +87,8 @@ export type PaymentView = {
   online: { available: boolean; maxLkr: number };
   /** PayHere sends the receipt to an email address, and phone sign-ups may not have one. */
   needsEmail: boolean;
-  pendingCashLkr: number | null;
+  /** Cash the technician reported and the customer hasn't answered. */
+  pendingCash: { id: string; amountLkr: number } | null;
   openCheckout: { orderId: string; startedAt: string; processing: boolean } | null;
   canRequestRefund: boolean;
   refunds: RefundView[];
@@ -185,7 +186,7 @@ export async function getPaymentView(viewer: Actor, bookingId: string): Promise<
     payable: payableNow(payment, booking.status, env),
     online: { available: getProvider(config) !== null, maxLkr: config.maxOnlineLkr },
     needsEmail: customerSnap !== null && !customerSnap.get("email"),
-    pendingCashLkr: payment.pendingCash?.amountLkr ?? null,
+    pendingCash: payment.pendingCash ? { id: payment.pendingCash.id, amountLkr: payment.pendingCash.amountLkr } : null,
     openCheckout:
       open?.status === "pending" && open.environment === env
         ? { orderId: openSnap!.id, startedAt: isoOr(open.createdAt), processing: open.providerPending }

@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Google_Sans } from "next/font/google";
 
 import { siteConfig } from "@/config/site";
+import { siteUrl } from "@/config/site-url";
 
 import "./globals.css";
 
@@ -18,6 +19,7 @@ const googleSans = Google_Sans({
 });
 
 export const metadata: Metadata = {
+  metadataBase: siteUrl(),
   title: {
     default: `${siteConfig.name} — Reliable home services in Sri Lanka`,
     template: `%s · ${siteConfig.name}`,
