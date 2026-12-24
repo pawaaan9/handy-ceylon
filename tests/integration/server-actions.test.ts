@@ -46,7 +46,7 @@ const allowed: Record<string, readonly Who[]> = {
   // auth and users
   restoreClientSessionAction: [C, T, A, "no profile"], syncLinkedEmailAction: [C, T, A, "no profile"],
   requestVerificationEmailAction: [C, T, A, "no profile"],
-  completeProfileAction: ["no profile"], setProfilePhotoAction: [C, T, A],
+  completeProfileAction: ["no profile"], setProfilePhotoAction: [C, T, A], removeProfilePhotoAction: [C, T, A],
   // bookings
   acceptUrgentRequestAction: [T], declineRequestAction: [T], setAvailabilityAction: [T],
   bookingStepAction: [C, T], cancelBookingAction: [C, T, A],

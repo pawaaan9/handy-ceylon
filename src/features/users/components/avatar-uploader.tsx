@@ -1,10 +1,19 @@
 "use client";
 
-import { Camera } from "lucide-react";
+import { Camera, Crop, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useId, useRef, useState } from "react";
+import { useCallback, useId, useLayoutEffect, useRef, useState, useTransition } from "react";
 
 import { FormAlert } from "@/components/forms/form-alert";
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
@@ -13,57 +22,103 @@ import { storagePaths } from "@/lib/firestore/collections";
 import { initials } from "@/lib/format";
 import { safeObjectName, uploadFile } from "@/lib/firebase/upload";
 
-import { setProfilePhotoAction } from "../server/actions";
+import { removeProfilePhotoAction, setProfilePhotoAction } from "../server/actions";
+import { PhotoCropDialog } from "./photo-crop-dialog";
 
 const ACCEPT = ["image/jpeg", "image/png", "image/webp"];
-const MAX_BYTES = 5 * 1024 * 1024;
+/** What's uploaded is the cropped photo, which is far smaller than this. */
+const MAX_MB = 20;
+
+async function savedPhoto(): Promise<Blob> {
+  const response = await fetch("/api/profile-photo");
+  if (!response.ok) throw new Error("The photo couldn't be opened.");
+  return response.blob();
+}
 
 export function AvatarUploader({
   uid,
   name,
   photoURL,
-  onUploaded,
+  removable = true,
+  onChange,
 }: {
   uid: string;
   name: string;
   photoURL: string | null;
-  onUploaded?: (url: string) => void;
+  /** False for technicians, whose customers rely on the photo. The server refuses too. */
+  removable?: boolean;
+  onChange?: (url: string | null) => void;
 }) {
   const router = useRouter();
   const clientAuth = useClientAuth();
   const inputRef = useRef<HTMLInputElement>(null);
+  const chooseRef = useRef<HTMLButtonElement>(null);
+  const cropRef = useRef<HTMLButtonElement>(null);
+  const removeRef = useRef<HTMLButtonElement>(null);
   const hintId = useId();
-  const [progress, setProgress] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [preview, setPreview] = useState<string | null>(photoURL);
+  const [cropping, setCropping] = useState(false);
+  /** The photo being cropped, or null for the one on the account. */
+  const [chosen, setChosen] = useState<File | null>(null);
+  /** The saved photo as it was before cropping, so cropping it again can bring back what was left out. */
+  const [original, setOriginal] = useState<File | null>(null);
+  const getPhoto = useCallback(async () => chosen ?? (await savedPhoto()), [chosen]);
+  const [asking, setAsking] = useState(false);
+  const [removing, startRemoving] = useTransition();
 
-  async function onFile(file: File | undefined) {
-    if (!file) return;
+  // Next.js keeps pages it navigates away from: without this, a pop-up would still be open on return.
+  useLayoutEffect(
+    () => () => {
+      setCropping(false);
+      setAsking(false);
+    },
+    [],
+  );
+
+  function crop(photo: File | null) {
     setError(null);
-    if (!ACCEPT.includes(file.type)) return setError("Use a JPG, PNG or WebP image.");
-    if (file.size > MAX_BYTES) return setError("The image must be smaller than 5 MB.");
-
-    setProgress(0);
-    try {
-      const path = await uploadFile(
-        `${storagePaths.avatarPrefix(uid)}${safeObjectName(file)}`,
-        file,
-        setProgress,
-      );
-      const result = await setProfilePhotoAction(path);
-      if (!result.ok) throw new Error(result.error);
-      setPreview(result.data.photoURL);
-      onUploaded?.(result.data.photoURL);
-      router.refresh();
-    } catch (e) {
-      setError(e instanceof Error && e.message ? e.message : "Upload failed. Please try again.");
-    } finally {
-      setProgress(null);
-      if (inputRef.current) inputRef.current.value = "";
-    }
+    setChosen(photo);
+    setCropping(true);
   }
 
-  const busy = progress !== null;
+  function onFile(file: File | undefined) {
+    if (inputRef.current) inputRef.current.value = "";
+    if (!file) return;
+    if (!ACCEPT.includes(file.type)) return setError("Use a JPG, PNG or WebP image.");
+    if (file.size > MAX_MB * 1024 * 1024) return setError(`The image must be smaller than ${MAX_MB} MB.`);
+    crop(file);
+  }
+
+  function changed(url: string | null) {
+    setPreview(url);
+    onChange?.(url);
+    router.refresh();
+  }
+
+  async function save(photo: File, onProgress: (percent: number) => void, signal: AbortSignal) {
+    const path = await uploadFile(`${storagePaths.avatarPrefix(uid)}${safeObjectName(photo)}`, photo, onProgress, signal);
+    signal.throwIfAborted();
+    const result = await setProfilePhotoAction(path);
+    if (!result.ok) return result.error;
+    setOriginal(chosen);
+    setCropping(false);
+    changed(result.data.photoURL);
+    return null;
+  }
+
+  function remove() {
+    startRemoving(async () => {
+      const result = await removeProfilePhotoAction().catch(() => null);
+      setAsking(false);
+      if (!result?.ok) return setError(result?.error ?? "The photo couldn't be removed. Please try again.");
+      setError(null);
+      setOriginal(null);
+      changed(null);
+    });
+  }
+
+  const ready = clientAuth.status === "ready";
   return (
     <div className="space-y-3">
       <div className="flex items-center gap-4">
@@ -73,7 +128,7 @@ export function AvatarUploader({
             {initials(name)}
           </AvatarFallback>
         </Avatar>
-        <div className="space-y-1.5">
+        <div className="min-w-0 space-y-1.5">
           <input
             ref={inputRef}
             type="file"
@@ -83,24 +138,62 @@ export function AvatarUploader({
             aria-hidden="true"
             onChange={(e) => onFile(e.target.files?.[0])}
           />
-          <Button
-            type="button"
-            variant="outline"
-            size="lg"
-            disabled={busy || clientAuth.status !== "ready"}
-            onClick={() => inputRef.current?.click()}
-            aria-describedby={hintId}
-          >
-            {busy ? <Spinner data-icon="inline-start" aria-hidden="true" /> : <Camera data-icon="inline-start" aria-hidden="true" />}
-            {busy ? `Uploading ${progress}%` : preview ? "Change photo" : "Upload photo"}
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              ref={chooseRef}
+              type="button"
+              variant="outline"
+              size="lg"
+              disabled={!ready}
+              onClick={() => inputRef.current?.click()}
+              aria-describedby={hintId}
+            >
+              <Camera data-icon="inline-start" aria-hidden="true" />
+              {preview ? "Change photo" : "Upload photo"}
+            </Button>
+            {preview ? (
+              <Button ref={cropRef} type="button" variant="outline" size="lg" disabled={!ready} onClick={() => crop(original)}>
+                <Crop data-icon="inline-start" aria-hidden="true" /> Crop
+              </Button>
+            ) : null}
+            {preview && removable ? (
+              <Button ref={removeRef} type="button" variant="destructive" size="lg" onClick={() => setAsking(true)}>
+                <Trash2 data-icon="inline-start" aria-hidden="true" /> Remove
+              </Button>
+            ) : null}
+          </div>
           <p id={hintId} className="text-xs text-muted-foreground">
-            JPG, PNG or WebP, up to 5 MB.
+            JPG, PNG or WebP, up to {MAX_MB} MB.
+            {preview && !removable ? " Customers rely on your photo, so it can be changed but not removed." : null}
           </p>
         </div>
       </div>
       {error ? <FormAlert tone="error">{error}</FormAlert> : null}
       {clientAuth.status === "error" ? <FormAlert tone="error">{clientAuth.message}</FormAlert> : null}
+
+      <PhotoCropDialog
+        open={cropping}
+        getPhoto={getPhoto}
+        onClose={() => setCropping(false)}
+        onSave={save}
+        onCloseAutoFocus={() => (cropRef.current ?? chooseRef.current)?.focus()}
+      />
+      <AlertDialog open={asking} onOpenChange={(next) => (removing ? undefined : setAsking(next))}>
+        {/* The Remove button goes away with the photo, so the focus moves to the one that stays. */}
+        <AlertDialogContent onCloseAutoFocus={() => (removeRef.current ?? chooseRef.current)?.focus()}>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Remove your photo?</AlertDialogTitle>
+            <AlertDialogDescription>Your initials will be shown instead. You can add another photo at any time.</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={removing}>Keep photo</AlertDialogCancel>
+            <Button type="button" variant="destructive" disabled={removing} aria-busy={removing} onClick={remove}>
+              {removing ? <Spinner data-icon="inline-start" aria-hidden="true" /> : null}
+              Remove photo
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

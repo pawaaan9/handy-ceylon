@@ -247,6 +247,58 @@
   }
 }
 
+/* A slider with the part before its handle filled in: set --filled from 0 to 1. */
+@utility slider {
+  --track: linear-gradient(
+    to right,
+    var(--primary) calc(0.625rem + (100% - 1.25rem) * var(--filled, 0)),
+    var(--border) 0
+  );
+  height: 2.5rem;
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+  outline: none;
+  &::-webkit-slider-runnable-track {
+    height: 0.375rem;
+    border-radius: 0.25rem;
+    background: var(--track);
+  }
+  &::-moz-range-track {
+    height: 0.375rem;
+    border-radius: 0.25rem;
+    background: var(--track);
+  }
+  &::-webkit-slider-thumb {
+    appearance: none;
+    box-sizing: border-box;
+    width: 1.25rem;
+    height: 1.25rem;
+    margin-top: -0.4375rem;
+    border: 2px solid var(--primary);
+    border-radius: 0.375rem;
+    background: var(--background);
+  }
+  &::-moz-range-thumb {
+    box-sizing: border-box;
+    width: 1.25rem;
+    height: 1.25rem;
+    border: 2px solid var(--primary);
+    border-radius: 0.375rem;
+    background: var(--background);
+  }
+  &:focus-visible::-webkit-slider-thumb {
+    box-shadow: 0 0 0 3px color-mix(in oklch, var(--ring), transparent 50%);
+  }
+  &:focus-visible::-moz-range-thumb {
+    box-shadow: 0 0 0 3px color-mix(in oklch, var(--ring), transparent 50%);
+  }
+  &:disabled {
+    cursor: default;
+    opacity: 0.5;
+  }
+}
+
 /* iPhones zoom the page when a field below 16px gets the focus. */
 @media (max-width: 767px) {
   input,

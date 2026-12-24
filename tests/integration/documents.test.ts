@@ -4,7 +4,7 @@ import { discardDocument } from "@/features/technicians/server/documents";
 import { reviewApplication, submitApplication } from "@/features/technicians/server/applications";
 import { addTechnicianDocuments, removeTechnicianDocument } from "@/features/technicians/server/workspace";
 import { technicianApplicationSchema } from "@/features/technicians/schemas";
-import { setProfilePhoto } from "@/features/users/server/profile-photo";
+import { ownProfilePhoto, removeProfilePhoto, setProfilePhoto } from "@/features/users/server/profile-photo";
 import type { CurrentUser } from "@/features/auth/server/dal";
 import { adminAuth, adminDb, adminStorage } from "@/lib/firebase/admin";
 
@@ -102,5 +102,52 @@ describe("profile photos", () => {
     const url = await setProfilePhoto(uid, photo("2.jpg"));
     expect((await adminDb().doc(`customers/${uid}`).get()).data()).toMatchObject({ photoURL: url, photoPath: photo("2.jpg") });
     expect([await exists(photo("1.jpg")), await exists(photo("2.jpg"))]).toEqual([false, true]);
+  });
+
+  it("can be removed, which deletes the file everywhere", async () => {
+    await uploadAs(photo("1.jpg"), "image/jpeg", JPEG);
+    await setProfilePhoto(uid, photo("1.jpg"));
+    expect(await ownProfilePhoto(uid)).toMatchObject({ storagePath: photo("1.jpg"), contentType: "image/jpeg" });
+
+    await removeProfilePhoto(uid);
+    expect((await adminDb().doc(`customers/${uid}`).get()).data()).toMatchObject({ photoURL: null, photoPath: null });
+    expect((await adminAuth().getUser(uid)).photoURL).toBeUndefined();
+    expect(await exists(photo("1.jpg"))).toBe(false);
+    expect(await ownProfilePhoto(uid)).toBeNull();
+    // Nothing left to remove is fine, and a photo is needed again to apply.
+    await removeProfilePhoto(uid);
+    await uploadAs(mine("1-nvq.pdf"), "application/pdf");
+    await expect(apply([mine("1-nvq.pdf")])).rejects.toThrow(/Add a profile photo/);
+    await expect(removeProfilePhoto("nobody")).rejects.toThrow(/setting up your account/);
+  });
+
+  it("can be changed but not removed from the moment someone applies", async () => {
+    const application = async () => (await adminDb().doc(`technicianApplications/${uid}`).get()).data();
+    await uploadAs(photo("1.jpg"), "image/jpeg", JPEG);
+    await setProfilePhoto(uid, photo("1.jpg"));
+    await uploadAs(mine("1-nvq.pdf"), "application/pdf");
+    await apply([mine("1-nvq.pdf")]);
+    await expect(removeProfilePhoto(uid)).rejects.toThrow(/being checked/);
+
+    // A new photo reaches the administrator too: the old file is gone.
+    await uploadAs(photo("2.jpg"), "image/jpeg", JPEG);
+    const url = await setProfilePhoto(uid, photo("2.jpg"));
+    expect(await application()).toMatchObject({ photoURL: url, applicationStatus: "pending" });
+
+    await reviewApplication(admin, { applicantUid: uid, decision: "approved" });
+    await expect(removeProfilePhoto(uid)).rejects.toThrow(/recognise who is coming/);
+    expect((await adminDb().doc(`technicians/${uid}`).get()).data()).toMatchObject({ photoURL: url, photoPath: photo("2.jpg") });
+    expect(await exists(photo("2.jpg"))).toBe(true);
+  });
+
+  it("can be removed again after an application is turned down", async () => {
+    await uploadAs(photo("1.jpg"), "image/jpeg", JPEG);
+    await setProfilePhoto(uid, photo("1.jpg"));
+    await uploadAs(mine("1-nvq.pdf"), "application/pdf");
+    await apply([mine("1-nvq.pdf")]);
+    await reviewApplication(admin, { applicantUid: uid, decision: "rejected", rejectionReason: "The certificate can't be read." });
+    await removeProfilePhoto(uid);
+    expect(await exists(photo("1.jpg"))).toBe(false);
+    await expect(apply([mine("1-nvq.pdf")])).rejects.toThrow(/Add a profile photo/);
   });
 });

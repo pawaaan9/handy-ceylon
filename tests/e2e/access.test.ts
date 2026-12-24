@@ -164,6 +164,13 @@ describe("private files", () => {
     for (const name of ["1-other.pdf", "..%2F..%2Favatars"]) expect(await status(admin, files.document.replace(/[^/]+$/, name))).toBe(404);
   });
 
+  it("include your own profile photo, which only you can open for cropping", async () => {
+    const { admin, customer, technician } = cast;
+    // Nobody names whose photo it is, so there is no one else's to ask for.
+    expect(await Promise.all([new Visitor(), customer, admin, technician].map((p) => status(p, "/api/profile-photo")))).toEqual([401, 404, 404, 200]);
+    expect((await technician.request("/api/profile-photo")).headers.get("cache-control")).toBe("no-store");
+  });
+
   it("can't run as a page", async () => {
     const response = await cast.customer.request(files.message);
     expect(Object.fromEntries(response.headers)).toMatchObject({

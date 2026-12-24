@@ -100,8 +100,8 @@ export function TechnicianApplicationForm({
               uid={uid}
               name={fullName || "?"}
               photoURL={photoURL}
-              onUploaded={() => {
-                setHasPhoto(true);
+              onChange={(url) => {
+                setHasPhoto(url !== null);
                 setPhotoError(null);
               }}
             />

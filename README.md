@@ -815,6 +815,9 @@ and records when they are shown. `tests/rules/default-deny.rules.test.ts` tries 
 - Certificates and identity documents (`technicianDocuments/{uid}/…`) are readable by their owner, and opened by
   administrators through the app, one at a time and recorded. Once an application is sent, its documents can't be removed.
 - Files are served with `nosniff` and a policy that stops them running as pages. Only profile photos and category pictures are public.
+- Profile photos are cropped in the browser and saved as a new JPG of at most 800×800, so details in the original, such as where it
+  was taken, never leave the device. Their owner reopens one for cropping through `/api/profile-photo`. Removing a photo deletes the
+  file; people whose technician application is being checked, and technicians, can change theirs but not remove it.
 
 **Requests at the same time, or twice**
 

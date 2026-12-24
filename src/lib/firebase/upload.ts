@@ -4,14 +4,19 @@ import { deleteObject, ref, uploadBytesResumable } from "firebase/storage";
 
 import { getFirebaseClient } from "./client";
 
-/** Uploads with progress. Storage Rules decide whether the path is allowed. */
+/**
+ * Uploads with progress. Storage Rules decide whether the path is allowed.
+ * Without a connection Firebase keeps trying for minutes; `signal` stops it.
+ */
 export function uploadFile(
   path: string,
   file: File,
   onProgress?: (percent: number) => void,
+  signal?: AbortSignal,
 ): Promise<string> {
   const { storage } = getFirebaseClient();
   const task = uploadBytesResumable(ref(storage, path), file, { contentType: file.type });
+  signal?.addEventListener("abort", () => task.cancel(), { once: true });
   return new Promise((resolve, reject) => {
     task.on(
       "state_changed",

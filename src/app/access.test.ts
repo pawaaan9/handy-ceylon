@@ -38,6 +38,8 @@ describe("page protection", () => {
       "api/admin/technicians/[uid]/documents/[file]/route.ts": /user\.role !== "admin"/,
       "api/bookings/[bookingId]/completions/[completionId]/[index]/route.ts": /getCurrentUser\(/,
       "api/messages/[conversationId]/[messageId]/[index]/route.ts": /getCurrentUser\(/,
+      // Only ever the visitor's own: the address names nobody.
+      "api/profile-photo/route.ts": /ownProfilePhoto\(user\.uid\)/,
       "api/support/[caseId]/[eventId]/[index]/route.ts": /getCurrentUser\(/,
       // No session: a scheduler's secret and PayHere's signature.
       "api/notifications/deliver/route.ts": /dispatchSecret/,

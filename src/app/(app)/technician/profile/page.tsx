@@ -96,7 +96,7 @@ async function TechnicianProfileContent() {
         action={<EditContact defaultValues={{ fullName: profile.displayName, phoneNumber: formatLocalMobile(profile.phoneNumber) }} />}
       >
         <div id="details" className="scroll-mt-24 space-y-6">
-          <AvatarUploader uid={user.uid} name={profile.displayName} photoURL={profile.photoURL} />
+          <AvatarUploader uid={user.uid} name={profile.displayName} photoURL={profile.photoURL} removable={false} />
           <div className="flex flex-col gap-2 border-t pt-5 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <p className="text-sm font-medium text-foreground">Email address</p>

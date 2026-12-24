@@ -6,7 +6,7 @@ import { z } from "zod";
 import { requireActionUser } from "@/features/auth/server/dal";
 import { runAction, type ActionResult } from "@/lib/action-result";
 
-import { setProfilePhoto } from "./profile-photo";
+import { removeProfilePhoto, setProfilePhoto } from "./profile-photo";
 
 /** Any signed-in user may set their own photo; the uid comes from the session. */
 export async function setProfilePhotoAction(
@@ -18,5 +18,15 @@ export async function setProfilePhotoAction(
     const photoURL = await setProfilePhoto(user.uid, path);
     revalidatePath("/", "layout");
     return { photoURL };
+  });
+}
+
+/** Removes the caller's own photo. */
+export async function removeProfilePhotoAction(): Promise<ActionResult> {
+  return runAction(async () => {
+    const user = await requireActionUser();
+    await removeProfilePhoto(user.uid);
+    revalidatePath("/", "layout");
+    return undefined;
   });
 }
