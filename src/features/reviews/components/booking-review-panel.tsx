@@ -38,6 +38,7 @@ export async function BookingReviewPanel({ bookingId, customerUid, technicianNam
             values={{ bookingId }}
             fields={reviewFields(review)}
             openLabel="Change my review"
+            title="Change your review"
             submitLabel="Save changes"
             tone="outline"
             intro={`You can change it ${review.editsLeft === 1 ? "once more" : `${review.editsLeft} more times`}, until ${formatDate(review.editableUntil)}.`}

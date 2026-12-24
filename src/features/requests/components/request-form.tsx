@@ -1,7 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { ArrowLeft, ArrowRight, Check, MapPinPlus, Pencil, RotateCcw, Send } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, Pencil, RotateCcw, Send } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
@@ -14,7 +14,7 @@ import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
-import { AddressForm } from "@/features/addresses/components/address-form";
+import { AddAddressDialog } from "@/features/addresses/components/address-dialog";
 import { addressLines, formatPhone } from "@/features/addresses/format";
 import { MAX_ADDRESSES, type AddressFormValues, type AddressView } from "@/features/addresses/schemas";
 import type { BookingMode } from "@/features/bookings/types";
@@ -167,7 +167,6 @@ function RequestFormSteps(props: Props) {
   const [restoredAt, setRestoredAt] = useState<string | null>(restored?.savedAt ?? null);
   const [uploading, setUploading] = useState(false);
   const [pending, setPending] = useState(false);
-  const [addingAddress, setAddingAddress] = useState(addresses.length === 0);
   const submitting = useRef(false);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const [defaultValues] = useState(() => restored?.values ?? emptyValues(initial));
@@ -498,26 +497,17 @@ function RequestFormSteps(props: Props) {
                 <FormAlert tone="info">Add the address where the technician should come.</FormAlert>
               )}
 
-              {addingAddress ? (
-                <div className="rounded-xl border bg-sand/30 p-4 sm:p-5">
-                  <h3 className="mb-5 font-semibold text-foreground">New address</h3>
-                  <AddressForm
-                    mode="create"
-                    defaultValues={newAddressDefaults}
-                    onSaved={(id) => {
-                      setAddingAddress(false);
-                      form.setValue("addressId", id);
-                      form.clearErrors("addressId");
-                      router.refresh();
-                    }}
-                    onCancel={addresses.length > 0 ? () => setAddingAddress(false) : undefined}
-                  />
-                </div>
-              ) : addresses.length < MAX_ADDRESSES ? (
-                <Button type="button" variant="outline" size="lg" onClick={() => setAddingAddress(true)}>
-                  <MapPinPlus data-icon="inline-start" aria-hidden="true" />
-                  Add a new address
-                </Button>
+              {addresses.length < MAX_ADDRESSES ? (
+                <AddAddressDialog
+                  defaultValues={newAddressDefaults}
+                  label="Add a new address"
+                  tone={addresses.length > 0 ? "outline" : "default"}
+                  onSaved={(id) => {
+                    form.setValue("addressId", id);
+                    form.clearErrors("addressId");
+                    router.refresh();
+                  }}
+                />
               ) : (
                 <p className="text-sm text-muted-foreground">
                   You&apos;ve saved the maximum of {MAX_ADDRESSES} addresses.{" "}
@@ -887,7 +877,7 @@ function RequestFormSteps(props: Props) {
             type="button"
             size="xl"
             onClick={next}
-            disabled={uploading || (current.id === "address" && addingAddress && addresses.length === 0)}
+            disabled={uploading || (current.id === "address" && addresses.length === 0)}
           >
             {uploading ? "Waiting for uploads…" : "Continue"}
             <ArrowRight data-icon="inline-end" aria-hidden="true" />

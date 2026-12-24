@@ -48,6 +48,7 @@ export const EditCategoryForm = ({ category }: { category: AdminCategory }) => (
     values={{ categoryId: category.id }}
     fields={categoryFields(category)}
     openLabel="Edit details"
+    title={`Edit ${category.name}`}
     submitLabel="Save category"
     tone="outline"
     intro="The new name shows on the public pages and on new requests. Existing requests and jobs keep the name they were made with."
@@ -105,6 +106,7 @@ export const EditServiceForm = ({ category, service }: { category: AdminCategory
     values={{ serviceId: service.id }}
     fields={serviceFields(category, service)}
     openLabel="Edit"
+    title={`Edit ${service.name}`}
     openSize="sm"
     submitLabel="Save service"
     tone="outline"
@@ -115,6 +117,7 @@ export const EditServiceForm = ({ category, service }: { category: AdminCategory
 export function VisibilityForm({
   type,
   id,
+  name,
   categoryId,
   active,
   usage,
@@ -123,6 +126,7 @@ export function VisibilityForm({
 }: {
   type: "category" | "subcategory" | "service";
   id: string;
+  name: string;
   categoryId?: string;
   active: boolean;
   usage: Usage;
@@ -136,6 +140,7 @@ export function VisibilityForm({
         action={setCatalogueActiveAction}
         values={values}
         openLabel="Make live"
+        title={`Make live: ${name}`}
         openSize={openSize}
         submitLabel="Make live"
         tone="outline"
@@ -153,6 +158,7 @@ export function VisibilityForm({
         ...(busy ? [{ name: "acknowledged", label: "Hide it although it's still in use", type: "checkbox" as const }] : []),
       ]}
       openLabel="Hide"
+      title={`Hide ${name}`}
       openSize={openSize}
       submitLabel={`Hide this ${type}`}
       tone="destructive"

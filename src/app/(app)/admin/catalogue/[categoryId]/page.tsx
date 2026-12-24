@@ -86,6 +86,7 @@ async function Content({ params }: PageProps<"/admin/catalogue/[categoryId]">) {
               <VisibilityForm
                 type="category"
                 id={category.id}
+                name={category.name}
                 active={category.active}
                 usage={category.usage}
                 openSize="lg"
@@ -113,6 +114,7 @@ async function Content({ params }: PageProps<"/admin/catalogue/[categoryId]">) {
                 action={removeCategoryImageAction}
                 values={{ categoryId: category.id }}
                 openLabel="Remove"
+                title="Remove the picture"
                 submitLabel="Remove the picture"
                 tone="outline"
                 intro="The icon is shown instead."
@@ -122,29 +124,10 @@ async function Content({ params }: PageProps<"/admin/catalogue/[categoryId]">) {
         </Panel>
       </div>
 
-      <Panel title="Subcategories" description="Optional groups on the category's page. Hiding one hides its services too.">
-        <div className="space-y-4">
-          {category.subcategories.length > 0 ? (
-            <ul className="divide-y text-sm">
-              {category.subcategories.map((s) => (
-                <li key={s.id} className="flex flex-wrap items-center gap-2 py-3 first:pt-0">
-                  <span className="mr-auto flex items-center gap-2 font-medium text-foreground">
-                    {s.name} <Pill tone={s.active ? "green" : "grey"}>{s.active ? "Live" : "Hidden"}</Pill>
-                  </span>
-                  <ActionForm
-                    action={saveSubcategoryAction}
-                    values={{ categoryId: category.id, subcategoryId: s.id }}
-                    fields={subFields(s.name, s.sortOrder)}
-                    openLabel="Edit"
-                    openSize="sm"
-                    submitLabel="Save subcategory"
-                    tone="outline"
-                  />
-                  <VisibilityForm type="subcategory" id={s.id} categoryId={category.id} active={s.active} usage={subUsage(s.id)} />
-                </li>
-              ))}
-            </ul>
-          ) : null}
+      <Panel
+        title="Subcategories"
+        description="Optional groups on the category's page. Hiding one hides its services too."
+        action={
           <ActionForm
             action={saveSubcategoryAction}
             values={{ categoryId: category.id }}
@@ -153,42 +136,64 @@ async function Content({ params }: PageProps<"/admin/catalogue/[categoryId]">) {
             submitLabel="Add subcategory"
             tone="outline"
           />
-        </div>
+        }
+      >
+        {category.subcategories.length > 0 ? (
+          <ul className="divide-y text-sm">
+            {category.subcategories.map((s) => (
+              <li key={s.id} className="flex flex-wrap items-center gap-2 py-3 first:pt-0">
+                <span className="mr-auto flex items-center gap-2 font-medium text-foreground">
+                  {s.name} <Pill tone={s.active ? "green" : "grey"}>{s.active ? "Live" : "Hidden"}</Pill>
+                </span>
+                <ActionForm
+                  action={saveSubcategoryAction}
+                  values={{ categoryId: category.id, subcategoryId: s.id }}
+                  fields={subFields(s.name, s.sortOrder)}
+                  openLabel="Edit"
+                  title={`Edit ${s.name}`}
+                  openSize="sm"
+                  submitLabel="Save subcategory"
+                  tone="outline"
+                />
+                <VisibilityForm type="subcategory" id={s.id} name={s.name} categoryId={category.id} active={s.active} usage={subUsage(s.id)} />
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="text-sm text-muted-foreground">No subcategories yet.</p>
+        )}
       </Panel>
 
-      <Panel title={`Services (${category.services.length})`} description="In the order customers see them.">
-        <div className="space-y-5">
-          {category.services.length > 0 ? (
-            <ul className="divide-y text-sm">
-              {category.services.map((s) => {
-                const group = category.subcategories.find((sub) => sub.id === s.subcategoryId);
-                const reallyLive = s.active && category.active && group?.active !== false;
-                return (
-                  <li key={s.id} className="space-y-3 py-4 first:pt-0">
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="min-w-0">
-                        <h3 className="font-medium text-foreground">{s.name}</h3>
-                        <p className="text-muted-foreground">{s.description}</p>
-                        {s.requirements.length > 0 ? <p className="mt-1 text-muted-foreground">Have ready: {s.requirements.join("; ")}</p> : null}
-                        <p className="mt-1 text-xs text-muted-foreground">
-                          {group ? `${group.name} · ` : ""}order {s.sortOrder} · {usageText(usageOf(s.id))}
-                        </p>
-                      </div>
-                      <Pill tone={reallyLive ? "green" : "grey"}>{reallyLive ? "Live" : s.active ? "Hidden with its group" : "Hidden"}</Pill>
+      <Panel title={`Services (${category.services.length})`} description="In the order customers see them." action={<NewServiceForm category={category} />}>
+        {category.services.length > 0 ? (
+          <ul className="divide-y text-sm">
+            {category.services.map((s) => {
+              const group = category.subcategories.find((sub) => sub.id === s.subcategoryId);
+              const reallyLive = s.active && category.active && group?.active !== false;
+              return (
+                <li key={s.id} className="space-y-3 py-4 first:pt-0">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <h3 className="font-medium text-foreground">{s.name}</h3>
+                      <p className="text-muted-foreground">{s.description}</p>
+                      {s.requirements.length > 0 ? <p className="mt-1 text-muted-foreground">Have ready: {s.requirements.join("; ")}</p> : null}
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        {group ? `${group.name} · ` : ""}order {s.sortOrder} · {usageText(usageOf(s.id))}
+                      </p>
                     </div>
-                    <div className="flex flex-wrap items-start gap-2">
-                      <EditServiceForm category={category} service={s} />
-                      <VisibilityForm type="service" id={s.id} active={s.active} usage={usageOf(s.id)} />
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
-          ) : (
-            <p className="text-sm text-muted-foreground">No services yet.</p>
-          )}
-          <NewServiceForm category={category} />
-        </div>
+                    <Pill tone={reallyLive ? "green" : "grey"}>{reallyLive ? "Live" : s.active ? "Hidden with its group" : "Hidden"}</Pill>
+                  </div>
+                  <div className="flex flex-wrap items-start gap-2">
+                    <EditServiceForm category={category} service={s} />
+                    <VisibilityForm type="service" id={s.id} name={s.name} active={s.active} usage={usageOf(s.id)} />
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        ) : (
+          <p className="text-sm text-muted-foreground">No services yet.</p>
+        )}
       </Panel>
 
       <Panel title="History" description="Changes to this category and its services.">

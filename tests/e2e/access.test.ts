@@ -57,7 +57,7 @@ beforeAll(async () => {
   await job.byCustomer("submitReviewAction", { rating: 4, comment: "Good work." });
 
   const caseKey = key();
-  await customer.do(`/customer/support/new?booking=${bookingId}`, "openCaseAction", {
+  await customer.do(`/customer/bookings/${bookingId}`, "openCaseAction", {
     bookingId, category: "work", description: SECRET.complaint, submissionKey: caseKey, attachments: [await upload(customer, "evidenceDrafts", caseKey)],
   });
   const only = async (collection: string) => (await adminDb().collection(collection).where("bookingId", "==", bookingId).get()).docs[0].id;
@@ -70,7 +70,6 @@ beforeAll(async () => {
   ids.reportId = (await adminDb().collection(collections.messageReports).where("conversationId", "==", conversationId).get()).docs[0].id;
   files.document = `/api/admin/technicians/${technician.uid}/documents/${technician.document.split("/").pop()}`;
 
-  ids.addressId = (await adminDb().collection(`customers/${customer.uid}/addresses`).get()).docs[0].id;
   Object.assign(ids, { reviewId: bookingId, technicianId: technician.uid, uid: technician.uid, customerUid: customer.uid, categoryId: "plumbing" });
 }, 120_000);
 

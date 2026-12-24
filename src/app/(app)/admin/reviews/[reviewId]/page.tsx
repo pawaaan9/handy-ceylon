@@ -111,6 +111,7 @@ async function Content({ params }: PageProps<"/admin/reviews/[reviewId]">) {
                   action={moderateReviewAction}
                   values={{ reviewId: review.id, decision: "keep" }}
                   openLabel={hidden ? "Put it back" : "Keep it up"}
+                  title={hidden ? "Put this review back" : "Keep this review up"}
                   submitLabel={hidden ? "Put it back" : "Keep it up"}
                   tone="outline"
                   fields={[{ ...reason, label: hidden ? "Reason (the customer sees this)" : "Reason (for the team)" }]}
@@ -121,6 +122,7 @@ async function Content({ params }: PageProps<"/admin/reviews/[reviewId]">) {
                   action={moderateReviewAction}
                   values={{ reviewId: review.id, decision: "hide" }}
                   openLabel="Take it down"
+                  title="Take this review down"
                   submitLabel="Take it down"
                   tone="destructive"
                   fields={[{ ...reason, label: "Reason (the customer sees this)" }]}

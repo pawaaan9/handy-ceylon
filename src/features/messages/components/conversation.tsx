@@ -98,6 +98,7 @@ export function Conversation({ conversation, otherName, emptyHint }: Props) {
             action={reportConversationAction}
             values={{ conversationId: id }}
             openLabel="Report"
+            title="Report this conversation"
             submitLabel="Send report"
             intro="Handy Ceylon staff will be able to read this conversation, and only because you report it. The other person isn't told."
             tone="outline"

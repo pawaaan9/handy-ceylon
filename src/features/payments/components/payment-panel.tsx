@@ -71,6 +71,7 @@ function CustomerActions({ payment: p }: { payment: PaymentView }) {
             action={respondCashAction}
             values={{ bookingId: p.bookingId, reportId: pendingCash.id, decision: "confirm" }}
             openLabel="Yes, I paid"
+            title="Confirm the cash payment"
             submitLabel={`Confirm ${formatLkr(pendingCash.amountLkr)} in cash`}
             intro="This records the payment. It can't be undone."
           />
@@ -79,6 +80,7 @@ function CustomerActions({ payment: p }: { payment: PaymentView }) {
             values={{ bookingId: p.bookingId, reportId: pendingCash.id, decision: "dispute" }}
             fields={[{ name: "note", label: "What happened?", type: "textarea" }]}
             openLabel="That isn't right"
+            title={`You didn't pay ${formatLkr(pendingCash.amountLkr)} in cash?`}
             submitLabel="Send"
             tone="outline"
           />
@@ -167,6 +169,7 @@ function TechnicianActions({ payment: p }: { payment: PaymentView }) {
             action={respondCashAction}
             values={{ bookingId: p.bookingId, reportId: p.pendingCash.id, decision: "withdraw" }}
             openLabel="Take this back"
+            title="Take back the cash report"
             submitLabel="Remove cash report"
             tone="outline"
           />
@@ -179,6 +182,7 @@ function TechnicianActions({ payment: p }: { payment: PaymentView }) {
             { name: "amountLkr", label: "Cash received (LKR)", type: "rupees", defaultValue: String(p.payable.amountLkr) },
           ]}
           openLabel="I was paid in cash"
+          title="Report a cash payment"
           submitLabel="Report cash payment"
           intro={`Up to ${formatLkr(p.payable.amountLkr)} is payable now. The customer has to confirm it.`}
           tone="outline"

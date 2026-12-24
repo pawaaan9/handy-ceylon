@@ -1,10 +1,10 @@
 import Link from "next/link";
 
 import { Panel } from "@/components/app-shell/page-header";
-import { Button } from "@/components/ui/button";
 
 import { listCasesForBooking } from "../server/repository";
 import { CaseStatusBadge, caseTopic } from "./case-ui";
+import { ReportIssue } from "./report-issue";
 
 /** The customer's cases about one booking, and the way to open another. */
 export async function BookingSupportPanel({ bookingId, customerUid }: { bookingId: string; customerUid: string }) {
@@ -27,9 +27,7 @@ export async function BookingSupportPanel({ bookingId, customerUid }: { bookingI
             ))}
           </ul>
         ) : null}
-        <Button asChild variant="outline" size="lg">
-          <Link href={`/customer/support/new?booking=${encodeURIComponent(bookingId)}`}>Report an issue</Link>
-        </Button>
+        <ReportIssue uid={customerUid} bookingId={bookingId} tone="outline" />
       </div>
     </Panel>
   );

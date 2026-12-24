@@ -43,7 +43,7 @@ export function AddressCard({ address }: { address: AddressView }) {
         {address.directions ? <p className="border-l-2 pl-3 italic">{address.directions}</p> : null}
       </div>
       <div className="mt-5 border-t pt-4">
-        <AddressActions id={address.id} label={address.label} isDefault={address.isDefault} />
+        <AddressActions address={address} />
       </div>
     </article>
   );

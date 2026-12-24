@@ -42,7 +42,7 @@ export function MessageBubble({
                     <span className="flex items-center gap-2 rounded-lg border border-current/25 px-3 py-2">
                       <FileText className="size-4 shrink-0" aria-hidden="true" />
                       <span className="min-w-0 truncate">{a.name}</span>
-                      <span className="shrink-0 text-xs opacity-75">{formatBytes(a.sizeBytes)}</span>
+                      <span className="shrink-0 text-xs">{formatBytes(a.sizeBytes)}</span>
                     </span>
                   )}
                 </a>
@@ -50,7 +50,7 @@ export function MessageBubble({
             ))}
           </ul>
         ) : null}
-        <p className={cn("mt-1 text-[11px]", right ? "text-primary-foreground/70" : "text-muted-foreground")}>
+        <p className={cn("mt-1 text-[11px]", right ? "text-primary-foreground" : "text-muted-foreground")}>
           {formatDateTime(new Date(m.at))}
         </p>
       </div>

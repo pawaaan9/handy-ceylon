@@ -3,12 +3,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 
+import { Facts } from "@/components/app-shell/facts";
 import { PageHeader, Panel, PageSkeleton } from "@/components/app-shell/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { authRoutes } from "@/features/auth/redirects";
+import { formatPhone } from "@/features/addresses/format";
 import { requireRole } from "@/features/auth/server/dal";
-import { CustomerProfileForm } from "@/features/customers/components/customer-profile-form";
+import { EditCustomerProfile } from "@/features/customers/components/customer-profile-form";
 import type { CustomerProfileFormValues } from "@/features/customers/schemas";
 import { AvatarUploader } from "@/features/users/components/avatar-uploader";
 import { formatLocalMobile } from "@/lib/format";
@@ -58,8 +60,13 @@ async function CustomerProfilePageContent() {
         </div>
       </Panel>
 
-      <Panel>
-        <CustomerProfileForm defaultValues={defaultValues} />
+      <Panel title="Contact details" action={<EditCustomerProfile defaultValues={defaultValues} />}>
+        <Facts
+          items={[
+            ["Full name", user.displayName],
+            ["Mobile number", user.phoneNumber ? formatPhone(user.phoneNumber) : "Not added"],
+          ]}
+        />
       </Panel>
 
       <Panel title="Service addresses" description="Add, edit or remove the places technicians visit.">

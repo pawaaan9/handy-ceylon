@@ -1,13 +1,14 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Plus, X } from "lucide-react";
+import { Pencil, Plus, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Controller, useForm, type Path } from "react-hook-form";
+import { toast } from "sonner";
 
 import { FormAlert } from "@/components/forms/form-alert";
-import { SubmitButton } from "@/components/forms/submit-button";
+import { FormDialog, FormDialogFooter, useFormDialog } from "@/components/forms/form-dialog";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Field, FieldDescription, FieldError, FieldLabel, FieldLegend, FieldSet } from "@/components/ui/field";
@@ -32,9 +33,27 @@ function toggle<T>(list: readonly T[], item: T): T[] {
  * on the server, and customers can't book a time that has since become a
  * day off.
  */
-export function ScheduleForm({ defaultValues }: { defaultValues: TechnicianScheduleFormValues }) {
+export function EditSchedule({ defaultValues }: { defaultValues: TechnicianScheduleFormValues }) {
+  return (
+    <FormDialog
+      size="lg"
+      title="Edit working days and hours"
+      trigger={
+        <Button type="button" variant="outline" size="lg" aria-label="Edit working days and hours">
+          <Pencil data-icon="inline-start" aria-hidden="true" />
+          Edit
+        </Button>
+      }
+    >
+      <ScheduleForm defaultValues={defaultValues} />
+    </FormDialog>
+  );
+}
+
+function ScheduleForm({ defaultValues }: { defaultValues: TechnicianScheduleFormValues }) {
   const router = useRouter();
-  const [status, setStatus] = useState<{ tone: "success" | "error"; text: string } | null>(null);
+  const dialog = useFormDialog();
+  const [error, setError] = useState<string | null>(null);
   const [newDate, setNewDate] = useState("");
   const form = useForm<TechnicianScheduleFormValues, unknown, TechnicianScheduleInput>({
     resolver: zodResolver(technicianScheduleSchema),
@@ -44,20 +63,21 @@ export function ScheduleForm({ defaultValues }: { defaultValues: TechnicianSched
   const today = colomboToday();
 
   async function onSubmit(values: TechnicianScheduleInput) {
-    setStatus(null);
+    setError(null);
     const result = await updateTechnicianScheduleAction(values).catch(() => ({
       ok: false as const,
       error: "We couldn't reach Handy Ceylon. Check your connection and try again.",
       fieldErrors: undefined,
     }));
     if (!result.ok) {
-      setStatus({ tone: "error", text: result.error });
+      setError(result.error);
       for (const [name, message] of Object.entries(result.fieldErrors ?? {})) {
         form.setError(name as Path<TechnicianScheduleFormValues>, { message });
       }
       return;
     }
-    setStatus({ tone: "success", text: "Schedule saved." });
+    dialog?.close();
+    toast.success("Your schedule has been saved.");
     router.refresh();
   }
 
@@ -69,7 +89,7 @@ export function ScheduleForm({ defaultValues }: { defaultValues: TechnicianSched
         render={({ field, fieldState }) => (
           <FieldSet data-invalid={fieldState.invalid}>
             <FieldLegend variant="label">Working days</FieldLegend>
-            <div className="mt-1 grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-4 lg:grid-cols-7">
+            <div className="mt-1 grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-4">
               {weekdays.map((d) => (
                 <Field key={d} orientation="horizontal">
                   <Checkbox
@@ -178,12 +198,8 @@ export function ScheduleForm({ defaultValues }: { defaultValues: TechnicianSched
         )}
       />
 
-      <div className="flex flex-col gap-3 border-t pt-5 sm:flex-row sm:items-center sm:justify-between">
-        <div aria-live="polite">{status ? <FormAlert tone={status.tone}>{status.text}</FormAlert> : null}</div>
-        <SubmitButton pending={form.formState.isSubmitting} pendingLabel="Saving…" size="lg" className="w-full sm:w-auto">
-          Save schedule
-        </SubmitButton>
-      </div>
+      {error ? <FormAlert tone="error">{error}</FormAlert> : null}
+      <FormDialogFooter pending={form.formState.isSubmitting}>Save schedule</FormDialogFooter>
     </form>
   );
 }

@@ -6,14 +6,13 @@ import { Suspense } from "react";
 import { PageHeader, PageSkeleton } from "@/components/app-shell/page-header";
 import { StatusMessage } from "@/components/feedback/status-message";
 import { Button } from "@/components/ui/button";
-import type { AddressFormValues } from "@/features/addresses/schemas";
+import { newAddressValues } from "@/features/addresses/form-values";
 import { listAddresses } from "@/features/addresses/server/repository";
 import { requireRole } from "@/features/auth/server/dal";
 import { bookingModeSchema } from "@/features/bookings/types";
 import { getCatalogue } from "@/features/catalogue/server/queries";
 import { catalogueSlugSchema } from "@/features/catalogue/types";
 import { RequestForm } from "@/features/requests/components/request-form";
-import { formatLocalMobile } from "@/lib/format";
 
 export const metadata: Metadata = { title: "New request" };
 
@@ -68,21 +67,6 @@ async function NewRequestPageContent({ searchParams }: PageProps<"/customer/requ
     addressId: addresses.find((a) => a.isDefault)?.id,
   };
 
-  const newAddressDefaults = {
-    label: addresses.length === 0 ? "Home" : "",
-    recipientName: user.displayName,
-    contactNumber: formatLocalMobile(user.phoneNumber),
-    houseOrBuilding: "",
-    street: "",
-    city: "",
-    district: "",
-    postalCode: "",
-    directions: "",
-    latitude: "",
-    longitude: "",
-    makeDefault: false,
-  } as unknown as AddressFormValues;
-
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       <PageHeader
@@ -94,7 +78,7 @@ async function NewRequestPageContent({ searchParams }: PageProps<"/customer/requ
         categories={categories.map((c) => ({ id: c.id, name: c.name }))}
         services={services}
         addresses={addresses}
-        newAddressDefaults={newAddressDefaults}
+        newAddressDefaults={newAddressValues(user, addresses.length === 0)}
         initial={initial}
       />
     </div>

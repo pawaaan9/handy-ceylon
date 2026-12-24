@@ -6,9 +6,9 @@ import { useId, useState, useTransition } from "react";
 
 import { runFormAction } from "@/components/forms/action-form";
 import { FormAlert } from "@/components/forms/form-alert";
+import { FormDialog, FormDialogFooter, useFormDialog } from "@/components/forms/form-dialog";
 import { Button } from "@/components/ui/button";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
-import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import { AttachButton, UploadList } from "@/features/attachments/components/upload-controls";
 import { useUploads } from "@/features/attachments/use-uploads";
@@ -20,12 +20,31 @@ import { requestCompletionAction } from "../server/actions";
 const PER_KIND = MAX_COMPLETION_PHOTOS / 2;
 
 /** The technician asks the customer to confirm the work, with notes and optional before and after photos. */
-export function CompletionForm({ bookingId, uid, again }: { bookingId: string; uid: string; again: boolean }) {
+export function CompletionDialog(props: { bookingId: string; uid: string; again: boolean }) {
+  return (
+    <FormDialog
+      size="lg"
+      title="Ask the customer to confirm"
+      description="They check the work and confirm it's finished, or tell you what isn't right."
+      trigger={
+        <Button size="lg">
+          <CheckCircle2 data-icon="inline-start" aria-hidden="true" />
+          {props.again ? "I've put it right" : "I've finished the work"}
+        </Button>
+      }
+    >
+      <CompletionForm {...props} />
+    </FormDialog>
+  );
+}
+
+function CompletionForm({ bookingId, uid, again }: { bookingId: string; uid: string; again: boolean }) {
   const router = useRouter();
+  const dialog = useFormDialog();
   const fieldId = useId();
   const [pending, startTransition] = useTransition();
   /** Kept until it's accepted, so a retry can't ask twice. */
-  const [submissionKey, setSubmissionKey] = useState(() => crypto.randomUUID());
+  const [submissionKey] = useState(() => crypto.randomUUID());
   const [notes, setNotes] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [notesError, setNotesError] = useState<string | null>(null);
@@ -48,12 +67,10 @@ export function CompletionForm({ bookingId, uid, again }: { bookingId: string; u
       if (!result.ok) {
         setNotesError(result.fieldErrors?.notes ?? null);
         if (!result.fieldErrors?.notes) setError(result.fieldErrors?.attachments ?? result.error);
-      } else {
-        setNotes("");
-        before.reset();
-        after.reset();
-        setSubmissionKey(crypto.randomUUID());
+        dialog?.refreshOnClose();
+        return;
       }
+      dialog?.close();
       router.refresh();
     });
   }
@@ -90,10 +107,9 @@ export function CompletionForm({ bookingId, uid, again }: { bookingId: string; u
         ))}
       </div>
       {error ? <FormAlert tone="error">{error}</FormAlert> : null}
-      <Button type="submit" size="lg" disabled={pending || before.uploading || after.uploading}>
-        {pending ? <Spinner data-icon="inline-start" aria-hidden="true" /> : <CheckCircle2 data-icon="inline-start" aria-hidden="true" />}
+      <FormDialogFooter pending={pending} disabled={before.uploading || after.uploading}>
         Ask the customer to confirm
-      </Button>
+      </FormDialogFooter>
     </form>
   );
 }

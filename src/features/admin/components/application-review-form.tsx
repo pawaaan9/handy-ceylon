@@ -32,6 +32,7 @@ export function ApplicationReviewForm({
             },
           ]}
           openLabel="Approve"
+          title="Approve this technician"
           submitLabel="Approve technician"
           intro="They become a technician straight away and can answer requests in their districts."
         />
@@ -60,6 +61,7 @@ export function ApplicationReviewForm({
             },
           ]}
           openLabel="Request information"
+          title="Request more information"
           submitLabel="Send request"
           tone="outline"
         />
@@ -77,6 +79,7 @@ export function ApplicationReviewForm({
             },
           ]}
           openLabel="Reject"
+          title="Reject this application"
           submitLabel="Reject application"
           tone="destructive"
         />

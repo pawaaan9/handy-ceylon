@@ -128,7 +128,7 @@ async function Content({ searchParams }: PageProps<"/admin/delivery">) {
                 />,
                 formatDateTime(new Date(d.createdAt)),
                 d.status === "failed" ? (
-                  <ActionForm key="r" action={retryDeliveryAction} values={{ id: d.id }} openLabel="Try again" submitLabel="Send now" tone="outline" />
+                  <ActionForm key="r" action={retryDeliveryAction} values={{ id: d.id }} openLabel="Try again" title="Send this email again" submitLabel="Send now" tone="outline" />
                 ) : null,
               ],
             }))}

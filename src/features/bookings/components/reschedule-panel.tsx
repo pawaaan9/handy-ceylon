@@ -2,11 +2,12 @@
 
 import { CalendarClock, Check, Undo2, X } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useId, useState, useTransition } from "react";
 
 import { FormAlert } from "@/components/forms/form-alert";
+import { FormDialog, FormDialogFooter, useFormDialog } from "@/components/forms/form-dialog";
 import { Button } from "@/components/ui/button";
-import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
+import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Spinner } from "@/components/ui/spinner";
@@ -34,32 +35,23 @@ export function ReschedulePanel({ booking, audience }: { booking: BookingView; a
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
-  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
-  const [asking, setAsking] = useState(false);
-  const [date, setDate] = useState("");
-  const [timeSlot, setTimeSlot] = useState<string>("morning");
-  const [reason, setReason] = useState("");
   const [note, setNote] = useState("");
   const { allowed } = booking;
   const pendingRequest = booking.reschedules.find((r) => r.status === "pending") ?? null;
   const other = audience === "customer" ? "the technician" : "the customer";
 
-  function run(action: () => Promise<Result>, after?: () => void) {
+  function run(action: () => Promise<Result>) {
     setError(null);
-    setFieldErrors({});
     startTransition(async () => {
       const result: Result = await action().catch(() => offline);
       if (!result.ok) {
         setError(result.error);
-        setFieldErrors(result.fieldErrors ?? {});
         return;
       }
-      after?.();
       router.refresh();
     });
   }
 
-  const today = colomboToday();
   const hasHistory = booking.reschedules.length > 0;
   if (!allowed.requestReschedule && !pendingRequest && !hasHistory) return null;
 
@@ -130,89 +122,86 @@ export function ReschedulePanel({ booking, audience }: { booking: BookingView; a
       ) : null}
 
       {allowed.requestReschedule && audience !== "admin" ? (
-        asking ? (
-          <form
-            className="space-y-4 rounded-lg border p-4"
-            onSubmit={(e) => {
-              e.preventDefault();
-              run(
-                () => requestRescheduleAction({ bookingId: booking.id, to: { date, timeSlot }, reason }),
-                () => {
-                  setAsking(false);
-                  setReason("");
-                },
-              );
-            }}
-          >
-            <p className="font-semibold text-foreground">
+        <FormDialog
+          title={booking.scheduledVisit ? "Ask to move the visit" : "Propose a visit time"}
+          description={
+            audience === "customer"
+              ? "The technician approves or keeps the current time. Until then, the current time stands."
+              : "Only times within your working hours are accepted. The customer approves or keeps the current time."
+          }
+          trigger={
+            <Button variant="outline" size="lg">
+              <CalendarClock data-icon="inline-start" aria-hidden="true" />
               {booking.scheduledVisit ? "Ask to move the visit" : "Propose a visit time"}
-            </p>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Field data-invalid={Boolean(fieldErrors["to.date"] ?? fieldErrors.to)}>
-                <FieldLabel htmlFor="reschedule-date">New date</FieldLabel>
-                <Input
-                  id="reschedule-date"
-                  type="date"
-                  required
-                  min={today}
-                  max={addDays(today, MAX_VISIT_DAYS_AHEAD)}
-                  value={date}
-                  onChange={(e) => setDate(e.target.value)}
-                  aria-invalid={Boolean(fieldErrors["to.date"] ?? fieldErrors.to)}
-                />
-                {fieldErrors["to.date"] ?? fieldErrors.to ? <FieldError>{fieldErrors["to.date"] ?? fieldErrors.to}</FieldError> : null}
-              </Field>
-              <Field>
-                <FieldLabel htmlFor="reschedule-slot">Time</FieldLabel>
-                <NativeSelect id="reschedule-slot" value={timeSlot} onChange={(e) => setTimeSlot(e.target.value)}>
-                  {timeSlots.map((s) => (
-                    <option key={s} value={s}>
-                      {timeSlotLabels[s]}
-                    </option>
-                  ))}
-                </NativeSelect>
-              </Field>
-            </div>
-            <Field data-invalid={Boolean(fieldErrors.reason)}>
-              <FieldLabel htmlFor="reschedule-reason">Why?</FieldLabel>
-              <Textarea
-                id="reschedule-reason"
-                rows={2}
-                maxLength={300}
-                required
-                value={reason}
-                onChange={(e) => setReason(e.target.value)}
-                aria-invalid={Boolean(fieldErrors.reason)}
-              />
-              <FieldDescription>
-                {audience === "customer"
-                  ? "The technician approves or keeps the current time. Until then, the current time stands."
-                  : "Only times within your working hours are accepted. The customer approves or keeps the current time."}
-              </FieldDescription>
-              {fieldErrors.reason ? <FieldError>{fieldErrors.reason}</FieldError> : null}
-            </Field>
-            <div className="flex flex-wrap gap-2">
-              <Button type="submit" size="lg" disabled={pending}>
-                {pending ? <Spinner data-icon="inline-start" aria-hidden="true" /> : null}
-                Send request
-              </Button>
-              <Button type="button" variant="ghost" size="lg" disabled={pending} onClick={() => setAsking(false)}>
-                Cancel
-              </Button>
-            </div>
-          </form>
-        ) : (
-          <Button variant="outline" size="lg" onClick={() => setAsking(true)}>
-            <CalendarClock data-icon="inline-start" aria-hidden="true" />
-            {booking.scheduledVisit ? "Ask to move the visit" : "Propose a visit time"}
-          </Button>
-        )
+            </Button>
+          }
+        >
+          <RescheduleForm bookingId={booking.id} />
+        </FormDialog>
       ) : null}
 
       {error ? <FormAlert tone="error">{error}</FormAlert> : null}
 
       {hasHistory ? <RescheduleHistory reschedules={booking.reschedules} /> : null}
     </div>
+  );
+}
+
+function RescheduleForm({ bookingId }: { bookingId: string }) {
+  const router = useRouter();
+  const dialog = useFormDialog();
+  const id = useId();
+  const [pending, startTransition] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const today = colomboToday();
+  const dateError = fieldErrors["to.date"] ?? fieldErrors.to;
+
+  function submit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const { date, timeSlot, reason } = Object.fromEntries(new FormData(event.currentTarget));
+    setError(null);
+    setFieldErrors({});
+    startTransition(async () => {
+      const result: Result = await requestRescheduleAction({ bookingId, to: { date, timeSlot }, reason }).catch(() => offline);
+      if (!result.ok) {
+        setError(result.error);
+        setFieldErrors(result.fieldErrors ?? {});
+        dialog?.refreshOnClose();
+        return;
+      }
+      dialog?.close();
+      router.refresh();
+    });
+  }
+
+  return (
+    <form className="space-y-4" onSubmit={submit} noValidate>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field data-invalid={Boolean(dateError)}>
+          <FieldLabel htmlFor={`${id}-date`}>New date</FieldLabel>
+          <Input id={`${id}-date`} name="date" type="date" min={today} max={addDays(today, MAX_VISIT_DAYS_AHEAD)} aria-invalid={Boolean(dateError)} />
+          {dateError ? <FieldError>{dateError}</FieldError> : null}
+        </Field>
+        <Field>
+          <FieldLabel htmlFor={`${id}-slot`}>Time</FieldLabel>
+          <NativeSelect id={`${id}-slot`} name="timeSlot" defaultValue="morning">
+            {timeSlots.map((s) => (
+              <option key={s} value={s}>
+                {timeSlotLabels[s]}
+              </option>
+            ))}
+          </NativeSelect>
+        </Field>
+      </div>
+      <Field data-invalid={Boolean(fieldErrors.reason)}>
+        <FieldLabel htmlFor={`${id}-reason`}>Why?</FieldLabel>
+        <Textarea id={`${id}-reason`} name="reason" rows={2} maxLength={300} aria-invalid={Boolean(fieldErrors.reason)} />
+        {fieldErrors.reason ? <FieldError>{fieldErrors.reason}</FieldError> : null}
+      </Field>
+      {error && !Object.values(fieldErrors).includes(error) ? <FormAlert tone="error">{error}</FormAlert> : null}
+      <FormDialogFooter pending={pending}>Send request</FormDialogFooter>
+    </form>
   );
 }
 

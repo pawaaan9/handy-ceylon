@@ -1,13 +1,13 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Plus, Send, Trash2 } from "lucide-react";
+import { Plus, PencilLine, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Controller, useFieldArray, useForm, useWatch, type Control, type FieldPath, type FieldValues } from "react-hook-form";
 
 import { FormAlert } from "@/components/forms/form-alert";
-import { SubmitButton } from "@/components/forms/submit-button";
+import { FormDialog, FormDialogFooter, useFormDialog } from "@/components/forms/form-dialog";
 import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -178,6 +178,7 @@ export function QuotationForm({
   priceChange: boolean;
 }) {
   const router = useRouter();
+  const dialog = useFormDialog();
   const [formError, setFormError] = useState<string | null>(null);
   // One key per form: a retried submit returns the same quotation instead of a new version.
   const [submissionKey] = useState(() => crypto.randomUUID());
@@ -206,8 +207,10 @@ export function QuotationForm({
     if (!result.ok) {
       setFormError(result.error);
       applyErrors<SubmitQuotationFormValues>(form.setError, result.fieldErrors);
+      dialog?.refreshOnClose();
       return;
     }
+    dialog?.close();
     router.refresh();
   }
 
@@ -287,19 +290,33 @@ export function QuotationForm({
       <TotalsPreview control={lineControl} visitFeeLkr={inspectionFeeLkr} visitFeeLabel={inspectionFeeLkr > 0 ? "Visit fee (agreed)" : null} />
 
       {formError ? <FormAlert tone="error">{formError}</FormAlert> : null}
-      <div className="flex justify-end">
-        <SubmitButton pending={form.formState.isSubmitting} pendingLabel="Sending…">
-          <Send data-icon="inline-start" aria-hidden="true" />
-          {priceChange ? "Send revised quotation" : "Send quotation"}
-        </SubmitButton>
-      </div>
+      <FormDialogFooter pending={form.formState.isSubmitting}>{priceChange ? "Send revised quotation" : "Send quotation"}</FormDialogFooter>
     </form>
   );
 }
 
 /** Quote Online: a remote, itemized quotation with timeline, exclusions and assumptions. */
-export function RemoteQuotationForm({ requestId, isRevision }: { requestId: string; isRevision: boolean }) {
+export function RemoteQuotationDialog({ requestId, isRevision }: { requestId: string; isRevision: boolean }) {
+  return (
+    <FormDialog
+      size="xl"
+      title={isRevision ? "Replace your quotation" : "Send a quotation"}
+      description={isRevision ? "This replaces the quotation you sent." : "Only the customer sees your price, never other technicians."}
+      trigger={
+        <Button size="lg" variant={isRevision ? "outline" : "default"}>
+          <PencilLine data-icon="inline-start" aria-hidden="true" />
+          {isRevision ? "Write a new version" : "Write a quotation"}
+        </Button>
+      }
+    >
+      <RemoteQuotationForm requestId={requestId} isRevision={isRevision} />
+    </FormDialog>
+  );
+}
+
+function RemoteQuotationForm({ requestId, isRevision }: { requestId: string; isRevision: boolean }) {
   const router = useRouter();
+  const dialog = useFormDialog();
   const [formError, setFormError] = useState<string | null>(null);
   const [submissionKey] = useState(() => crypto.randomUUID());
   const form = useForm<SubmitRemoteQuotationFormValues, unknown, SubmitRemoteQuotationInput>({
@@ -324,8 +341,10 @@ export function RemoteQuotationForm({ requestId, isRevision }: { requestId: stri
     if (!result.ok) {
       setFormError(result.error);
       applyErrors<SubmitRemoteQuotationFormValues>(form.setError, result.fieldErrors);
+      dialog?.refreshOnClose();
       return;
     }
+    dialog?.close();
     router.refresh();
   }
 
@@ -389,12 +408,7 @@ export function RemoteQuotationForm({ requestId, isRevision }: { requestId: stri
       />
       <TotalsPreview control={lineControl} visitFeeLkr={0} visitFeeLabel={null} />
       {formError ? <FormAlert tone="error">{formError}</FormAlert> : null}
-      <div className="flex justify-end">
-        <SubmitButton pending={form.formState.isSubmitting} pendingLabel="Sending…">
-          <Send data-icon="inline-start" aria-hidden="true" />
-          {isRevision ? "Replace my quotation" : "Send quotation"}
-        </SubmitButton>
-      </div>
+      <FormDialogFooter pending={form.formState.isSubmitting}>{isRevision ? "Replace my quotation" : "Send quotation"}</FormDialogFooter>
     </form>
   );
 }

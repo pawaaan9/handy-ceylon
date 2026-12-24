@@ -5,11 +5,11 @@ import { useRouter } from "next/navigation";
 import { useId, useState, useTransition } from "react";
 
 import { FormAlert } from "@/components/forms/form-alert";
+import { FormDialog, FormDialogFooter, useFormDialog } from "@/components/forms/form-dialog";
 import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
-import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import type { ActionResult } from "@/lib/action-result";
 import { cn } from "@/lib/utils";
@@ -36,35 +36,64 @@ export async function runFormAction<T>(action: (values: unknown) => Promise<Acti
   }));
 }
 
-/**
- * A small form behind a button, for actions that need a confirmation, reason,
- * amount or reference. The server validates everything again. One submission key is
- * kept per opening, so a double-click or retry can't act twice.
- */
-export function ActionForm({
-  action,
-  values = {},
-  fields = [],
-  openLabel,
-  openSize = "lg",
-  submitLabel,
-  intro,
-  tone = "default",
-}: {
+type ActionFormProps = {
   action: (values: unknown) => Promise<ActionResult>;
   /** Fixed values sent with the form. */
   values?: Record<string, string | number | boolean>;
   fields?: ActionField[];
+  submitLabel: string;
+  tone?: "default" | "destructive" | "outline";
+};
+
+/**
+ * A button that opens a small form in a pop-up, for actions that need a
+ * confirmation, reason, amount or reference. The server validates everything
+ * again. One submission key is kept per opening, so a double-click or retry
+ * can't act twice.
+ */
+export function ActionForm({
+  openLabel,
+  openSize = "lg",
+  openIcon,
+  title = openLabel,
+  intro,
+  ...form
+}: ActionFormProps & {
   openLabel: string;
   openSize?: "sm" | "lg";
-  submitLabel: string;
+  openIcon?: React.ReactNode;
+  /** Heading of the pop-up, when the button's own words don't say enough. */
+  title?: string;
   intro?: React.ReactNode;
-  tone?: "default" | "destructive" | "outline";
 }) {
+  return (
+    <FormDialog
+      title={title}
+      description={intro}
+      trigger={
+        <Button
+          type="button"
+          size={openSize}
+          variant={(form.tone ?? "default") === "default" ? "default" : "outline"}
+          // Tells several "Edit" buttons on one page apart.
+          aria-label={title !== openLabel && title.startsWith(openLabel) ? title : undefined}
+        >
+          {openIcon}
+          {openLabel}
+        </Button>
+      }
+    >
+      <ActionFormBody {...form} />
+    </FormDialog>
+  );
+}
+
+function ActionFormBody({ action, values = {}, fields = [], submitLabel, tone }: ActionFormProps) {
   const router = useRouter();
+  const dialog = useFormDialog();
   const formId = useId();
   const [pending, startTransition] = useTransition();
-  const [submissionKey, setSubmissionKey] = useState<string | null>(null);
+  const [submissionKey] = useState(() => crypto.randomUUID());
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
@@ -78,34 +107,21 @@ export function ActionForm({
       if (!result.ok) {
         setError(result.error);
         setFieldErrors(result.fieldErrors ?? {});
-      } else {
-        setSubmissionKey(null);
+        dialog?.refreshOnClose();
+        return;
       }
+      dialog?.close();
       router.refresh();
     });
   }
 
-  if (!submissionKey) {
-    return (
-      <Button type="button" size={openSize} variant={tone === "default" ? "default" : "outline"} onClick={() => setSubmissionKey(crypto.randomUUID())}>
-        {openLabel}
-      </Button>
-    );
-  }
   return (
-    <form onSubmit={submit} className="w-full space-y-3 rounded-lg border p-4" noValidate>
-      {intro ? <div className="text-sm text-muted-foreground">{intro}</div> : null}
+    <form onSubmit={submit} className="space-y-4" noValidate>
       <ActionFields formId={formId} fields={fields} errors={fieldErrors} />
       {error && !Object.values(fieldErrors).includes(error) ? <FormAlert tone="error">{error}</FormAlert> : null}
-      <div className="flex flex-wrap gap-2">
-        <Button type="submit" size="lg" variant={tone === "destructive" ? "destructive" : "default"} disabled={pending}>
-          {pending ? <Spinner data-icon="inline-start" aria-hidden="true" /> : null}
-          {submitLabel}
-        </Button>
-        <Button type="button" size="lg" variant="ghost" disabled={pending} onClick={() => setSubmissionKey(null)}>
-          Close
-        </Button>
-      </div>
+      <FormDialogFooter pending={pending} destructive={tone === "destructive"}>
+        {submitLabel}
+      </FormDialogFooter>
     </form>
   );
 }

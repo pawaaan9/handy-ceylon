@@ -15,7 +15,7 @@ import { MAX_PROBLEM_FILES, completionPhotoKinds } from "../schemas";
 import { confirmCompletionAction, decideCompletionAction, disputeCompletionAction, withdrawCompletionAction } from "../server/actions";
 import { completionStatusLabels, type CompletionStatus } from "../types";
 import type { BookingView, CompletionView } from "../views";
-import { CompletionForm } from "./completion-form";
+import { CompletionDialog } from "./completion-form";
 
 const tones: Record<CompletionStatus, string> = {
   waiting: "bg-urgent-soft text-urgent",
@@ -66,6 +66,7 @@ export async function CompletionPanel({
                   action={confirmCompletionAction}
                   values={{ bookingId: booking.id, completionId: allowed.answerCompletionId }}
                   openLabel="Confirm it's finished"
+                  title="Is the job finished?"
                   submitLabel="Yes, the job is finished"
                   intro="This can't be undone. You can still ask Handy Ceylon for help with the job afterwards."
                 />
@@ -95,13 +96,14 @@ export async function CompletionPanel({
           ) : null}
 
           {allowed.requestCompletion ? (
-            <CompletionForm bookingId={booking.id} uid={viewerUid} again={disputed} />
+            <CompletionDialog bookingId={booking.id} uid={viewerUid} again={disputed} />
           ) : null}
           {allowed.withdrawCompletionId ? (
             <ActionForm
               action={withdrawCompletionAction}
               values={{ bookingId: booking.id, completionId: allowed.withdrawCompletionId }}
               openLabel="I'm still working on it"
+              title="Take back the completion request"
               submitLabel="Take the request back"
               intro="The job goes back to work in progress. Ask again when it's finished, or send a revised quotation if the scope changed."
               tone="outline"

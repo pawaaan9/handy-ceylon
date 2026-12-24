@@ -1,13 +1,13 @@
 import { LifeBuoy } from "lucide-react";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Suspense } from "react";
 
 import { PageHeader, PageSkeleton } from "@/components/app-shell/page-header";
 import { EmptyState, Pager, SectionError } from "@/components/app-shell/states";
-import { Button } from "@/components/ui/button";
 import { requireRole } from "@/features/auth/server/dal";
+import { listBookingsPage } from "@/features/bookings/server/repository";
 import { CaseList } from "@/features/support/components/case-ui";
+import { ReportIssue } from "@/features/support/components/report-issue";
 import { listOwnCases } from "@/features/support/server/repository";
 import { parsePageRequest } from "@/lib/pagination";
 
@@ -25,10 +25,19 @@ async function Content({ searchParams }: PageProps<"/customer/support">) {
   const user = await requireRole(["customer"], { from: "/customer/support" });
   const params = await searchParams;
   const page = parsePageRequest(params);
-  const result = await listOwnCases(user.uid, page).catch((error) => {
-    console.error("[support] customer list failed", error);
-    return null;
-  });
+  const [result, bookings] = await Promise.all([
+    listOwnCases(user.uid, page).catch((error) => {
+      console.error("[support] customer list failed", error);
+      return null;
+    }),
+    // What an issue can be about.
+    listBookingsPage({ role: "customer", uid: user.uid }, "all", { after: null, trail: [] }, 50)
+      .then((found) => found.items)
+      .catch((error) => {
+        console.error("[support] bookings failed", error);
+        return [];
+      }),
+  ]);
 
   return (
     <div className="mx-auto max-w-4xl space-y-6">
@@ -36,16 +45,20 @@ async function Content({ searchParams }: PageProps<"/customer/support">) {
         title="Help and support"
         description="Problems you've reported to Handy Ceylon, and where each one stands."
         actions={
-          <Button asChild size="lg">
-            <Link href="/customer/support/new">Report an issue</Link>
-          </Button>
+          bookings.length > 0 ? (
+            <ReportIssue uid={user.uid} bookings={bookings.map(({ id, title, createdAt }) => ({ id, title, createdAt }))} />
+          ) : undefined
         }
       />
       {result === null ? (
         <SectionError>We couldn&apos;t load your cases. Refresh the page to try again.</SectionError>
       ) : result.items.length === 0 ? (
         <EmptyState icon={LifeBuoy} title="Nothing reported">
-          <p>If something goes wrong with a booking, a payment or a technician, tell us and follow it here.</p>
+          <p>
+            {bookings.length > 0
+              ? "If something goes wrong with a booking, a payment or a technician, tell us and follow it here."
+              : "You can report an issue about a booking once a technician has taken your job."}
+          </p>
         </EmptyState>
       ) : (
         <>

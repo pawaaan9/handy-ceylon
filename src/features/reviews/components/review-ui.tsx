@@ -83,6 +83,7 @@ export function ReviewList({ reviews, reported }: { reviews: PublicReviewView[];
               action={reportReviewAction}
               values={{ reviewId: r.id }}
               openLabel="Report"
+              title="Report this review"
               openSize="sm"
               submitLabel="Send report"
               tone="outline"

@@ -40,7 +40,7 @@ export function FilterChips({
           )}
         >
           {o.label}
-          {o.count !== undefined ? <span className="ml-1.5 tabular-nums opacity-75">{o.count}</span> : null}
+          {o.count !== undefined ? <span className="ml-1.5 tabular-nums">{o.count}</span> : null}
         </Link>
       ))}
     </nav>

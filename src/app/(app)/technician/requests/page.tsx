@@ -9,7 +9,7 @@ import { EmptyState, Pager } from "@/components/app-shell/states";
 import { FormAlert } from "@/components/forms/form-alert";
 import { Button } from "@/components/ui/button";
 import { requireRole } from "@/features/auth/server/dal";
-import { AvailabilityToggle, RequestResponseForm } from "@/features/bookings/components/technician-request-actions";
+import { AvailabilityToggle, RequestResponse } from "@/features/bookings/components/technician-request-actions";
 import { QueueFilterForm } from "@/features/bookings/components/queue-filters";
 import { parseQueueFilters } from "@/features/bookings/queue";
 import { browseAvailableRequests } from "@/features/bookings/server/repository";
@@ -209,7 +209,7 @@ function RequestCard({
         <>
           <p className="mt-2 text-xs text-muted-foreground">The exact address and contact details are shared once you accept.</p>
           <div className="mt-4">
-            <RequestResponseForm requestId={r.id} canAccept={canAcceptUrgent} suggestedFeeLkr={suggestedFeeLkr} />
+            <RequestResponse requestId={r.id} title={r.title} canAccept={canAcceptUrgent} suggestedFeeLkr={suggestedFeeLkr} />
           </div>
         </>
       ) : (

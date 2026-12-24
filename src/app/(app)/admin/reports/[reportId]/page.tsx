@@ -89,6 +89,7 @@ async function Content({ params }: PageProps<"/admin/reports/[reportId]">) {
                 action={decideReportAction}
                 values={{ reportId: report.id }}
                 openLabel={report.decision ? "Change decision" : "Decide"}
+                title={report.decision ? "Change the decision" : "Decide on this report"}
                 submitLabel="Save decision"
                 fields={[
                   {

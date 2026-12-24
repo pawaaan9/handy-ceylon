@@ -1,20 +1,17 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
+import { Pencil } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
+import { toast } from "sonner";
 
+import { runFormAction } from "@/components/forms/action-form";
 import { FormAlert } from "@/components/forms/form-alert";
-import { SubmitButton } from "@/components/forms/submit-button";
-import {
-  Field,
-  FieldError,
-  FieldGroup,
-  FieldLabel,
-  FieldLegend,
-  FieldSet,
-} from "@/components/ui/field";
+import { FormDialog, FormDialogFooter, useFormDialog } from "@/components/forms/form-dialog";
+import { Button } from "@/components/ui/button";
+import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 
 import {
@@ -24,9 +21,26 @@ import {
 } from "../schemas";
 import { updateCustomerProfileAction } from "../server/actions";
 
-export function CustomerProfileForm({ defaultValues }: { defaultValues: CustomerProfileFormValues }) {
+export function EditCustomerProfile({ defaultValues }: { defaultValues: CustomerProfileFormValues }) {
+  return (
+    <FormDialog
+      title="Edit contact details"
+      trigger={
+        <Button type="button" variant="outline" size="lg" aria-label="Edit contact details">
+          <Pencil data-icon="inline-start" aria-hidden="true" />
+          Edit
+        </Button>
+      }
+    >
+      <CustomerProfileForm defaultValues={defaultValues} />
+    </FormDialog>
+  );
+}
+
+function CustomerProfileForm({ defaultValues }: { defaultValues: CustomerProfileFormValues }) {
   const router = useRouter();
-  const [status, setStatus] = useState<{ tone: "success" | "error"; text: string } | null>(null);
+  const dialog = useFormDialog();
+  const [error, setError] = useState<string | null>(null);
   const form = useForm<CustomerProfileFormValues, unknown, CustomerProfileInput>({
     resolver: zodResolver(customerProfileSchema),
     defaultValues,
@@ -34,67 +48,54 @@ export function CustomerProfileForm({ defaultValues }: { defaultValues: Customer
   });
 
   async function onSubmit(values: CustomerProfileInput) {
-    setStatus(null);
-    const result = await updateCustomerProfileAction(values);
+    setError(null);
+    const result = await runFormAction(updateCustomerProfileAction, values);
     if (!result.ok) {
-      setStatus({ tone: "error", text: result.error });
+      setError(result.error);
       for (const [name, message] of Object.entries(result.fieldErrors ?? {})) {
         form.setError(name as keyof CustomerProfileFormValues, { message });
       }
       return;
     }
-    setStatus({ tone: "success", text: "Your profile has been saved." });
-    form.reset(form.getValues());
+    dialog?.close();
+    toast.success("Your profile has been saved.");
     router.refresh();
   }
 
   return (
-    <form onSubmit={form.handleSubmit(onSubmit)} noValidate className="space-y-8">
-      <FieldSet>
-        <FieldLegend>Contact details</FieldLegend>
-        <FieldGroup className="gap-5 sm:grid sm:grid-cols-2">
-          <Controller
-            control={form.control}
-            name="fullName"
-            render={({ field, fieldState }) => (
-              <Field data-invalid={fieldState.invalid}>
-                <FieldLabel htmlFor="fullName">Full name</FieldLabel>
-                <Input {...field} id="fullName" autoComplete="name" aria-invalid={fieldState.invalid} />
-                <FieldError errors={[fieldState.error]} />
-              </Field>
-            )}
-          />
-          <Controller
-            control={form.control}
-            name="phoneNumber"
-            render={({ field, fieldState }) => (
-              <Field data-invalid={fieldState.invalid}>
-                <FieldLabel htmlFor="phoneNumber">Mobile number</FieldLabel>
-                <Input
-                  {...field}
-                  id="phoneNumber"
-                  type="tel"
-                  autoComplete="tel"
-                  aria-invalid={fieldState.invalid}
-                />
-                <FieldError errors={[fieldState.error]} />
-              </Field>
-            )}
-          />
-        </FieldGroup>
-      </FieldSet>
-
-      {status ? <FormAlert tone={status.tone}>{status.text}</FormAlert> : null}
-      <div className="flex justify-end">
-        <SubmitButton
-          pending={form.formState.isSubmitting}
-          pendingLabel="Saving…"
-          disabled={!form.formState.isDirty}
-          className="w-full sm:w-auto"
-        >
-          Save changes
-        </SubmitButton>
-      </div>
+    <form onSubmit={form.handleSubmit(onSubmit)} noValidate className="space-y-5">
+      <FieldGroup className="gap-5 sm:grid sm:grid-cols-2">
+        <Controller
+          control={form.control}
+          name="fullName"
+          render={({ field, fieldState }) => (
+            <Field data-invalid={fieldState.invalid}>
+              <FieldLabel htmlFor="fullName">Full name</FieldLabel>
+              <Input {...field} id="fullName" autoComplete="name" aria-invalid={fieldState.invalid} />
+              <FieldError errors={[fieldState.error]} />
+            </Field>
+          )}
+        />
+        <Controller
+          control={form.control}
+          name="phoneNumber"
+          render={({ field, fieldState }) => (
+            <Field data-invalid={fieldState.invalid}>
+              <FieldLabel htmlFor="phoneNumber">Mobile number</FieldLabel>
+              <Input
+                {...field}
+                id="phoneNumber"
+                type="tel"
+                autoComplete="tel"
+                aria-invalid={fieldState.invalid}
+              />
+              <FieldError errors={[fieldState.error]} />
+            </Field>
+          )}
+        />
+      </FieldGroup>
+      {error ? <FormAlert tone="error">{error}</FormAlert> : null}
+      <FormDialogFooter pending={form.formState.isSubmitting}>Save changes</FormDialogFooter>
     </form>
   );
 }

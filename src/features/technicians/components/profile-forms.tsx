@@ -1,7 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Plus, Trash2 } from "lucide-react";
+import { Pencil, Plus, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import {
@@ -13,9 +13,10 @@ import {
   type Path,
   type UseFormReturn,
 } from "react-hook-form";
+import { toast } from "sonner";
 
 import { FormAlert } from "@/components/forms/form-alert";
-import { SubmitButton } from "@/components/forms/submit-button";
+import { FormDialog, FormDialogFooter, useFormDialog } from "@/components/forms/form-dialog";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -59,14 +60,13 @@ function toggle<T>(list: readonly T[], item: T): T[] {
   return list.includes(item) ? list.filter((x) => x !== item) : [...list, item];
 }
 
-type Status = { tone: "success" | "error"; text: string } | null;
-
-/** Calls the action, maps field errors back onto the form, and refreshes server data on success. */
+/** Calls the action, maps field errors back onto the form, and closes the pop-up on success. */
 function useSectionSubmit<V extends FieldValues>(form: UseFormReturn<V, unknown, unknown>) {
   const router = useRouter();
-  const [status, setStatus] = useState<Status>(null);
+  const dialog = useFormDialog();
+  const [error, setError] = useState<string | null>(null);
   async function submit(run: () => Promise<ActionResult>) {
-    setStatus(null);
+    setError(null);
     let result: ActionResult;
     try {
       result = await run();
@@ -74,40 +74,64 @@ function useSectionSubmit<V extends FieldValues>(form: UseFormReturn<V, unknown,
       result = { ok: false, error: "We couldn't reach Handy Ceylon. Check your connection and try again." };
     }
     if (!result.ok) {
-      setStatus({ tone: "error", text: result.error });
+      setError(result.error);
       for (const [name, message] of Object.entries(result.fieldErrors ?? {})) {
         form.setError(name as Path<V>, { message });
       }
       return;
     }
-    setStatus({ tone: "success", text: "Saved." });
+    dialog?.close();
+    toast.success("Your profile has been saved.");
     router.refresh();
   }
-  return { status, submit };
+  return { error, submit };
 }
 
-function SectionFooter({ status, pending }: { status: Status; pending: boolean }) {
+function SectionFooter({ error, pending }: { error: string | null; pending: boolean }) {
   return (
-    <div className="flex flex-col gap-3 border-t pt-5 sm:flex-row sm:items-center sm:justify-between">
-      <div className="min-h-5" aria-live="polite">
-        {status ? <FormAlert tone={status.tone}>{status.text}</FormAlert> : null}
-      </div>
-      <SubmitButton pending={pending} pendingLabel="Saving…" size="lg" className="w-full sm:w-auto">
-        Save changes
-      </SubmitButton>
-    </div>
+    <>
+      {error ? <FormAlert tone="error">{error}</FormAlert> : null}
+      <FormDialogFooter pending={pending}>Save changes</FormDialogFooter>
+    </>
+  );
+}
+
+/** An "Edit" button beside a section of the profile, opening its form in a pop-up. */
+function EditSection({ title, description, size, children }: { title: string; description?: string; size?: "default" | "lg" | "xl"; children: React.ReactNode }) {
+  return (
+    <FormDialog
+      title={title}
+      description={description}
+      size={size}
+      trigger={
+        <Button type="button" variant="outline" size="lg" aria-label={title}>
+          <Pencil data-icon="inline-start" aria-hidden="true" />
+          Edit
+        </Button>
+      }
+    >
+      {children}
+    </FormDialog>
   );
 }
 
 // ── Personal and contact details ────────────────────────────────────────────
 
-export function ContactForm({ defaultValues }: { defaultValues: TechnicianContactFormValues }) {
+export function EditContact({ defaultValues }: { defaultValues: TechnicianContactFormValues }) {
+  return (
+    <EditSection title="Edit contact details">
+      <ContactForm defaultValues={defaultValues} />
+    </EditSection>
+  );
+}
+
+function ContactForm({ defaultValues }: { defaultValues: TechnicianContactFormValues }) {
   const form = useForm<TechnicianContactFormValues, unknown, TechnicianContactInput>({
     resolver: zodResolver(technicianContactSchema),
     defaultValues,
     mode: "onTouched",
   });
-  const { status, submit } = useSectionSubmit(form);
+  const { error, submit } = useSectionSubmit(form);
   return (
     <form onSubmit={form.handleSubmit((v) => submit(() => updateTechnicianContactAction(v)))} noValidate className="space-y-5">
       <div className="grid gap-5 sm:grid-cols-2">
@@ -135,20 +159,28 @@ export function ContactForm({ defaultValues }: { defaultValues: TechnicianContac
           )}
         />
       </div>
-      <SectionFooter status={status} pending={form.formState.isSubmitting} />
+      <SectionFooter error={error} pending={form.formState.isSubmitting} />
     </form>
   );
 }
 
 // ── About you ───────────────────────────────────────────────────────────────
 
-export function AboutForm({ defaultValues }: { defaultValues: TechnicianAboutFormValues }) {
+export function EditAbout({ defaultValues }: { defaultValues: TechnicianAboutFormValues }) {
+  return (
+    <EditSection title="Edit about you" description="Customers see this when they compare technicians." size="lg">
+      <AboutForm defaultValues={defaultValues} />
+    </EditSection>
+  );
+}
+
+function AboutForm({ defaultValues }: { defaultValues: TechnicianAboutFormValues }) {
   const form = useForm<TechnicianAboutFormValues, unknown, TechnicianAboutInput>({
     resolver: zodResolver(technicianAboutSchema),
     defaultValues,
     mode: "onTouched",
   });
-  const { status, submit } = useSectionSubmit(form);
+  const { error, submit } = useSectionSubmit(form);
   return (
     <form
       onSubmit={form.handleSubmit((v) => submit(() => updateTechnicianAboutAction({ ...v, skills: v.skills.join(", ") })))}
@@ -266,7 +298,7 @@ export function AboutForm({ defaultValues }: { defaultValues: TechnicianAboutFor
           </Field>
         )}
       />
-      <SectionFooter status={status} pending={form.formState.isSubmitting} />
+      <SectionFooter error={error} pending={form.formState.isSubmitting} />
     </form>
   );
 }
@@ -275,20 +307,27 @@ export function AboutForm({ defaultValues }: { defaultValues: TechnicianAboutFor
 
 export type CategoryOption = { id: string; name: string; services: { id: string; name: string }[] };
 
-export function ServicesForm({
-  categories,
-  defaultValues,
-}: {
+type ServicesFormProps = {
   /** Active categories (and their active services) from the catalogue. */
   categories: CategoryOption[];
   defaultValues: TechnicianServicesFormValues;
-}) {
+};
+
+export function EditServices(props: ServicesFormProps) {
+  return (
+    <EditSection title="Edit services and area" description="Requests are matched on these categories, services and districts." size="xl">
+      <ServicesForm {...props} />
+    </EditSection>
+  );
+}
+
+function ServicesForm({ categories, defaultValues }: ServicesFormProps) {
   const form = useForm<TechnicianServicesFormValues, unknown, TechnicianServicesInput>({
     resolver: zodResolver(technicianServicesSchema),
     defaultValues,
     mode: "onTouched",
   });
-  const { status, submit } = useSectionSubmit(form);
+  const { error, submit } = useSectionSubmit(form);
   const selected = useWatch({ control: form.control, name: "categoryIds" });
 
   function onSubmit(values: TechnicianServicesInput) {
@@ -452,20 +491,28 @@ export function ServicesForm({
           )}
         />
       </div>
-      <SectionFooter status={status} pending={form.formState.isSubmitting} />
+      <SectionFooter error={error} pending={form.formState.isSubmitting} />
     </form>
   );
 }
 
 // ── Qualifications and certifications ───────────────────────────────────────
 
-export function CredentialsForm({ defaultValues }: { defaultValues: TechnicianCredentialsFormValues }) {
+export function EditCredentials({ defaultValues }: { defaultValues: TechnicianCredentialsFormValues }) {
+  return (
+    <EditSection title="Edit qualifications and certifications" size="xl">
+      <CredentialsForm defaultValues={defaultValues} />
+    </EditSection>
+  );
+}
+
+function CredentialsForm({ defaultValues }: { defaultValues: TechnicianCredentialsFormValues }) {
   const form = useForm<TechnicianCredentialsFormValues, unknown, TechnicianCredentialsInput>({
     resolver: zodResolver(technicianCredentialsSchema),
     defaultValues,
     mode: "onTouched",
   });
-  const { status, submit } = useSectionSubmit(form);
+  const { error, submit } = useSectionSubmit(form);
   const certifications = useFieldArray({ control: form.control, name: "certifications" });
   return (
     <form onSubmit={form.handleSubmit((v) => submit(() => updateTechnicianCredentialsAction(v)))} noValidate className="space-y-6">
@@ -578,7 +625,7 @@ export function CredentialsForm({ defaultValues }: { defaultValues: TechnicianCr
           ) : null}
         </FieldGroup>
       </FieldSet>
-      <SectionFooter status={status} pending={form.formState.isSubmitting} />
+      <SectionFooter error={error} pending={form.formState.isSubmitting} />
     </form>
   );
 }

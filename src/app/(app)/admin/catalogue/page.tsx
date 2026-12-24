@@ -38,12 +38,12 @@ async function Content() {
             ? `${live.length} of ${categories.length} categories and ${liveServices} services are live. Changes made here show on the public pages straight away.`
             : "Categories and services customers can choose."
         }
+        actions={categories ? <NewCategoryForm nextOrder={Math.max(0, ...categories.map((c) => c.sortOrder)) + 10} /> : undefined}
       />
       {categories === null ? (
         <FormAlert tone="error">The catalogue couldn&apos;t be read from Firestore. Check the database exists and try again.</FormAlert>
       ) : (
         <>
-          <NewCategoryForm nextOrder={Math.max(0, ...categories.map((c) => c.sortOrder)) + 10} />
           <AdminTable
             caption="Categories"
             columns={[{ label: "Category" }, { label: "Services" }, { label: "Order", className: "text-right" }, { label: "Customers see it" }]}

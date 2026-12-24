@@ -54,7 +54,7 @@ export function VerificationPanel({
     );
   }
   return (
-    <div className="flex flex-wrap items-center gap-3 rounded-2xl border bg-card p-5">
+    <div className="flex flex-wrap content-start items-center gap-3 rounded-2xl border bg-card p-5">
       <VerificationBadge status={status} />
       <p className="text-sm text-muted-foreground">
         Approved by the Handy Ceylon team{approvedAt ? ` on ${formatDate(approvedAt)}` : ""}. Only administrators can

@@ -1,7 +1,6 @@
 "use client";
 
-import { Pencil, Star, Trash2 } from "lucide-react";
-import Link from "next/link";
+import { Star, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 
@@ -19,9 +18,12 @@ import {
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 
+import type { AddressView } from "../schemas";
 import { deleteAddressAction, setDefaultAddressAction } from "../server/actions";
+import { EditAddressDialog } from "./address-dialog";
 
-export function AddressActions({ id, label, isDefault }: { id: string; label: string; isDefault: boolean }) {
+export function AddressActions({ address }: { address: AddressView }) {
+  const { id, label, isDefault } = address;
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [busy, setBusy] = useState<"default" | "delete" | null>(null);
@@ -47,12 +49,7 @@ export function AddressActions({ id, label, isDefault }: { id: string; label: st
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap gap-2">
-        <Button asChild variant="outline" size="lg">
-          <Link href={`/customer/addresses/${id}/edit`} aria-label={`Edit ${label}`}>
-            <Pencil data-icon="inline-start" aria-hidden="true" />
-            Edit
-          </Link>
-        </Button>
+        <EditAddressDialog address={address} />
         {!isDefault ? (
           <Button variant="ghost" size="lg" disabled={pending} onClick={() => run("default")} aria-label={`Set as default: ${label}`}>
             {busy === "default" ? <Spinner data-icon="inline-start" aria-hidden="true" /> : <Star data-icon="inline-start" aria-hidden="true" />}

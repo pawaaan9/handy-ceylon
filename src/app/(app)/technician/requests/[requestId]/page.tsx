@@ -4,15 +4,16 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
+import { Facts } from "@/components/app-shell/facts";
 import { PageSkeleton, Panel } from "@/components/app-shell/page-header";
 import { FormAlert } from "@/components/forms/form-alert";
 import { Button } from "@/components/ui/button";
 import { requireRole } from "@/features/auth/server/dal";
 import { QuotationCard, formatVisitSlot } from "@/features/bookings/components/booking-display";
-import { RemoteQuotationForm } from "@/features/bookings/components/quotation-form";
+import { RemoteQuotationDialog } from "@/features/bookings/components/quotation-form";
 import {
   DeclineRequestButton,
-  VisitOfferForm,
+  VisitOfferDialog,
   WithdrawResponseButton,
 } from "@/features/bookings/components/technician-request-actions";
 import { MAX_QUOTATION_VERSIONS } from "@/features/bookings/schemas";
@@ -133,20 +134,31 @@ async function TechnicianRequestContent({ params }: PageProps<"/technician/reque
                 </p>
               ) : canRespond ? (
                 <div className="space-y-4">
-                  <VisitOfferForm
-                    suggestedFeeLkr={request.suggestedVisitFeeLkr}
-                    requestId={request.id}
-                    existing={
-                      request.myOffer
-                        ? {
-                            inspectionFeeLkr: request.myOffer.inspectionFeeLkr,
-                            proposedVisits: request.myOffer.proposedVisits,
-                            message: request.myOffer.message,
-                          }
-                        : null
-                    }
-                  />
-                  {request.myOffer ? <WithdrawResponseButton requestId={request.id} /> : <DeclineRequestButton requestId={request.id} />}
+                  {request.myOffer ? (
+                    <Facts
+                      items={[
+                        ["Visit fee", request.myOffer.inspectionFeeLkr > 0 ? formatLkr(request.myOffer.inspectionFeeLkr) : "Free"],
+                        ["Times offered", request.myOffer.proposedVisits.map(formatVisitSlot).join("; ")],
+                        ["Message", request.myOffer.message ?? "None"],
+                      ]}
+                    />
+                  ) : null}
+                  <div className="flex flex-wrap items-start gap-2">
+                    <VisitOfferDialog
+                      suggestedFeeLkr={request.suggestedVisitFeeLkr}
+                      requestId={request.id}
+                      existing={
+                        request.myOffer
+                          ? {
+                              inspectionFeeLkr: request.myOffer.inspectionFeeLkr,
+                              proposedVisits: request.myOffer.proposedVisits,
+                              message: request.myOffer.message,
+                            }
+                          : null
+                      }
+                    />
+                    {request.myOffer ? <WithdrawResponseButton requestId={request.id} /> : <DeclineRequestButton requestId={request.id} />}
+                  </div>
                 </div>
               ) : (
                 <p className="text-sm text-muted-foreground">You can&apos;t send an offer for this request.</p>
@@ -169,8 +181,10 @@ async function TechnicianRequestContent({ params }: PageProps<"/technician/reque
                         Need to change it? A new version replaces your current quotation.
                       </p>
                     ) : null}
-                    <RemoteQuotationForm requestId={request.id} isRevision={Boolean(pendingQuote)} />
-                    {request.myQuotations.length === 0 ? <DeclineRequestButton requestId={request.id} /> : null}
+                    <div className="flex flex-wrap items-start gap-2">
+                      <RemoteQuotationDialog requestId={request.id} isRevision={Boolean(pendingQuote)} />
+                      {request.myQuotations.length === 0 ? <DeclineRequestButton requestId={request.id} /> : null}
+                    </div>
                   </div>
                 ) : null}
               </div>

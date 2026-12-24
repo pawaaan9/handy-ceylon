@@ -655,7 +655,7 @@ to `src/config/messaging.server.ts`.
 
 **Routes.** Completion is on the job pages (`/customer/bookings/{id}`, `/technician/jobs/{id}`, `/admin/jobs/{id}`).
 Reviews: `/customer/bookings/{id}`, `/customer/technicians/{uid}`, `/technician/reviews`, `/admin/reviews`.
-Support: `/customer/support`, `/customer/support/new`, `/customer/support/{id}`, `/admin/support`,
+Support: `/customer/support`, `/customer/support/{id}`, `/admin/support`,
 `/admin/support/{id}`.
 
 **Completion rules**

@@ -3,17 +3,20 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 
+import { Facts } from "@/components/app-shell/facts";
 import { PageHeader, PageSkeleton, Panel } from "@/components/app-shell/page-header";
 import { FormAlert } from "@/components/forms/form-alert";
+import { formatPhone } from "@/features/addresses/format";
 import { authRoutes } from "@/features/auth/redirects";
 import { requireRole } from "@/features/auth/server/dal";
 import { getCatalogue } from "@/features/catalogue/server/queries";
-import { AboutForm, ContactForm, CredentialsForm, ServicesForm, type CategoryOption } from "@/features/technicians/components/profile-forms";
+import { EditAbout, EditContact, EditCredentials, EditServices, type CategoryOption } from "@/features/technicians/components/profile-forms";
 import { ProfileDocuments } from "@/features/technicians/components/profile-documents";
 import { CompletionCard, VerificationBadge, VerificationPanel } from "@/features/technicians/components/workspace-ui";
 import { getTechnicianProfileView, signDocumentLinks } from "@/features/technicians/server/workspace";
 import { AvatarUploader } from "@/features/users/components/avatar-uploader";
-import { formatLocalMobile } from "@/lib/format";
+import { languageLabels } from "@/features/technicians/types";
+import { formatLkr, formatLocalMobile } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Profile and services" };
 
@@ -86,7 +89,11 @@ async function TechnicianProfileContent() {
         </span>
       </section>
 
-      <Panel title="Personal and contact details" description="Your photo and name are shown to customers.">
+      <Panel
+        title="Personal and contact details"
+        description="Your photo and name are shown to customers."
+        action={<EditContact defaultValues={{ fullName: profile.displayName, phoneNumber: formatLocalMobile(profile.phoneNumber) }} />}
+      >
         <div id="details" className="scroll-mt-24 space-y-6">
           <AvatarUploader uid={user.uid} name={profile.displayName} photoURL={profile.photoURL} />
           <div className="flex flex-col gap-2 border-t pt-5 sm:flex-row sm:items-center sm:justify-between">
@@ -104,13 +111,22 @@ async function TechnicianProfileContent() {
               </Link>
             )}
           </div>
-          <ContactForm defaultValues={{ fullName: profile.displayName, phoneNumber: formatLocalMobile(profile.phoneNumber) }} />
+          <div className="border-t pt-5">
+            <Facts
+              items={[
+                ["Full name", profile.displayName],
+                ["Mobile number", profile.phoneNumber ? formatPhone(profile.phoneNumber) : "Not added"],
+              ]}
+            />
+          </div>
         </div>
       </Panel>
 
-      <Panel title="About you" description="Biography, experience, home base and languages.">
-        <div id="about" className="scroll-mt-24">
-          <AboutForm
+      <Panel
+        title="About you"
+        description="Biography, experience, home base and languages."
+        action={
+          <EditAbout
             defaultValues={{
               bio: profile.bio,
               yearsOfExperience: profile.yearsOfExperience,
@@ -120,15 +136,27 @@ async function TechnicianProfileContent() {
               skills: profile.skills.join(", "),
             }}
           />
+        }
+      >
+        <div id="about" className="scroll-mt-24 space-y-4">
+          <p className="text-sm break-words whitespace-pre-line text-foreground">{profile.bio || "No biography yet."}</p>
+          <Facts
+            items={[
+              ["Experience", `${profile.yearsOfExperience} year${profile.yearsOfExperience === 1 ? "" : "s"}`],
+              ["Home base", [profile.city, profile.district].filter(Boolean).join(", ") || "Not added"],
+              ["Languages", profile.languages.map((l) => languageLabels[l]).join(", ") || "Not added"],
+              ["Skills", profile.skills.join(", ") || "Not added"],
+            ]}
+          />
         </div>
       </Panel>
 
-      <Panel title="Services and service area" description="Requests are matched on these categories, services and districts.">
-        <div id="services" className="scroll-mt-24">
-          {categories.length === 0 ? (
-            <FormAlert tone="error">The service list couldn&apos;t load. Refresh the page to edit your services.</FormAlert>
-          ) : (
-            <ServicesForm
+      <Panel
+        title="Services and service area"
+        description="Requests are matched on these categories, services and districts."
+        action={
+          categories.length > 0 ? (
+            <EditServices
               categories={categories}
               defaultValues={{
                 // Categories switched off since are dropped; saving removes them.
@@ -139,13 +167,34 @@ async function TechnicianProfileContent() {
                 baseVisitFeeLkr: profile.baseVisitFeeLkr ?? "",
               }}
             />
+          ) : undefined
+        }
+      >
+        <div id="services" className="scroll-mt-24">
+          {categories.length === 0 ? (
+            <FormAlert tone="error">The service list couldn&apos;t load. Refresh the page to edit your services.</FormAlert>
+          ) : (
+            <Facts
+              items={[
+                ...categories
+                  .filter((c) => profile.categoryIds.includes(c.id))
+                  .map((c): [string, string] => [
+                    c.name,
+                    c.services.filter((s) => chosenServiceIds.includes(s.id)).map((s) => s.name).join(", ") || "All services",
+                  ]),
+                ["Districts", profile.serviceDistricts.join(", ") || "Not added"],
+                ["Travel radius", profile.travelRadiusKm ? `${profile.travelRadiusKm} km` : "Not set"],
+                ["Usual visit fee", profile.baseVisitFeeLkr === null ? "Not set" : profile.baseVisitFeeLkr === 0 ? "Free" : formatLkr(profile.baseVisitFeeLkr)],
+              ]}
+            />
           )}
         </div>
       </Panel>
 
-      <Panel title="Qualifications and certifications">
-        <div id="credentials" className="scroll-mt-24">
-          <CredentialsForm
+      <Panel
+        title="Qualifications and certifications"
+        action={
+          <EditCredentials
             defaultValues={{
               qualifications: profile.qualifications ?? "",
               certifications: profile.certifications.map((c) => ({
@@ -155,6 +204,22 @@ async function TechnicianProfileContent() {
               })),
             }}
           />
+        }
+      >
+        <div id="credentials" className="scroll-mt-24 space-y-4 text-sm">
+          <p className="break-words whitespace-pre-line text-foreground">{profile.qualifications || "No qualifications added."}</p>
+          {profile.certifications.length > 0 ? (
+            <ul className="divide-y border-t">
+              {profile.certifications.map((c, i) => (
+                <li key={i} className="py-2.5 last:pb-0">
+                  <span className="font-medium text-foreground">{c.name}</span>
+                  <span className="text-muted-foreground">{[c.issuer, c.year].filter(Boolean).map((x) => ` · ${x}`).join("")}</span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-muted-foreground">No certifications added.</p>
+          )}
         </div>
       </Panel>
 

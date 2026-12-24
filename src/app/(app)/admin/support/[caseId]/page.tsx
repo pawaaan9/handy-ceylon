@@ -95,6 +95,7 @@ async function Content({ params }: PageProps<"/admin/support/[caseId]">) {
                 action={addNoteAction}
                 values={{ caseId: found.id }}
                 openLabel="Add a note"
+                title="Add a note for the team"
                 submitLabel="Save note"
                 tone="outline"
                 fields={[{ name: "body", label: "Note", type: "textarea", maxLength: 2000 }]}

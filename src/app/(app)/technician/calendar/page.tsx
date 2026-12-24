@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 
+import { Facts } from "@/components/app-shell/facts";
 import { PageHeader, PageSkeleton, Panel } from "@/components/app-shell/page-header";
 import { FormAlert } from "@/components/forms/form-alert";
 import { requireRole } from "@/features/auth/server/dal";
@@ -10,10 +11,10 @@ import { BookingStatusBadge } from "@/features/bookings/components/booking-displ
 import { AvailabilityToggle } from "@/features/bookings/components/technician-request-actions";
 import { timeSlotLabels } from "@/features/requests/types";
 import { weekdayOf } from "@/features/technicians/availability";
-import { ScheduleForm } from "@/features/technicians/components/schedule-form";
+import { EditSchedule } from "@/features/technicians/components/schedule-form";
 import { EmptyState, SectionError } from "@/features/technicians/components/workspace-ui";
 import { getTechnicianProfileView, listUpcomingVisits, type UpcomingVisitView } from "@/features/technicians/server/workspace";
-import { weekdayLabels } from "@/features/technicians/types";
+import { weekdayLabels, weekdays } from "@/features/technicians/types";
 import { addDays, colomboToday } from "@/lib/dates";
 import { formatDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -129,14 +130,25 @@ async function TechnicianCalendarContent() {
         )}
       </Panel>
 
-      <Panel title="Working days and hours">
-        <div id="hours" className="scroll-mt-24">
-          <ScheduleForm
+      <Panel
+        title="Working days and hours"
+        action={
+          <EditSchedule
             defaultValues={{
               workingDays: profile.workingDays,
               workingHours: profile.workingHours ?? { start: "08:00", end: "17:00" },
               unavailableDates: profile.unavailableDates,
             }}
+          />
+        }
+      >
+        <div id="hours" className="scroll-mt-24">
+          <Facts
+            items={[
+              ["Working days", weekdays.filter((d) => profile.workingDays.includes(d)).map((d) => weekdayLabels[d]).join(", ") || "Not set"],
+              ["Working hours", profile.workingHours ? `${profile.workingHours.start} to ${profile.workingHours.end}` : "Not set"],
+              ["Days off", [...profile.unavailableDates].sort().map((d) => formatDate(`${d}T12:00:00+05:30`)).join("; ") || "None planned"],
+            ]}
           />
         </div>
       </Panel>

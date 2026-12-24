@@ -184,6 +184,7 @@ async function Content({ params, searchParams }: PageProps<"/admin/payments/[boo
                       { name: "reason", label: "Reason (the customer sees this)", type: "textarea" },
                     ]}
                     openLabel={openRequest ? "Approve the refund request" : "Refund"}
+                    title={openRequest ? undefined : "Refund this payment"}
                     submitLabel="Issue refund"
                     tone="destructive"
                     intro="Sent to PayHere when its API is set up. Otherwise make the refund in PayHere's dashboard, then record it here."
@@ -195,12 +196,13 @@ async function Content({ params, searchParams }: PageProps<"/admin/payments/[boo
                     values={{ attemptId: a.id }}
                     fields={[{ name: "reason", label: "What did you find?", type: "textarea" }]}
                     openLabel="Mark as checked"
+                    title="Mark this payment as checked"
                     submitLabel="Save"
                     tone="outline"
                   />
                 ) : null}
                 {a.provider === "payhere" && a.environment === payment.environment ? (
-                  <ActionForm action={lookupPaymentAction} values={{ orderId: a.id }} openLabel="Ask PayHere for its status" submitLabel="Look it up" tone="outline" />
+                  <ActionForm action={lookupPaymentAction} values={{ orderId: a.id }} openLabel="Ask PayHere for its status" title="Ask PayHere for this payment's status" submitLabel="Look it up" tone="outline" />
                 ) : null}
               </div>
             </li>
@@ -270,6 +272,7 @@ function RefundItem({ refund: r }: { refund: RefundView }) {
             values={{ refundId: r.id }}
             fields={[{ name: "reason", label: "Why? (the customer sees this)", type: "textarea" }]}
             openLabel="Decline"
+            title="Decline the refund request"
             submitLabel="Decline request"
             tone="outline"
           />
@@ -293,6 +296,7 @@ function RefundItem({ refund: r }: { refund: RefundView }) {
             { name: "note", label: "Note (optional)", type: "textarea" },
           ]}
           openLabel="Record the result"
+          title="Record the result of the refund"
           submitLabel="Save result"
         />
       ) : null}

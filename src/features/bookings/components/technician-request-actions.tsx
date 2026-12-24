@@ -1,10 +1,11 @@
 "use client";
 
-import { Plus, Power, Send, Trash2, Undo2 } from "lucide-react";
+import { PencilLine, Plus, Power, Send, Trash2, Undo2 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useId, useState, useTransition } from "react";
 
 import { FormAlert } from "@/components/forms/form-alert";
+import { FormDialog, FormDialogFooter, useFormDialog } from "@/components/forms/form-dialog";
 import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -70,107 +71,52 @@ export function AvailabilityToggle({ availability }: { availability: "online" | 
 
 const etaOptions = [15, 30, 45, 60, 90, 120, 180, 240];
 
+type Outcome = { ok: true } | { ok: false; error: string; fieldErrors?: Record<string, string> };
+const unreachable = { ok: false as const, error: "We couldn't reach Handy Ceylon. Check your connection and try again." };
+
 /** Accept (with inspection fee and arrival time) or decline one urgent request. */
-export function RequestResponseForm({
+export function RequestResponse({
   requestId,
+  title,
   canAccept,
   suggestedFeeLkr = null,
 }: {
   requestId: string;
+  /** What the request is for, as the heading of the pop-up. */
+  title: string;
   canAccept: boolean;
   /** The technician's usual visit fee from their profile. */
   suggestedFeeLkr?: number | null;
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
-  const [busy, setBusy] = useState<"accept" | "decline" | null>(null);
-  const [fee, setFee] = useState(String(suggestedFeeLkr ?? 0));
-  const [eta, setEta] = useState("60");
-  const [message, setMessage] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
-  function respond(kind: "accept" | "decline") {
+  function decline() {
     setError(null);
-    setFieldErrors({});
-    setBusy(kind);
     startTransition(async () => {
-      let result;
-      try {
-        result =
-          kind === "accept"
-            ? await acceptUrgentRequestAction({ requestId, inspectionFeeLkr: fee, etaMinutes: eta, message })
-            : await declineRequestAction({ requestId });
-      } catch {
-        result = { ok: false as const, error: "We couldn't reach Handy Ceylon. Check your connection and try again." };
-      }
-      setBusy(null);
-      if (!result.ok) {
-        setError(result.error);
-        setFieldErrors(result.fieldErrors ?? {});
-        router.refresh();
-        return;
-      }
-      if (kind === "accept" && result.data && "bookingId" in result.data) {
-        router.push(`/technician/jobs/${result.data.bookingId}?status=accepted`);
-      } else {
-        router.refresh();
-      }
+      const result: Outcome = await declineRequestAction({ requestId }).catch(() => unreachable);
+      if (!result.ok) setError(result.error);
+      router.refresh();
     });
   }
 
   return (
-    <div className="space-y-4 border-t pt-4">
-      <div className="grid gap-4 sm:grid-cols-[10rem_10rem_1fr]">
-        <Field data-invalid={Boolean(fieldErrors.inspectionFeeLkr)}>
-          <FieldLabel htmlFor={`fee-${requestId}`}>Inspection fee (LKR)</FieldLabel>
-          <Input
-            id={`fee-${requestId}`}
-            inputMode="numeric"
-            value={fee}
-            onChange={(e) => setFee(e.target.value)}
-            aria-invalid={Boolean(fieldErrors.inspectionFeeLkr)}
-            aria-describedby={`fee-hint-${requestId}`}
-          />
-          <FieldDescription id={`fee-hint-${requestId}`}>0 = free. Max {MAX_INSPECTION_FEE_LKR.toLocaleString("en-LK")}.</FieldDescription>
-          {fieldErrors.inspectionFeeLkr ? <FieldError>{fieldErrors.inspectionFeeLkr}</FieldError> : null}
-        </Field>
-        <Field data-invalid={Boolean(fieldErrors.etaMinutes)}>
-          <FieldLabel htmlFor={`eta-${requestId}`}>Can arrive in</FieldLabel>
-          <NativeSelect id={`eta-${requestId}`} value={eta} onChange={(e) => setEta(e.target.value)}>
-            {etaOptions.map((m) => (
-              <option key={m} value={m}>
-                {m < 60 ? `${m} minutes` : `${m / 60} hour${m === 60 ? "" : "s"}`}
-              </option>
-            ))}
-          </NativeSelect>
-          {fieldErrors.etaMinutes ? <FieldError>{fieldErrors.etaMinutes}</FieldError> : null}
-        </Field>
-        <Field data-invalid={Boolean(fieldErrors.message)}>
-          <FieldLabel htmlFor={`msg-${requestId}`}>
-            Message <span className="font-normal text-muted-foreground">(optional)</span>
-          </FieldLabel>
-          <Input
-            id={`msg-${requestId}`}
-            maxLength={300}
-            value={message}
-            onChange={(e) => setMessage(e.target.value)}
-            placeholder="e.g. I'll bring a replacement trap"
-          />
-          {fieldErrors.message ? <FieldError>{fieldErrors.message}</FieldError> : null}
-        </Field>
-      </div>
-      <p className="text-xs text-muted-foreground">
-        The customer sees your fee and arrival time before confirming the visit. Quote the repair only after
-        inspecting, and don&apos;t start work until they approve it.
-      </p>
+    <div className="space-y-3 border-t pt-4">
       <div className="flex flex-wrap gap-2">
-        <Button size="lg" variant="urgent" disabled={pending || !canAccept} onClick={() => respond("accept")}>
-          {busy === "accept" ? <Spinner data-icon="inline-start" aria-hidden="true" /> : null}
-          Accept job
-        </Button>
-        <Button size="lg" variant="ghost" disabled={pending} onClick={() => respond("decline")}>
-          {busy === "decline" ? <Spinner data-icon="inline-start" aria-hidden="true" /> : null}
+        <FormDialog
+          title={`Accept: ${title}`}
+          description="The customer sees your fee and arrival time before confirming the visit. Quote the repair only after inspecting, and don't start work until they approve it."
+          trigger={
+            <Button size="lg" variant="urgent" disabled={pending || !canAccept}>
+              Accept job
+            </Button>
+          }
+        >
+          <AcceptForm requestId={requestId} suggestedFeeLkr={suggestedFeeLkr} />
+        </FormDialog>
+        <Button size="lg" variant="ghost" disabled={pending} onClick={decline}>
+          {pending ? <Spinner data-icon="inline-start" aria-hidden="true" /> : null}
           Decline
         </Button>
       </div>
@@ -179,21 +125,104 @@ export function RequestResponseForm({
   );
 }
 
-type Outcome = { ok: true } | { ok: false; error: string; fieldErrors?: Record<string, string> };
-const unreachable = { ok: false as const, error: "We couldn't reach Handy Ceylon. Check your connection and try again." };
+function AcceptForm({ requestId, suggestedFeeLkr }: { requestId: string; suggestedFeeLkr: number | null }) {
+  const router = useRouter();
+  const dialog = useFormDialog();
+  const id = useId();
+  const [pending, startTransition] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
-/** Technician Visit: offer a visit fee (visit and inspection only) and up to three visit times. */
-export function VisitOfferForm({
-  requestId,
-  existing,
-  suggestedFeeLkr = null,
-}: {
+  function submit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const { inspectionFeeLkr, etaMinutes, message } = Object.fromEntries(new FormData(event.currentTarget));
+    setError(null);
+    setFieldErrors({});
+    startTransition(async () => {
+      const result = await acceptUrgentRequestAction({ requestId, inspectionFeeLkr, etaMinutes, message }).catch(() => unreachable);
+      if (!result.ok) {
+        setError(result.error);
+        setFieldErrors(("fieldErrors" in result ? result.fieldErrors : undefined) ?? {});
+        // Someone else may have taken it: the list is updated once this message has been read.
+        dialog?.refreshOnClose();
+        return;
+      }
+      dialog?.close();
+      router.push(`/technician/jobs/${result.data.bookingId}?status=accepted`);
+    });
+  }
+
+  return (
+    <form onSubmit={submit} className="space-y-4" noValidate>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field data-invalid={Boolean(fieldErrors.inspectionFeeLkr)}>
+          <FieldLabel htmlFor={`${id}-fee`}>Inspection fee (LKR)</FieldLabel>
+          <Input
+            id={`${id}-fee`}
+            name="inspectionFeeLkr"
+            inputMode="numeric"
+            autoComplete="off"
+            defaultValue={String(suggestedFeeLkr ?? 0)}
+            aria-invalid={Boolean(fieldErrors.inspectionFeeLkr)}
+            aria-describedby={`${id}-fee-hint`}
+          />
+          <FieldDescription id={`${id}-fee-hint`}>0 = free. Max {MAX_INSPECTION_FEE_LKR.toLocaleString("en-LK")}.</FieldDescription>
+          {fieldErrors.inspectionFeeLkr ? <FieldError>{fieldErrors.inspectionFeeLkr}</FieldError> : null}
+        </Field>
+        <Field data-invalid={Boolean(fieldErrors.etaMinutes)}>
+          <FieldLabel htmlFor={`${id}-eta`}>Can arrive in</FieldLabel>
+          <NativeSelect id={`${id}-eta`} name="etaMinutes" defaultValue="60">
+            {etaOptions.map((m) => (
+              <option key={m} value={m}>
+                {m < 60 ? `${m} minutes` : `${m / 60} hour${m === 60 ? "" : "s"}`}
+              </option>
+            ))}
+          </NativeSelect>
+          {fieldErrors.etaMinutes ? <FieldError>{fieldErrors.etaMinutes}</FieldError> : null}
+        </Field>
+      </div>
+      <Field data-invalid={Boolean(fieldErrors.message)}>
+        <FieldLabel htmlFor={`${id}-message`}>
+          Message <span className="font-normal text-muted-foreground">(optional)</span>
+        </FieldLabel>
+        <Input id={`${id}-message`} name="message" maxLength={300} placeholder="e.g. I'll bring a replacement trap" />
+        {fieldErrors.message ? <FieldError>{fieldErrors.message}</FieldError> : null}
+      </Field>
+      {error && !Object.values(fieldErrors).includes(error) ? <FormAlert tone="error">{error}</FormAlert> : null}
+      <FormDialogFooter pending={pending}>Accept job</FormDialogFooter>
+    </form>
+  );
+}
+
+type VisitOfferProps = {
   requestId: string;
   existing: { inspectionFeeLkr: number; proposedVisits: VisitSlot[]; message: string | null } | null;
   /** The technician's usual visit fee from their profile. */
   suggestedFeeLkr?: number | null;
-}) {
+};
+
+/** Technician Visit: offer a visit fee (visit and inspection only) and up to three visit times. */
+export function VisitOfferDialog(props: VisitOfferProps) {
+  return (
+    <FormDialog
+      size="lg"
+      title={props.existing ? "Change your offer" : "Offer a visit"}
+      description="The customer compares visit fees, times and profiles, then chooses one technician."
+      trigger={
+        <Button size="lg" variant={props.existing ? "outline" : "default"}>
+          {props.existing ? <PencilLine data-icon="inline-start" aria-hidden="true" /> : <Send data-icon="inline-start" aria-hidden="true" />}
+          {props.existing ? "Change offer" : "Offer a visit"}
+        </Button>
+      }
+    >
+      <VisitOfferForm {...props} />
+    </FormDialog>
+  );
+}
+
+function VisitOfferForm({ requestId, existing, suggestedFeeLkr = null }: VisitOfferProps) {
   const router = useRouter();
+  const dialog = useFormDialog();
   const [pending, startTransition] = useTransition();
   const [fee, setFee] = useState(String(existing?.inspectionFeeLkr ?? suggestedFeeLkr ?? 0));
   const [slots, setSlots] = useState<{ date: string; timeSlot: TimeSlot | "" }[]>(
@@ -204,7 +233,8 @@ export function VisitOfferForm({
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const today = colomboToday();
 
-  function submit() {
+  function submit(event: React.FormEvent) {
+    event.preventDefault();
     setError(null);
     setFieldErrors({});
     startTransition(async () => {
@@ -217,8 +247,10 @@ export function VisitOfferForm({
       if (!result.ok) {
         setError(result.error);
         setFieldErrors(result.fieldErrors ?? {});
+        dialog?.refreshOnClose();
         return;
       }
+      dialog?.close();
       router.refresh();
     });
   }
@@ -226,8 +258,8 @@ export function VisitOfferForm({
   const slotError = (i: number) => fieldErrors[`proposedVisits.${i}.date`] ?? fieldErrors[`proposedVisits.${i}.timeSlot`];
 
   return (
-    <div className="space-y-5">
-      <Field data-invalid={Boolean(fieldErrors.inspectionFeeLkr)} className="sm:max-w-56">
+    <form onSubmit={submit} className="space-y-5" noValidate>
+      <Field data-invalid={Boolean(fieldErrors.inspectionFeeLkr)}>
         <FieldLabel htmlFor="offer-fee">Visit fee (LKR)</FieldLabel>
         <Input id="offer-fee" inputMode="numeric" value={fee} onChange={(e) => setFee(e.target.value)} aria-invalid={Boolean(fieldErrors.inspectionFeeLkr)} />
         <FieldDescription>
@@ -300,11 +332,8 @@ export function VisitOfferForm({
       </Field>
 
       {error ? <FormAlert tone="error">{error}</FormAlert> : null}
-      <Button size="lg" disabled={pending} onClick={submit}>
-        {pending ? <Spinner data-icon="inline-start" aria-hidden="true" /> : <Send data-icon="inline-start" aria-hidden="true" />}
-        {existing ? "Update offer" : "Send offer"}
-      </Button>
-    </div>
+      <FormDialogFooter pending={pending}>{existing ? "Update offer" : "Send offer"}</FormDialogFooter>
+    </form>
   );
 }
 

@@ -85,6 +85,7 @@ async function Content({ params }: PageProps<"/customer/support/[caseId]">) {
                 action={withdrawCaseAction}
                 values={{ caseId: found.id }}
                 openLabel="I don't need help any more"
+                title="Close this case?"
                 submitLabel="Close the case"
                 intro="We'll stop looking into it. You can always open a new case."
                 tone="outline"

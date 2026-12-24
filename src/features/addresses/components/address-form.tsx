@@ -2,12 +2,11 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { LocateFixed } from "lucide-react";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 
 import { FormAlert } from "@/components/forms/form-alert";
-import { SubmitButton } from "@/components/forms/submit-button";
+import { FormDialogFooter, useFormDialog } from "@/components/forms/form-dialog";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -32,15 +31,14 @@ type Props = (
   | { mode: "create"; defaultValues: AddressFormValues; isDefault?: never; addressId?: never }
   | { mode: "edit"; addressId: string; defaultValues: AddressFormValues; isDefault: boolean }
 ) & {
-  /** Embedded use (e.g. inside the request form): called instead of navigating away. */
-  onSaved?: (addressId: string) => void;
-  onCancel?: () => void;
+  onSaved: (addressId: string) => void;
 };
 
 const optional = <span className="font-normal text-muted-foreground">(optional)</span>;
 
+/** Adds or changes an address. Shown in a pop-up: see address-dialog.tsx. */
 export function AddressForm(props: Props) {
-  const router = useRouter();
+  const dialog = useFormDialog();
   const [formError, setFormError] = useState<string | null>(null);
   const [locating, setLocating] = useState(false);
   const [locationError, setLocationError] = useState<string | null>(null);
@@ -65,11 +63,8 @@ export function AddressForm(props: Props) {
       }
       return;
     }
-    if (props.onSaved) {
-      props.onSaved(props.mode === "create" ? (result.data as { id: string }).id : props.addressId);
-      return;
-    }
-    router.replace(`/customer/addresses?status=${props.mode === "create" ? "created" : "updated"}`);
+    dialog?.close();
+    props.onSaved(props.mode === "create" ? (result.data as { id: string }).id : props.addressId);
   }
 
   function fillCurrentLocation() {
@@ -123,7 +118,7 @@ export function AddressForm(props: Props) {
   );
 
   return (
-    <form onSubmit={form.handleSubmit(onSubmit)} noValidate className="space-y-8">
+    <form onSubmit={form.handleSubmit(onSubmit)} noValidate className="space-y-7">
       <FieldSet>
         <FieldLegend>Contact at this address</FieldLegend>
         <FieldGroup className="gap-5 sm:grid sm:grid-cols-2">
@@ -224,14 +219,9 @@ export function AddressForm(props: Props) {
       )}
 
       {formError ? <FormAlert tone="error">{formError}</FormAlert> : null}
-      <div className="flex flex-col-reverse gap-2 border-t pt-6 sm:flex-row sm:justify-end">
-        <Button type="button" variant="ghost" size="xl" onClick={() => (props.onCancel ? props.onCancel() : router.push("/customer/addresses"))}>
-          Cancel
-        </Button>
-        <SubmitButton pending={form.formState.isSubmitting} pendingLabel="Saving…">
-          {props.mode === "create" ? "Save address" : "Save changes"}
-        </SubmitButton>
-      </div>
+      <FormDialogFooter pending={form.formState.isSubmitting}>
+        {props.mode === "create" ? "Save address" : "Save changes"}
+      </FormDialogFooter>
     </form>
   );
 }

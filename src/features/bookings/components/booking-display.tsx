@@ -18,7 +18,7 @@ export { formatVisitSlot } from "./visit-slot";
 
 const statusTones: Partial<Record<BookingStatus, string>> = {
   awaiting_customer_approval: "bg-urgent-soft text-urgent",
-  quote_rejected: "bg-sand text-clay",
+  quote_rejected: "bg-sand text-urgent",
   confirmed: "bg-success/10 text-success",
   work_in_progress: "bg-success/10 text-success",
   completion_requested: "bg-urgent-soft text-urgent",

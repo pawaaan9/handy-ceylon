@@ -391,7 +391,7 @@ function ActivityRow({ href, title, detail, badge }: { href: string; title: stri
           <span className="block truncate font-medium text-foreground">{title}</span>
           <span className="block text-sm text-muted-foreground">{detail}</span>
         </span>
-        <span className="shrink-0 rounded-full bg-sand px-2.5 py-0.5 text-xs font-semibold text-clay">{badge}</span>
+        <span className="shrink-0 rounded-full bg-sand px-2.5 py-0.5 text-xs font-semibold text-urgent">{badge}</span>
       </Link>
     </li>
   );

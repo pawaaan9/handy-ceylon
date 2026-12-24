@@ -5,52 +5,89 @@ import { useId, useState, useTransition } from "react";
 
 import { ActionFields, runFormAction, type ActionField } from "@/components/forms/action-form";
 import { FormAlert } from "@/components/forms/form-alert";
+import { FormDialog, FormDialogFooter, useFormDialog } from "@/components/forms/form-dialog";
 import { Button } from "@/components/ui/button";
-import { Spinner } from "@/components/ui/spinner";
 import type { ActionResult } from "@/lib/action-result";
 import { storagePaths } from "@/lib/firestore/collections";
 
 import { useUploads } from "../use-uploads";
 import { AttachButton, UploadList } from "./upload-controls";
 
-/**
- * A form with fields and files, for problems and support cases. Like
- * ActionForm, it keeps one submission key until it's accepted, so a retry
- * can't send twice; the key also names the folder its files go to.
- */
-export function EvidenceForm({
-  action,
-  uid,
-  values = {},
-  fields,
-  maxFiles,
-  openLabel,
-  submitLabel,
-  intro,
-  tone = "default",
-  doneBase,
-  photosOnly = false,
-}: {
+type EvidenceFormProps = {
   action: (values: unknown) => Promise<ActionResult<{ id: string } | undefined>>;
   uid: string;
   /** Fixed values sent with the form. */
   values?: Record<string, string>;
   fields: ActionField[];
   maxFiles: number;
-  /** Shows a button first; without it the form is always open. */
-  openLabel?: string;
   submitLabel: string;
-  intro?: React.ReactNode;
-  tone?: "default" | "outline";
   /** Where to go afterwards: the new record's id is added to it. */
   doneBase?: string;
   /** Asks for a photo instead of offering to attach files. */
   photosOnly?: boolean;
+};
+
+/**
+ * A form with fields and files, for problems and support cases. With
+ * `openLabel` it's a button that opens the form in a pop-up; without, the form
+ * is part of the page. Like ActionForm, it keeps one submission key until it's
+ * accepted, so a retry can't send twice; the key also names the folder its
+ * files go to.
+ */
+export function EvidenceForm({
+  openLabel,
+  title = openLabel,
+  intro,
+  note,
+  tone = "default",
+  ...form
+}: EvidenceFormProps & {
+  openLabel?: string;
+  /** Heading of the pop-up, when the button's own words don't say enough. */
+  title?: string;
+  intro?: React.ReactNode;
+  /** Shown under the fields. */
+  note?: React.ReactNode;
+  tone?: "default" | "outline";
 }) {
+  if (!openLabel) {
+    return (
+      <div className="space-y-4">
+        {intro ? <div className="text-sm text-muted-foreground">{intro}</div> : null}
+        <EvidenceFormBody {...form} note={note} />
+      </div>
+    );
+  }
+  return (
+    <FormDialog
+      title={title ?? openLabel}
+      description={intro}
+      trigger={
+        <Button type="button" size="lg" variant={tone}>
+          {openLabel}
+        </Button>
+      }
+    >
+      <EvidenceFormBody {...form} note={note} />
+    </FormDialog>
+  );
+}
+
+function EvidenceFormBody({
+  action,
+  uid,
+  values = {},
+  fields,
+  maxFiles,
+  submitLabel,
+  doneBase,
+  photosOnly = false,
+  note,
+}: EvidenceFormProps & { note?: React.ReactNode }) {
   const router = useRouter();
+  const dialog = useFormDialog();
   const formId = useId();
   const [pending, startTransition] = useTransition();
-  const [open, setOpen] = useState(!openLabel);
   const [submissionKey, setSubmissionKey] = useState(() => crypto.randomUUID());
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
@@ -68,28 +105,24 @@ export function EvidenceForm({
       if (!result.ok) {
         setError(result.fieldErrors?.attachments ?? result.error);
         setFieldErrors(result.fieldErrors ?? {});
-        router.refresh();
+        if (dialog) dialog.refreshOnClose();
+        else router.refresh();
         return;
       }
-      form.reset();
-      uploads.reset();
-      setSubmissionKey(crypto.randomUUID());
-      if (openLabel) setOpen(false);
+      if (dialog) {
+        dialog.close();
+      } else {
+        form.reset();
+        uploads.reset();
+        setSubmissionKey(crypto.randomUUID());
+      }
       if (doneBase && result.data?.id) router.push(`${doneBase}/${result.data.id}`);
       else router.refresh();
     });
   }
 
-  if (!open) {
-    return (
-      <Button type="button" size="lg" variant={tone} onClick={() => setOpen(true)}>
-        {openLabel}
-      </Button>
-    );
-  }
   return (
-    <form onSubmit={submit} className={openLabel ? "w-full space-y-3 rounded-lg border p-4" : "space-y-4"} noValidate>
-      {intro ? <div className="text-sm text-muted-foreground">{intro}</div> : null}
+    <form onSubmit={submit} className="space-y-4" noValidate>
       <ActionFields formId={formId} fields={fields} errors={fieldErrors} />
       <div className="space-y-2">
         <div className="flex flex-wrap items-center gap-3">
@@ -100,18 +133,11 @@ export function EvidenceForm({
         </div>
         <UploadList uploads={uploads} disabled={pending} />
       </div>
+      {note ? <p className="text-sm text-muted-foreground">{note}</p> : null}
       {error ? <FormAlert tone="error">{error}</FormAlert> : null}
-      <div className="flex flex-wrap gap-2">
-        <Button type="submit" size="lg" disabled={pending || uploads.uploading}>
-          {pending ? <Spinner data-icon="inline-start" aria-hidden="true" /> : null}
-          {submitLabel}
-        </Button>
-        {openLabel ? (
-          <Button type="button" size="lg" variant="ghost" disabled={pending} onClick={() => setOpen(false)}>
-            Close
-          </Button>
-        ) : null}
-      </div>
+      <FormDialogFooter pending={pending} disabled={uploads.uploading}>
+        {submitLabel}
+      </FormDialogFooter>
     </form>
   );
 }

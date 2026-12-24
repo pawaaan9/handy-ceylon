@@ -1,12 +1,12 @@
-import { MapPinPlus, MapPinned } from "lucide-react";
+import { MapPinned } from "lucide-react";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Suspense } from "react";
 
 import { PageHeader, PageSkeleton } from "@/components/app-shell/page-header";
 import { FormAlert } from "@/components/forms/form-alert";
-import { Button } from "@/components/ui/button";
 import { AddressCard } from "@/features/addresses/components/address-card";
+import { AddAddressDialog } from "@/features/addresses/components/address-dialog";
+import { newAddressValues } from "@/features/addresses/form-values";
 import { MAX_ADDRESSES } from "@/features/addresses/schemas";
 import { listAddresses } from "@/features/addresses/server/repository";
 import { requireRole } from "@/features/auth/server/dal";
@@ -34,14 +34,7 @@ async function AddressesPageContent({ searchParams }: PageProps<"/customer/addre
   const message = typeof status === "string" ? messages[status] : undefined;
   const atLimit = addresses.length >= MAX_ADDRESSES;
 
-  const addButton = (
-    <Button asChild size="xl" disabled={atLimit}>
-      <Link href="/customer/addresses/new" aria-disabled={atLimit}>
-        <MapPinPlus data-icon="inline-start" aria-hidden="true" />
-        Add address
-      </Link>
-    </Button>
-  );
+  const addButton = <AddAddressDialog defaultValues={newAddressValues(user, addresses.length === 0)} />;
 
   return (
     <div className="mx-auto max-w-4xl space-y-6">

@@ -76,7 +76,7 @@ export async function newCustomer(name: string): Promise<Person> {
 
 export async function newAddress(customer: Person): Promise<string> {
   const { recipientName, contactNumber, houseOrBuilding, street, city, district, directions } = addressInput();
-  const { id } = await customer.do<{ id: string }>("/customer/addresses/new", "createAddressAction", {
+  const { id } = await customer.do<{ id: string }>("/customer/addresses", "createAddressAction", {
     label: "Home", recipientName, contactNumber, houseOrBuilding, street, city, district, postalCode: "20000", directions: directions ?? "", latitude: "", longitude: "", makeDefault: true,
   });
   return id;

@@ -7,7 +7,7 @@ const tones: Record<ServiceRequestStatus, string> = {
   open: "bg-brand-soft text-primary",
   assigned: "bg-success/10 text-success",
   cancelled: "bg-muted text-muted-foreground",
-  expired: "bg-sand text-clay",
+  expired: "bg-sand text-urgent",
 };
 
 export function RequestStatusBadge({ status, className }: { status: ServiceRequestStatus; className?: string }) {
