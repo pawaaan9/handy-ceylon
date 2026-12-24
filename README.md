@@ -10,10 +10,10 @@ Firestore, Storage · Firebase Admin SDK.
 
 **Status:** foundation, landing page, authentication & user management, service catalogue, saved
 addresses, customer service requests (Phase 4), **Get Help Now** (Phase 5), **Get a Quote** —
-Technician Visit and Quote Online (Phase 6) — the **technician workspace and profiles** (Phase 7) and
-**technician discovery and booking management** (Phase 8) are complete. No payment gateway yet: every booking
-keeps a `payments` record of what's owed, settled directly between customer and technician until
-Phase 9.
+Technician Visit and Quote Online (Phase 6) — the **technician workspace and profiles** (Phase 7),
+**technician discovery and booking management** (Phase 8) and **payments and financial records** (Phase 9)
+are built. Online payment is **off by default** and real-money mode is locked: it has not been run against
+a PayHere account yet. See [Payments](#payments).
 
 ## Features
 
@@ -58,6 +58,8 @@ Phase 9.
   status history, responses, the booked visit and **updates** (notifications) for that request.
 - **Technician work queue** filters by type, category, service, district, urgency and timing.
 - **Admin oversight** of requests and jobs with search, filters, status history and every response.
+- **Payments**: an LKR breakdown before paying, PayHere hosted checkout, cash confirmed by both sides, a
+  transaction history, refund requests, and technician settlement recorded by administrators.
 - Every list is **paginated**, with empty, loading and error states.
 - **Service requests**: a multi-step form (service → address → details → photos/videos → review) for
   **Get Help Now**, **Get a Quote › Technician Visit** and **Get a Quote › Quote Online**, with draft
@@ -106,8 +108,15 @@ All variables are documented in [.env.example](.env.example).
 | `NEXT_PUBLIC_USE_FIREBASE_EMULATORS` | Browser | `true` for local emulators |
 | `FIREBASE_ADMIN_PROJECT_ID`, `FIREBASE_ADMIN_CLIENT_EMAIL`, `FIREBASE_ADMIN_PRIVATE_KEY` | **Server only** | Service account key |
 | `FIREBASE_STORAGE_BUCKET` | Server only | Optional override |
+| `PAYMENTS_MODE` | Server only | `off` (default) · `test` · `sandbox` · `live` — see [Payments](#payments) |
+| `PAYHERE_MERCHANT_ID`, `PAYHERE_MERCHANT_SECRET` | **Server only** | PayHere → Integrations → your domain |
+| `PAYHERE_APP_ID`, `PAYHERE_APP_SECRET` | **Server only** | Optional; PayHere → Settings → API Keys (refunds, status lookups) |
+| `PAYMENTS_PUBLIC_URL` | Server only | The site's public `https` address |
+| `PLATFORM_COMMISSION_PERCENT` | Server only | Handy Ceylon's commission in percent, currently `10`; required for live |
+| `PAYMENTS_MAX_ONLINE_LKR` | Server only | Largest single online payment; default `50000` |
+| `PAYMENTS_LIVE_VERIFIED_MERCHANT_ID` | Server only | Live lock; set last, after the go-live checklist |
 
-Never prefix Admin credentials with `NEXT_PUBLIC_` or commit `.env.local` / service-account JSON
+Never prefix Admin or PayHere credentials with `NEXT_PUBLIC_` or commit `.env.local` / service-account JSON
 (both are git-ignored). Admin modules import `server-only`, so client imports fail the build.
 
 ## Firebase setup (console)
@@ -131,7 +140,8 @@ Never prefix Admin credentials with `NEXT_PUBLIC_` or commit `.env.local` / serv
 8. Create the first administrator — see below.
 9. Deploying `firestore.indexes.json` creates the composite indexes the technician request list,
    technician counts, quotation comparisons and technician dashboard need (`serviceRequests`,
-   `technicians`, `quotations`, `bookings`, and a collection-group index on `offers`).
+   `technicians`, `quotations`, `bookings`, and a collection-group index on `offers`), and the ones the
+   payment pages need (`payments`, `paymentAttempts`, `paymentEvents`, `refunds`).
    Wait until they finish building in **Firestore → Indexes** before testing in production.
 10. *Recommended:* in **Google Cloud Console → Cloud Storage → your bucket → Lifecycle**, add a rule
    to delete objects with the prefix `requestMedia/` older than 7 days. This removes uploads from
@@ -175,7 +185,11 @@ sign-in shows the emulator's test account picker.
 | `serviceRequests/{id}` (+ `/private/details`, `/history/{id}`, `/offers/{technicianId}`) | Customer service requests — see below |
 | `bookings/{id}` (+ `/statusHistory/{id}`, `/reschedules/{id}`) | One technician's job for one request — see Get Help Now; requests to move the visit — see Discovery and booking management |
 | `quotations/{id}` | Itemized quotations: on-site, online and revisions (versioned, never edited once decided) |
-| `payments/{bookingId}` | What's owed per job — visit fee, repair charges, total, status; collection comes in Phase 9 |
+| `payments/{bookingId}` (+ `/ledger/{id}`) | Each job's account: what's owed, paid online and in cash, and its status; the ledger is its transaction history — see Payments |
+| `paymentAttempts/{orderId}` | One online checkout: amount, currency, status, PayHere reference, timestamps |
+| `paymentEvents/{id}` | Verified messages from PayHere, one per distinct message, with how often it arrived |
+| `refunds/{id}` | Refund requests and refunds, with who decided and why |
+| `settlements/{bookingId}` | Payout to the technician (or commission received on cash), with its reference |
 | `conversations/{requestId}_{technicianId}` (+ `/messages/{id}`) | Customer ↔ technician threads |
 | `notifications/{uid}/items/{id}` | In-app notifications for any role (`type`, `title`, `body`, `link`, `requestId`, `read`, `createdAt`) |
 
@@ -314,8 +328,8 @@ to `quote_rejected` for a revision.
 
 **Fees and payments.** Visit/inspection fees are always stored and shown apart from repair charges
 (labour + materials + additional). `payments/{bookingId}` holds `visitFeeLkr`, `repairChargesLkr`,
-`totalDueLkr` and `status` (`awaiting_completion` → `due` on completion, or `due`/`void` on
-cancellation depending on whether a visit fee is owed), updated in the same transaction as the booking.
+`totalDueLkr` and `status`, updated in the same transaction as the booking. How they are paid is under
+[Payments](#payments).
 
 **Withdrawal before arrival.** If the chosen technician withdraws before arriving, the request reopens
 and the other technicians' `not_selected` offers or unexpired quotations become selectable again.
@@ -369,6 +383,106 @@ not selected, quotation approved / revision requested / rejected / expired, job 
 customer or an admin, application decisions, suspension and reinstatement. Only the owner can read
 them or mark them read.
 
+### Payments
+
+PayHere's hosted checkout is the online provider. **Real payments are off and locked** until the
+go-live checklist below is finished.
+
+**What the customer pays, and when**
+
+| Payment | Payable | Amount |
+|---|---|---|
+| Visit / inspection fee | Once the inspection is done and a quotation has been sent | The agreed fee |
+| Final balance | When the job is completed (or cancelled with a fee due) | What's owed less everything already paid |
+
+No deposit is taken. The booking page shows the full LKR breakdown before the Pay button. Customers can
+still pay **cash**: the technician reports it, and it counts only once the customer confirms.
+
+**How an online payment is confirmed**
+
+1. The server works out the amount from the job's record. The browser's figure is only compared with
+   it; a mismatch is refused.
+2. The server creates `paymentAttempts/{orderId}` (`pending`) and signs the order. The browser posts it
+   to PayHere, where the card is entered. Card details never reach this app, and the masked card fields
+   in PayHere's callback are dropped before anything is logged or stored.
+3. PayHere calls `POST /api/payments/payhere/notify`. The server checks the signature, order, amount,
+   currency, merchant and environment, then updates the attempt, the job and the ledger in one transaction.
+4. The return page shows only the saved status. Coming back from PayHere never marks anything paid.
+
+Each distinct message is recorded once in `paymentEvents`, so repeats have no effect. If a callback goes
+missing and API keys are set, the return page asks PayHere's status API, and the answer passes the same
+checks. A wrong amount, a second charge on one order, an overpayment or a chargeback is flagged under
+**Admin → Payments → Needs attention**.
+
+| Record | Statuses |
+|---|---|
+| Job account (`payments`) | `awaiting_completion` · `due` · `paid` · `refund_due` · `void` |
+| Online payment (`paymentAttempts`) | `pending` · `successful` · `failed` · `cancelled` · `partially_refunded` · `refunded` · `charged_back` |
+| Refund (`refunds`) | `requested` · `processing` · `needs_review` · `completed` · `failed` · `rejected` |
+
+`payments/{bookingId}/ledger` is the transaction history. The app only adds entries, and Security Rules
+refuse every client write to payment data, including an administrator's.
+
+**Refunds.** Customers can ask; only administrators can issue one, with a reason, up to what was paid.
+The amount is reserved before PayHere is called, so two administrators can't refund the same money. If
+PayHere's answer is unclear, the refund waits as `needs_review` and is never retried automatically: check
+PayHere's dashboard, then record the result. Without API keys, and for payments not made by card, make the
+refund in PayHere's dashboard and record its reference. Cancelling a job never refunds by itself; money
+paid above what is still due shows as **Refund owed**.
+
+**Technician earnings.** Money collected is shown as *pending settlement*, never as earnings, until an
+administrator records the payout and its reference. The app doesn't send bank transfers. The 10% commission
+(`PLATFORM_COMMISSION_PERCENT`) applies to everything collected for the job, cash included; for cash jobs the technician owes the
+commission. PayHere's own fees are not deducted from the technician's share.
+
+**Modes** (`PAYMENTS_MODE`)
+
+| Mode | Behaviour |
+|---|---|
+| `off` | Default. Cash only. |
+| `test` | Built-in simulator for development; a production build refuses it. No PayHere account needed. |
+| `sandbox` | PayHere's sandbox, with sandbox credentials and a public `https` address. |
+| `live` | Real money. Stays disabled until every item listed at the top of **Admin → Payments** is resolved. |
+
+Test and sandbox money is labelled everywhere and never counts towards a live job. Use a separate
+Firebase project for sandbox testing all the same, so test jobs and notifications stay out of real data.
+
+#### PayHere setup (manual)
+
+Do this first on a [sandbox account](https://sandbox.payhere.lk), then again on the live account.
+
+1. **Integrations → Add Domain/App**: add the site's domain and wait for approval (up to 24 hours).
+   Copy the **Merchant ID** and that domain's **Merchant Secret**.
+2. Set `PAYMENTS_MODE=sandbox`, `PAYHERE_MERCHANT_ID`, `PAYHERE_MERCHANT_SECRET` and `PAYMENTS_PUBLIC_URL`.
+3. **Webhook:** nothing to register. The app sends its callback address,
+   `<PAYMENTS_PUBLIC_URL>/api/payments/payhere/notify`, with every order. It must be reachable from the
+   internet without a login, password page or firewall challenge. PayHere can't reach `localhost`, so use
+   a deployed preview or an https tunnel.
+4. *Refunds and status lookups:* **Settings → API Keys**, create a key for the domain with the
+   *Automated Charging API* permission, then set `PAYHERE_APP_ID` and `PAYHERE_APP_SECRET`. Live refunds
+   also need your server's IP address whitelisted by PayHere support, so the host needs a fixed outgoing IP.
+5. Restart or redeploy. **Admin → Payments** shows the mode and anything still missing.
+
+PayHere's documentation: [checkout](https://support.payhere.lk/api-&-mobile-sdk/checkout-api) ·
+[refunds](https://support.payhere.lk/api-&-mobile-sdk/refund-api) ·
+[status lookup](https://support.payhere.lk/api-&-mobile-sdk/retrieval-api) ·
+[sandbox testing](https://support.payhere.lk/sandbox-and-testing) · [plans](https://www.payhere.lk/fees/).
+
+#### Go-live checklist
+
+- [ ] PayHere has confirmed **in writing** that it accepts a marketplace that collects for technicians. Its
+      [terms](https://www.payhere.lk/legal/) prohibit "aggregation type services".
+- [ ] The live merchant account and domain are approved, and the plan allows your largest payment
+      (`PAYMENTS_MAX_ONLINE_LKR`; plans differ in their limit per payment and in API access).
+- [ ] `PLATFORM_COMMISSION_PERCENT=10` is set on the host, how soon technicians are paid is decided, and the
+      terms page states the commission, payout and refund rules.
+- [ ] Rules and indexes are deployed: `firebase deploy --only firestore:rules,firestore:indexes`.
+- [ ] On the deployed site with sandbox credentials: one successful payment, one declined, one abandoned,
+      and one full and one partial refund. Each shows the expected messages in **Admin → Payments → the job**.
+- [ ] Live credentials are in the host's secret settings, not in the repository.
+- [ ] Only then set `PAYMENTS_LIVE_VERIFIED_MERCHANT_ID` to the live merchant ID, make one small real
+      payment and refund it.
+
 ### Discovery and booking management
 
 **Routes.** Customers: `/customer/technicians` (directory), `/customer/technicians/{uid}` (profile),
@@ -398,6 +512,7 @@ reason, while the visit is booked but the technician hasn't set off: a Technicia
 `visit_scheduled`, or a Quote Online job at `confirmed`. Get Help Now jobs run on an arrival estimate
 and are cancelled instead. Only one request can be pending (`booking.pendingRescheduleId`), at most
 five per booking, and only the other party can approve or decline; the requester can withdraw.
+A time that has already passed can't be requested or approved.
 Approval moves `scheduledVisit` and the technician's calendar slot in one transaction — the new slot
 document is created with a conflict check, so two jobs can never take the same technician slot. A
 pending request closes automatically (`closed`) when the job moves on or is cancelled. Statuses:

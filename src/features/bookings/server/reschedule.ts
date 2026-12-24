@@ -9,7 +9,7 @@ import type { BookingDoc, RescheduleDoc, TechnicianCalendarDoc, TechnicianDoc } 
 import { UserFacingError } from "@/lib/errors";
 
 import { formatVisitSlot } from "../components/visit-slot";
-import { MAX_RESCHEDULE_REQUESTS, canReschedule, sameSlot } from "../reschedule";
+import { MAX_RESCHEDULE_REQUESTS, canReschedule, sameSlot, slotHasPassed } from "../reschedule";
 import type { RequestRescheduleInput, RespondRescheduleInput } from "../schemas";
 import type { RescheduleView } from "../views";
 import {
@@ -58,6 +58,7 @@ export async function requestReschedule(actor: Actor, input: RequestRescheduleIn
     if (booking.pendingRescheduleId) {
       throw new UserFacingError("There's already a request to move this visit. Reply to it or withdraw it first.");
     }
+    if (slotHasPassed(input.to)) throw new UserFacingError("That time has already passed. Choose another.", "to");
     if (sameSlot(booking.scheduledVisit, input.to)) throw new UserFacingError("That's already the visit time.", "to");
     const [earlier, techSnap, slotSnap] = await Promise.all([
       tx.get(refs.reschedules(input.bookingId)),
@@ -155,6 +156,10 @@ export async function respondToReschedule(actor: Actor, input: RespondReschedule
       return;
     }
 
+    // The request may have waited past the time it proposed.
+    if (slotHasPassed(request.to)) {
+      throw new UserFacingError("The proposed time has already passed. Decline this request and suggest another time.");
+    }
     const newSlotRef = refs.calendarSlot(booking.technicianId, request.to);
     const [newSlot, oldSlot] = await Promise.all([
       tx.get(newSlotRef),

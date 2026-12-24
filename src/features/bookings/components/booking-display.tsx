@@ -346,8 +346,8 @@ const nextSteps: Record<BookingStatus, Record<Audience, string>> = {
     technician: "Mark the job completed when finished. If the scope changes, send a revised quotation first.",
   },
   completed: {
-    customer: "The job is complete. Pay the agreed amount directly to your technician.",
-    technician: "Job complete. Collect the agreed amount from the customer.",
+    customer: "The job is complete. See Payment below for anything left to pay.",
+    technician: "Job complete. See Payment below for what the customer still owes.",
   },
   cancelled: { customer: "This job was cancelled.", technician: "This job was cancelled." },
 };

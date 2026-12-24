@@ -2,7 +2,10 @@ import "server-only";
 
 import { AggregateField, type QueryDocumentSnapshot, type Timestamp } from "firebase-admin/firestore";
 
+import { paymentEnvironment } from "@/config/payments.server";
 import { finishedBookingStatuses, bookingStatuses } from "@/features/bookings/types";
+import { amountOwed, netPaid, statusIn } from "@/features/payments/account";
+import { accountStatuses } from "@/features/payments/types";
 import { adminDb } from "@/lib/firebase/admin";
 import { collections } from "@/lib/firestore/collections";
 import type { CustomerDoc, PaymentDoc, ServiceCategoryDoc, ServiceDoc, TechnicianDoc } from "@/lib/firestore/models";
@@ -32,19 +35,29 @@ async function namesFor(collection: string, uids: string[]): Promise<Map<string,
 
 const activeBookingStatuses = bookingStatuses.filter((s) => !finishedBookingStatuses.includes(s));
 
+/**
+ * Still owed across every record with this status. Two separate sums, because
+ * one aggregation skips records missing any of its fields — and records from
+ * before online payments have no creditedLkr.
+ */
+async function outstandingLkr(status: PaymentDoc["status"]): Promise<number> {
+  const query = db().collection(collections.payments).where("status", "==", status);
+  const sum = async (field: string) =>
+    (await query.aggregate({ total: AggregateField.sum(field) }).get()).data().total ?? 0;
+  const [totalDue, credited] = await Promise.all([sum("totalDueLkr"), sum("creditedLkr")]);
+  return totalDue - credited;
+}
+
 export async function getAdminOverview() {
-  const [customers, technicians, techniciansOnline, openRequests, activeJobs, completedJobs, due] = await Promise.all([
+  const [customers, technicians, techniciansOnline, openRequests, activeJobs, completedJobs, paymentsDue, paymentsDueLkr] = await Promise.all([
     count(db().collection(collections.customers)),
     count(db().collection(collections.technicians)),
     count(db().collection(collections.technicians).where("availability", "==", "online")),
     count(db().collection(collections.serviceRequests).where("status", "==", "open")),
     count(db().collection(collections.bookings).where("status", "in", activeBookingStatuses)),
     count(db().collection(collections.bookings).where("status", "==", "completed")),
-    db()
-      .collection(collections.payments)
-      .where("status", "==", "due")
-      .aggregate({ count: AggregateField.count(), total: AggregateField.sum("totalDueLkr") })
-      .get(),
+    count(db().collection(collections.payments).where("status", "==", "due")),
+    outstandingLkr("due"),
   ]);
   return {
     customers,
@@ -53,8 +66,8 @@ export async function getAdminOverview() {
     openRequests,
     activeJobs,
     completedJobs,
-    paymentsDue: due.data().count,
-    paymentsDueLkr: due.data().total ?? 0,
+    paymentsDue,
+    paymentsDueLkr,
   };
 }
 
@@ -188,14 +201,16 @@ export async function countCustomers(actor: AdminActor): Promise<Record<Customer
 
 // ── Payments ────────────────────────────────────────────────────────────────
 
-export type AdminPaymentRow = Pick<PaymentDoc, "status" | "visitFeeLkr" | "repairChargesLkr" | "totalDueLkr"> & {
+export type AdminPaymentRow = Pick<PaymentDoc, "status" | "totalDueLkr"> & {
+  paidLkr: number;
+  balanceLkr: number;
   bookingId: string;
   customerName: string;
   technicianName: string;
   updatedAt: string | null;
 };
 
-export const paymentStatuses = ["due", "awaiting_completion", "void"] as const satisfies readonly PaymentDoc["status"][];
+export const paymentStatuses = accountStatuses;
 
 /** Payment records, most recently updated first; the status filter runs in Firestore. */
 export async function listPaymentsPage(
@@ -205,6 +220,7 @@ export async function listPaymentsPage(
   pageSize = PAGE_SIZE,
 ): Promise<Page<AdminPaymentRow>> {
   assertAdmin(actor);
+  const env = paymentEnvironment();
   const ref = db().collection(collections.payments);
   const query = (status ? ref.where("status", "==", status) : ref).orderBy("updatedAt", "desc");
   return scanPage({
@@ -219,10 +235,10 @@ export async function listPaymentsPage(
       ]);
       return payments.map((p) => ({
         bookingId: p.bookingId,
-        status: p.status,
-        visitFeeLkr: p.visitFeeLkr,
-        repairChargesLkr: p.repairChargesLkr,
-        totalDueLkr: p.totalDueLkr,
+        status: statusIn(p, env),
+        totalDueLkr: amountOwed(p),
+        paidLkr: netPaid(p, env),
+        balanceLkr: amountOwed(p) - netPaid(p, env),
         customerName: customers.get(p.customerId) ?? "Unknown customer",
         technicianName: technicians.get(p.technicianId) ?? "Unknown technician",
         updatedAt: iso(p.updatedAt),
@@ -231,20 +247,19 @@ export async function listPaymentsPage(
   });
 }
 
-/** Count and total owed per payment status, across every record (not just one page). */
+/** Count and amount still owed per payment status, across every record (not just one page). */
 export async function summarizePayments(
   actor: AdminActor,
-): Promise<Record<PaymentDoc["status"], { count: number; totalLkr: number }>> {
+): Promise<Record<PaymentDoc["status"], { count: number; outstandingLkr: number }>> {
   assertAdmin(actor);
   const ref = db().collection(collections.payments);
   const results = await Promise.all(
-    paymentStatuses.map((s) =>
-      ref.where("status", "==", s).aggregate({ count: AggregateField.count(), total: AggregateField.sum("totalDueLkr") }).get(),
-    ),
+    paymentStatuses.map(async (s) => {
+      const [n, owed] = await Promise.all([count(ref.where("status", "==", s)), outstandingLkr(s)]);
+      return [s, { count: n, outstandingLkr: owed }] as const;
+    }),
   );
-  return Object.fromEntries(
-    paymentStatuses.map((s, i) => [s, { count: results[i].data().count, totalLkr: results[i].data().total ?? 0 }]),
-  ) as Record<PaymentDoc["status"], { count: number; totalLkr: number }>;
+  return Object.fromEntries(results) as Record<PaymentDoc["status"], { count: number; outstandingLkr: number }>;
 }
 
 // ── Catalogue (including inactive entries, which the public site hides) ─────

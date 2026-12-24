@@ -2,6 +2,7 @@ import { Panel } from "@/components/app-shell/page-header";
 import { FormAlert } from "@/components/forms/form-alert";
 import { Conversation } from "@/features/messages/components/conversation";
 import { listMessages } from "@/features/messages/server/repository";
+import { PaymentPanel } from "@/features/payments/components/payment-panel";
 import { formatDateTime, formatLkr } from "@/lib/format";
 
 import { bookingModeLabels, bookingStatusLabels } from "../types";
@@ -20,12 +21,6 @@ import { ReschedulePanel } from "./reschedule-panel";
 
 const roleNames = { customer: "the customer", technician: "the technician", admin: "Handy Ceylon", system: "Handy Ceylon" };
 
-const paymentLabels = {
-  awaiting_completion: "Payable when the job is complete",
-  due: "Due now — pay your technician directly",
-  void: "Nothing to pay",
-} as const;
-
 /** The job as one party sees it: status, next steps, people, quotations, payment, messages and history. */
 export async function BookingPanel({
   booking,
@@ -41,7 +36,7 @@ export async function BookingPanel({
   const visitFeeLabel = booking.mode === "urgent" ? "Inspection fee" : "Visit fee";
 
   return (
-    <div className="space-y-5">
+    <div className="min-w-0 space-y-5">
       <Panel>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-lg font-semibold text-foreground">
@@ -116,27 +111,7 @@ export async function BookingPanel({
         </Panel>
       ) : null}
 
-      {booking.payment ? (
-        <Panel title="Payment" description="No online payment yet: the amount is settled directly with the technician.">
-          <dl className="space-y-1.5 text-sm">
-            {booking.mode !== "quote_online" ? (
-              <div className="flex justify-between text-muted-foreground">
-                <dt>{visitFeeLabel}</dt>
-                <dd className="tabular-nums">{formatLkr(booking.payment.visitFeeLkr)}</dd>
-              </div>
-            ) : null}
-            <div className="flex justify-between text-muted-foreground">
-              <dt>Repair charges</dt>
-              <dd className="tabular-nums">{formatLkr(booking.payment.repairChargesLkr)}</dd>
-            </div>
-            <div className="flex justify-between border-t pt-1.5 font-semibold text-foreground">
-              <dt>{booking.payment.status === "awaiting_completion" ? "Expected total" : "Total"}</dt>
-              <dd className="tabular-nums">{formatLkr(booking.payment.totalDueLkr)}</dd>
-            </div>
-            <p className="pt-1 text-muted-foreground">{paymentLabels[booking.payment.status]}</p>
-          </dl>
-        </Panel>
-      ) : null}
+      <PaymentPanel viewer={{ uid: viewerUid, role: audience }} bookingId={booking.id} />
 
       {booking.quotations.length > 0 ? (
         <Panel title="Quotations" description="Every version is kept, including any accepted earlier.">

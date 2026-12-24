@@ -19,8 +19,15 @@ export const collections = {
   conversations: "conversations",
   reviews: "reviews",
   notifications: "notifications",
-  /** payments/{bookingId} — amount owed per job; collection arrives in Phase 9. */
+  /** payments/{bookingId} — the job's account: what is owed, paid and refunded. */
   payments: "payments",
+  /** paymentAttempts/{orderId} — one online checkout each. */
+  paymentAttempts: "paymentAttempts",
+  /** paymentEvents/{hash} — verified provider statements, de-duplicated. */
+  paymentEvents: "paymentEvents",
+  refunds: "refunds",
+  /** settlements/{bookingId} — technician payouts recorded by an administrator. */
+  settlements: "settlements",
 } as const;
 
 /** Fixed document ids inside subcollections. */
@@ -47,6 +54,8 @@ export const subcollections = {
   technicianCalendar: "calendar",
   /** bookings/{bookingId}/reschedules/{rescheduleId} */
   reschedules: "reschedules",
+  /** payments/{bookingId}/ledger/{entryId} */
+  ledger: "ledger",
 } as const;
 
 /** Cloud Storage paths. Keep in sync with storage.rules. */

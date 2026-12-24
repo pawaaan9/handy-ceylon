@@ -20,6 +20,14 @@ import type {
 } from "@/features/requests/types";
 import type { TimeSlot } from "@/features/requests/types";
 import type {
+  AccountStatus as PaymentAccountStatus,
+  AttemptStatus,
+  LedgerType,
+  PaymentEnvironment,
+  PaymentPurpose,
+  RefundStatus,
+} from "@/features/payments/types";
+import type {
   Certification,
   Language,
   TechnicianApplicationStatus,
@@ -347,8 +355,9 @@ export type QuotationDoc = {
 };
 
 /**
- * payments/{bookingId} — the amount owed for a job, kept in step with the
- * booking by the server. No money moves yet: Phase 9 adds collection.
+ * payments/{bookingId} — the job's account, kept in step with the booking and
+ * with confirmed payments by the server. Optional fields arrived in Phase 9;
+ * older records read them as "nothing paid". All [server].
  */
 export type PaymentDoc = {
   bookingId: string;
@@ -359,17 +368,140 @@ export type PaymentDoc = {
   currency: "LKR";
   /**
    * awaiting_completion — job under way; amounts may still change with approved quotations
-   * due                 — payable: the job completed, or a cancellation left a visit fee owing
-   * void                — nothing owed (cancelled before any fee applied)
+   * due                 — the job closed and money is still owed
+   * paid                — closed and settled in full by trusted confirmation
+   * refund_due          — closed and the customer has paid more than is owed
+   * void                — closed with nothing owed
    */
-  status: "awaiting_completion" | "due" | "void";
+  status: PaymentAccountStatus;
   visitFeeLkr: Lkr; // inspection / visit fee
   repairChargesLkr: Lkr; // labour + materials + additional from the accepted quotation
   totalDueLkr: Lkr;
   basisQuotationId: string | null; // the accepted quotation the amount comes from
-  collection: null; // Phase 9: method, reference, collectedAt
+  /** Part of the total written off by refunds. */
+  waivedLkr?: Lkr;
+  /** Confirmed online money, in one environment; test and sandbox totals never count as live. */
+  online?: { environment: PaymentEnvironment; paidLkr: Lkr; refundedLkr: Lkr; chargedBackLkr: Lkr } | null;
+  /** Cash the technician reported and the customer confirmed. */
+  cashPaidLkr?: Lkr;
+  /** totalDueLkr − creditedLkr = still owed. Derived; see features/payments/account.ts. */
+  creditedLkr?: Lkr;
+  /** Cash the technician says they received, until the customer answers. */
+  pendingCash?: { id: string; amountLkr: Lkr; reportedAt: Timestamp } | null;
+  openAttemptId?: string | null; // → paymentAttempts
+  openRefundId?: string | null; // → refunds: the customer's unanswered request
   createdAt: Timestamp;
   updatedAt: Timestamp;
+};
+
+/**
+ * paymentAttempts/{orderId} — one checkout. The id is the order id sent to
+ * the provider. Marked successful only by a verified provider statement.
+ */
+export type PaymentAttemptDoc = {
+  bookingId: string;
+  requestId: string;
+  customerId: string;
+  technicianId: string;
+  title: string; // job title, for lists
+  provider: "payhere" | "test";
+  environment: PaymentEnvironment;
+  purpose: PaymentPurpose;
+  amountLkr: Lkr;
+  currency: "LKR";
+  status: AttemptStatus;
+  /** The provider says it is still processing: don't start another payment. */
+  providerPending: boolean;
+  providerPaymentId: string | null;
+  method: string | null; // VISA, MASTER, FRIMI… — never card details
+  statusMessage: string | null;
+  refundedLkr: Lkr;
+  /** Held by refunds in progress, so two refunds can't exceed the payment. */
+  refundReservedLkr: Lkr;
+  /** Something an administrator must look at (mismatch, duplicate, reversal…). */
+  needsReview: boolean;
+  reviewReason: string | null;
+  reviewNote: string | null;
+  reviewedBy: string | null;
+  lastLookupAt: Timestamp | null;
+  createdAt: Timestamp;
+  updatedAt: Timestamp;
+  completedAt: Timestamp | null;
+};
+
+/** paymentEvents/{hash} — every distinct verified provider statement and what was done with it. */
+export type PaymentEventDoc = {
+  provider: "payhere" | "test";
+  source: "webhook" | "lookup" | "simulator";
+  orderId: string;
+  bookingId: string | null;
+  providerPaymentId: string | null;
+  amount: string; // as sent by the provider
+  currency: string;
+  statusCode: string;
+  method: string | null;
+  message: string | null;
+  outcome: "applied" | "ignored" | "mismatch" | "duplicate_payment" | "unknown_order";
+  deliveries: number;
+  receivedAt: Timestamp;
+  lastReceivedAt: Timestamp;
+};
+
+/** payments/{bookingId}/ledger/{entryId} — append-only record of money moving. Never updated or deleted. */
+export type LedgerEntryDoc = {
+  type: LedgerType;
+  amountLkr: Lkr;
+  /** Effect on what the customer has paid: +payment, −refund, 0 for records only. */
+  effectLkr: Lkr;
+  environment: PaymentEnvironment | null; // null for cash
+  attemptId: string | null;
+  refundId: string | null;
+  reference: string | null; // provider payment or refund id
+  note: string | null;
+  actorId: string | null; // null for the provider
+  actorRole: UserRole | "system";
+  at: Timestamp;
+};
+
+/** refunds/{refundId} */
+export type RefundDoc = {
+  bookingId: string;
+  attemptId: string | null; // null until an administrator picks the payment
+  customerId: string;
+  technicianId: string;
+  title: string;
+  environment: PaymentEnvironment;
+  amountLkr: Lkr | null;
+  status: RefundStatus;
+  /** api: sent to the provider. manual: made in the provider's dashboard, then recorded. */
+  method: "api" | "manual" | null;
+  reason: string;
+  requestedBy: string;
+  requestedByRole: "customer" | "admin";
+  decidedBy: string | null;
+  decisionReason: string | null;
+  reference: string | null;
+  statusMessage: string | null;
+  createdAt: Timestamp;
+  updatedAt: Timestamp;
+  completedAt: Timestamp | null;
+};
+
+/** settlements/{bookingId} — the technician's share, once an administrator records paying it. */
+export type SettlementDoc = {
+  bookingId: string;
+  technicianId: string;
+  environment: PaymentEnvironment;
+  commissionBps: number;
+  collectedLkr: Lkr;
+  cashLkr: Lkr;
+  commissionLkr: Lkr;
+  technicianShareLkr: Lkr;
+  payoutLkr: Lkr; // negative: the technician paid commission on cash
+  reference: string;
+  note: string | null;
+  settledBy: string;
+  settledAt: Timestamp;
 };
 
 /**
@@ -472,6 +604,7 @@ export type NotificationDoc = {
     | "quotation_decided"
     | "booking_status"
     | "message"
+    | "payment"
     | "review_received"
     | "account";
   title: string;

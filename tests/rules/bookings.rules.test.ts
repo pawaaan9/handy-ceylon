@@ -178,6 +178,34 @@ describe("payments and conversations", () => {
     await assertFails(updateDoc(doc(as("tom", "technician").firestore(), "payments/b1"), { totalDueLkr: 9000 }));
   });
 
+  it("keeps payment records readable only by those they concern, and written only by the server", async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      const db = ctx.firestore();
+      const parties = { bookingId: "b1", customerId: "alice", technicianId: "tom" };
+      await setDoc(doc(db, "payments/b1/ledger/l1"), { type: "online_payment", amountLkr: 100 });
+      await setDoc(doc(db, "paymentAttempts/o1"), { ...parties, status: "pending" });
+      await setDoc(doc(db, "paymentEvents/e1"), { ...parties, outcome: "applied" });
+      await setDoc(doc(db, "refunds/f1"), { ...parties, status: "requested" });
+      await setDoc(doc(db, "settlements/b1"), { ...parties, payoutLkr: 90 });
+    });
+    const readers: Record<string, string[]> = {
+      "payments/b1/ledger/l1": [],
+      "paymentAttempts/o1": ["alice"],
+      "paymentEvents/e1": [],
+      "refunds/f1": ["alice"],
+      "settlements/b1": ["tom"],
+    };
+    const people = { alice: as("alice"), bob: as("bob"), tom: as("tom", "technician"), tina: as("tina", "technician"), root: as("root", "admin") };
+    for (const [path, allowed] of Object.entries(readers)) {
+      for (const [name, person] of Object.entries(people)) {
+        const read = getDoc(doc(person.firestore(), path));
+        await (name === "root" || allowed.includes(name) ? assertSucceeds(read) : assertFails(read));
+        // Not even an administrator's browser can mark something paid.
+        await assertFails(setDoc(doc(person.firestore(), path), { status: "successful" }, { merge: true }));
+      }
+    }
+  });
+
   it("keeps threads between their two participants", async () => {
     await assertSucceeds(getDoc(doc(as("alice").firestore(), "conversations/r1_tom/messages/m1")));
     await assertSucceeds(getDoc(doc(as("tom", "technician").firestore(), "conversations/r1_tom")));

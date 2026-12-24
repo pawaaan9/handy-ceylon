@@ -24,6 +24,7 @@ export const navByRole: Record<UserRole, NavItem[]> = {
     { href: "/customer/dashboard", label: "Dashboard", icon: "dashboard", section: "Home services" },
     { href: "/customer/requests", label: "Requests", icon: "requests", section: "Home services" },
     { href: "/customer/bookings", label: "Bookings", icon: "jobs", section: "Home services" },
+    { href: "/customer/payments", label: "Payments", icon: "payments", section: "Home services" },
     { href: "/customer/technicians", label: "Find technicians", icon: "technicians", section: "Home services" },
     { href: "/services", label: "Services", icon: "services", section: "Home services" },
     {
@@ -41,6 +42,7 @@ export const navByRole: Record<UserRole, NavItem[]> = {
     { href: "/technician/requests", label: "Job requests", icon: "requests", section: "Work" },
     { href: "/technician/jobs", label: "My jobs", icon: "jobs", section: "Work" },
     { href: "/technician/calendar", label: "Calendar", icon: "calendar", section: "Work" },
+    { href: "/technician/earnings", label: "Earnings", icon: "payments", section: "Work" },
     { href: "/technician/profile", label: "Profile and services", icon: "profile", section: "Account" },
     {
       href: "/technician/notifications",

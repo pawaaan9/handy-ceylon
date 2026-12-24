@@ -9,6 +9,8 @@ import {
 } from "firebase-admin/firestore";
 
 import { adminDb } from "@/lib/firebase/admin";
+import { paymentEnvironment } from "@/config/payments.server";
+import { derivedFields } from "@/features/payments/account";
 import { calendarSlotId } from "@/features/technicians/availability";
 import { collections, subcollections } from "@/lib/firestore/collections";
 import type {
@@ -257,41 +259,53 @@ export function createBooking(
     repairChargesLkr: accepted ? accepted.quotation.totalLkr - accepted.quotation.inspectionFeeLkr : 0,
     totalDueLkr: accepted ? accepted.quotation.totalLkr : params.inspectionFeeLkr,
     basisQuotationId: accepted?.quotationId ?? null,
-    collection: null,
+    waivedLkr: 0,
+    online: null,
+    cashPaidLkr: 0,
+    creditedLkr: 0,
+    pendingCash: null,
+    openAttemptId: null,
+    openRefundId: null,
     createdAt: now,
     updatedAt: now,
   } satisfies Record<keyof PaymentDoc, unknown>);
 }
 
-/** Payment record changes. `merge` keeps older bookings without a record working. */
+/**
+ * Payment record changes that follow the booking. Each takes the record read
+ * earlier in the same transaction, so what is already paid is kept and the
+ * status follows from it. Older bookings without a record keep working.
+ */
+function writeAccount(
+  tx: Transaction,
+  existing: DocumentSnapshot,
+  closed: boolean,
+  changes: Partial<Pick<PaymentDoc, "visitFeeLkr" | "repairChargesLkr" | "totalDueLkr" | "basisQuotationId">>,
+) {
+  const before = (existing.data() ?? {}) as Partial<PaymentDoc>;
+  const next = { status: "awaiting_completion" as const, visitFeeLkr: 0, totalDueLkr: 0, ...before, ...changes };
+  tx.set(
+    existing.ref,
+    { ...changes, ...derivedFields(next, paymentEnvironment(), closed), updatedAt: FieldValue.serverTimestamp() },
+    { merge: true },
+  );
+}
+
 export const paymentWrites = {
-  accepted(tx: Transaction, bookingId: string, quotationId: string, q: Pick<QuotationDoc, "totalLkr" | "inspectionFeeLkr">) {
-    tx.set(
-      refs.payment(bookingId),
-      {
-        visitFeeLkr: q.inspectionFeeLkr,
-        repairChargesLkr: q.totalLkr - q.inspectionFeeLkr,
-        totalDueLkr: q.totalLkr,
-        basisQuotationId: quotationId,
-        updatedAt: FieldValue.serverTimestamp(),
-      },
-      { merge: true },
-    );
+  accepted(tx: Transaction, payment: DocumentSnapshot, quotationId: string, q: Pick<QuotationDoc, "totalLkr" | "inspectionFeeLkr">) {
+    writeAccount(tx, payment, false, {
+      visitFeeLkr: q.inspectionFeeLkr,
+      repairChargesLkr: q.totalLkr - q.inspectionFeeLkr,
+      totalDueLkr: q.totalLkr,
+      basisQuotationId: quotationId,
+    });
   },
-  completed(tx: Transaction, bookingId: string) {
-    tx.set(refs.payment(bookingId), { status: "due", updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+  completed(tx: Transaction, payment: DocumentSnapshot) {
+    writeAccount(tx, payment, true, {});
   },
-  cancelled(tx: Transaction, bookingId: string, feeDueLkr: number) {
-    tx.set(
-      refs.payment(bookingId),
-      {
-        status: feeDueLkr > 0 ? "due" : "void",
-        repairChargesLkr: 0,
-        totalDueLkr: feeDueLkr,
-        updatedAt: FieldValue.serverTimestamp(),
-      },
-      { merge: true },
-    );
+  /** Anything paid above the fee still due becomes a refund owed. */
+  cancelled(tx: Transaction, payment: DocumentSnapshot, feeDueLkr: number) {
+    writeAccount(tx, payment, true, { repairChargesLkr: 0, totalDueLkr: feeDueLkr });
   },
 };
 

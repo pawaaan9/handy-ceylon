@@ -89,6 +89,16 @@ const answer = (bookingId: string, rescheduleId: string, decision: "approve" | "
 const slotPath = (d: number, timeSlot: string) => `technicians/tom/calendar/${day(d)}_${timeSlot}`;
 
 describe("Rescheduling a visit", () => {
+  it("won't move a visit to a time that has passed since it was asked for", async () => {
+    const { bookingId, customer, tom } = await visitBooking();
+    const { id } = await requestReschedule(customer, ask(bookingId, 4));
+    // The request sat unanswered until its day went by.
+    await adminDb().doc(`bookings/${bookingId}/reschedules/${id}`).update({ to: { date: day(-1), timeSlot: "afternoon" } });
+    await expect(respondToReschedule(tom, answer(bookingId, id, "approve"))).rejects.toThrow(/already passed/);
+    expect((await getBookingView(customer, bookingId))!.scheduledVisit).toEqual({ date: day(2), timeSlot: "morning" });
+    await respondToReschedule(tom, answer(bookingId, id, "decline", "That day has gone"));
+  });
+
   it("moves the visit and the technician's calendar when the other party approves", async () => {
     const { bookingId, customer, tom, alice, requestId } = await visitBooking();
     expect(await doc(slotPath(2, "morning"))).toMatchObject({ bookingId });

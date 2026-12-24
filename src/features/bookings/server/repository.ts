@@ -428,6 +428,7 @@ export async function runBookingStep(actor: Actor, bookingId: string, step: Book
     if (booking.status === def.to) return;
     assertBookingStep(booking, def.to, actor.role);
     if (actor.role === "technician") await assertTechnicianActive(tx, actor.uid);
+    const paymentSnap = def.to === "completed" ? await tx.get(refs.payment(bookingId)) : null;
     // Defence in depth: paid work always rests on an accepted quotation.
     if (def.to === "work_in_progress" && !booking.acceptedQuotationId) {
       throw new UserFacingError("Work can start only after the customer approves a quotation.");
@@ -436,9 +437,9 @@ export async function runBookingStep(actor: Actor, bookingId: string, step: Book
     const now = FieldValue.serverTimestamp();
     tx.update(refs.booking(bookingId), { status: def.to, [def.stamp]: now, updatedAt: now });
     tx.update(refs.request(booking.requestId), { bookingStatus: def.to, updatedAt: now });
-    if (def.to === "completed") {
+    if (paymentSnap) {
       tx.update(refs.technician(booking.technicianId), { completedJobs: FieldValue.increment(1) });
-      paymentWrites.completed(tx, bookingId);
+      paymentWrites.completed(tx, paymentSnap);
     }
     // A pending visit-time change no longer applies once the technician sets off.
     closePendingReschedule(tx, bookingId, booking, def.to);
@@ -613,7 +614,10 @@ export async function decideQuotation(customerUid: string, input: DecideQuotatio
       assertTransition(quotationTransitions, "submitted", "rejected", "customer");
       assertBookingStep(booking, "cancelled", "customer");
       const outcome = cancellationOutcome(booking.status, "customer", booking.inspectionFeeLkr);
-      const calendarEntry = await readCalendarEntry(tx, booking);
+      const [calendarEntry, payment] = await Promise.all([
+        readCalendarEntry(tx, booking),
+        tx.get(refs.payment(quotation.bookingId)),
+      ]);
       tx.update(qSnap.ref, { status: "rejected", decisionReason: input.reason, decidedAt: now });
       // writeCancellation tells the technician the job closed.
       writeCancellation(tx, {
@@ -623,6 +627,7 @@ export async function decideQuotation(customerUid: string, input: DecideQuotatio
         currentQuotation: null, // decided above
         restore: [],
         calendarEntry,
+        payment,
         actor,
         reason: `Quotation rejected: ${input.reason}`,
         outcome,
@@ -636,6 +641,7 @@ export async function decideQuotation(customerUid: string, input: DecideQuotatio
     assertTransition(quotationTransitions, "submitted", target as "accepted" | "revision_requested", "customer");
     const previousAccepted =
       approve && booking.acceptedQuotationId ? await tx.get(refs.quotation(booking.acceptedQuotationId)) : null;
+    const paymentSnap = approve ? await tx.get(refs.payment(quotation.bookingId)) : null;
 
     tx.update(qSnap.ref, {
       status: target,
@@ -659,7 +665,7 @@ export async function decideQuotation(customerUid: string, input: DecideQuotatio
       updatedAt: now,
       ...(approve ? { acceptedQuotationId: input.quotationId } : {}),
     });
-    if (approve) paymentWrites.accepted(tx, quotation.bookingId, input.quotationId, quotation);
+    if (paymentSnap) paymentWrites.accepted(tx, paymentSnap, input.quotationId, quotation);
     notify(tx, booking.technicianId, {
       type: "quotation_decided",
       title: approve
@@ -697,6 +703,8 @@ type CancellationWrite = {
   restore: DocumentSnapshot[];
   /** Pre-read calendar slot of a booked visit (see readCalendarEntry). */
   calendarEntry: DocumentSnapshot | null;
+  /** Pre-read payment record, so money already paid is kept in the new total. */
+  payment: DocumentSnapshot;
   actor: Actor;
   reason: string;
   outcome: CancellationOutcome;
@@ -724,7 +732,7 @@ function writeCancellation(tx: Transaction, c: CancellationWrite) {
     },
     updatedAt: now,
   });
-  paymentWrites.cancelled(tx, c.bookingId, outcome.inspectionFeeDue ? booking.inspectionFeeLkr : 0);
+  paymentWrites.cancelled(tx, c.payment, outcome.inspectionFeeDue ? booking.inspectionFeeLkr : 0);
   // Free the technician's booked visit slot, if this booking holds it.
   if (c.calendarEntry?.exists && c.calendarEntry.get("bookingId") === c.bookingId) tx.delete(c.calendarEntry.ref);
   closePendingReschedule(tx, c.bookingId, booking, "cancelled");
@@ -816,7 +824,7 @@ export async function cancelBooking(actor: Actor, input: CancelBookingInput): Pr
       );
     }
     const outcome = cancellationOutcome(booking.status, actor.role, booking.inspectionFeeLkr);
-    const [reqSnap, quotationSnap, restoreOffers, restoreQuotes, calendarEntry] = await Promise.all([
+    const [reqSnap, quotationSnap, restoreOffers, restoreQuotes, calendarEntry, payment] = await Promise.all([
       tx.get(refs.request(booking.requestId)),
       booking.currentQuotationId ? tx.get(refs.quotation(booking.currentQuotationId)) : Promise.resolve(null),
       outcome.reopensRequest ? tx.get(refs.offers(booking.requestId).where("status", "==", "not_selected")) : null,
@@ -824,6 +832,7 @@ export async function cancelBooking(actor: Actor, input: CancelBookingInput): Pr
         ? tx.get(refs.quotations().where("requestId", "==", booking.requestId).where("status", "==", "not_selected"))
         : null,
       readCalendarEntry(tx, booking),
+      tx.get(refs.payment(input.bookingId)),
     ]);
     writeCancellation(tx, {
       bookingId: input.bookingId,
@@ -831,6 +840,7 @@ export async function cancelBooking(actor: Actor, input: CancelBookingInput): Pr
       request: reqSnap.data() as ServiceRequestDoc | undefined,
       currentQuotation: quotationSnap,
       calendarEntry,
+      payment,
       restore: [...(restoreOffers?.docs ?? []), ...(restoreQuotes?.docs ?? [])],
       actor,
       reason: input.reason,
