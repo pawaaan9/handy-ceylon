@@ -8,11 +8,13 @@ import { FormAlert } from "@/components/forms/form-alert";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { formatLkr } from "@/lib/format";
+import { useT } from "#i18n";
 
 import { startCheckoutAction } from "../server/actions";
 
 /** Opens the provider's hosted page with the order the server built and signed. */
 export function PayButton({ bookingId, amountLkr }: { bookingId: string; amountLkr: number }) {
+  const t = useT();
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [leaving, setLeaving] = useState(false);
@@ -23,7 +25,7 @@ export function PayButton({ bookingId, amountLkr }: { bookingId: string; amountL
     startTransition(async () => {
       const result = await startCheckoutAction({ bookingId, expectedAmountLkr: amountLkr }).catch(() => ({
         ok: false as const,
-        error: "We couldn't reach Handy Ceylon. You haven't been charged. Try again.",
+        error: t("We couldn't reach Handy Ceylon. You haven't been charged. Try again."),
       }));
       if (!result.ok) {
         setError(result.error);
@@ -56,7 +58,7 @@ export function PayButton({ bookingId, amountLkr }: { bookingId: string; amountL
     <div className="space-y-3">
       <Button size="lg" onClick={pay} disabled={busy}>
         {busy ? <Spinner data-icon="inline-start" aria-hidden="true" /> : <Lock data-icon="inline-start" aria-hidden="true" />}
-        {leaving ? "Opening secure payment page…" : `Pay ${formatLkr(amountLkr)} online`}
+        {leaving ? t("Opening secure payment page…") : t("Pay {amount} online", { amount: formatLkr(amountLkr) })}
       </Button>
       {error ? <FormAlert tone="error">{error}</FormAlert> : null}
     </div>

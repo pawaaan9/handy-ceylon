@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { formatDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { useT } from "#i18n";
 
 import { useUnreadCount } from "../live";
 import { markNotificationsReadAction } from "../server/actions";
@@ -25,6 +26,7 @@ export function NotificationList({
   /** Across every page, not just this one. */
   unreadTotal: number;
 }) {
+  const t = useT();
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -35,7 +37,7 @@ export function NotificationList({
     startTransition(async () => {
       const result = await markNotificationsReadAction({ ids }).catch(() => ({
         ok: false as const,
-        error: "We couldn't reach Handy Ceylon. Try again.",
+        error: t("We couldn't reach Handy Ceylon. Try again."),
       }));
       if (!result.ok) {
         setError(result.error);
@@ -52,9 +54,9 @@ export function NotificationList({
         <span className="flex size-12 items-center justify-center rounded-md bg-brand-soft text-primary">
           <Bell className="size-6" aria-hidden="true" />
         </span>
-        <h2 className="mt-4 text-base font-semibold text-foreground">No notifications yet</h2>
+        <h2 className="mt-4 text-base font-semibold text-foreground">{t("No notifications yet")}</h2>
         <p className="mt-1 max-w-sm text-sm text-muted-foreground">
-          Updates about your requests, jobs, payments and account appear here.
+          {t("Updates about your requests, jobs, payments and account appear here.")}
         </p>
       </div>
     );
@@ -64,11 +66,11 @@ export function NotificationList({
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-muted-foreground" aria-live="polite">
-          {unread === 0 ? "All caught up." : `${formatUnread(unread)} unread`}
+          {unread === 0 ? t("All caught up.") : t("{unread} unread", { unread: formatUnread(unread) })}
         </p>
         <Button variant="outline" size="lg" disabled={pending || unread === 0} onClick={() => markRead("all")}>
           {pending ? <Spinner data-icon="inline-start" aria-hidden="true" /> : <CheckCheck data-icon="inline-start" aria-hidden="true" />}
-          Mark all as read
+          {t("Mark all as read")}
         </Button>
       </div>
       {error ? <FormAlert tone="error">{error}</FormAlert> : null}
@@ -81,12 +83,12 @@ export function NotificationList({
             />
             <div className="min-w-0 flex-1">
               <p className={cn("text-foreground", !n.read && "font-semibold")}>
-                {n.title}
-                {!n.read ? <span className="sr-only"> (unread)</span> : null}
+                {t.message(n.title)}
+                {!n.read ? <span className="sr-only">{" "}{t("(unread)")}</span> : null}
               </p>
-              {n.body ? <p className="mt-0.5 text-sm break-words text-muted-foreground">{n.body}</p> : null}
+              {n.body ? <p className="mt-0.5 text-sm break-words text-muted-foreground">{t.message(n.body)}</p> : null}
               <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
-                <time dateTime={n.createdAt}>{formatDateTime(new Date(n.createdAt))}</time>
+                <time dateTime={n.createdAt}>{formatDateTime(new Date(n.createdAt), t.locale)}</time>
                 {n.link ? (
                   <Link
                     href={n.link}
@@ -95,7 +97,7 @@ export function NotificationList({
                       if (!n.read) markRead([n.id], () => {});
                     }}
                   >
-                    Open
+                    {t("Open")}
                   </Link>
                 ) : null}
                 {!n.read ? (
@@ -105,7 +107,7 @@ export function NotificationList({
                     disabled={pending}
                     onClick={() => markRead([n.id])}
                   >
-                    Mark as read
+                    {t("Mark as read")}
                   </button>
                 ) : null}
               </div>

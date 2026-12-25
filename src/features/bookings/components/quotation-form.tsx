@@ -14,6 +14,7 @@ import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
 import { formatLkr } from "@/lib/format";
+import { useT } from "#i18n";
 
 import { computeQuotationTotals } from "../quotation";
 import {
@@ -37,10 +38,11 @@ const emptyLine: LineValue = { kind: "labour", description: "", quantity: "1", u
 
 /** Itemized labour / materials / additional lines, shared by both quotation forms. */
 function LineItemsEditor({ control, idPrefix }: { control: Control<LineItemsValues>; idPrefix: string }) {
+  const t = useT();
   const { fields, append, remove } = useFieldArray({ control, name: "lineItems" });
   return (
     <fieldset className="@container space-y-3">
-      <legend className="mb-2 text-sm font-medium text-foreground">Items</legend>
+      <legend className="mb-2 text-sm font-medium text-foreground">{t("Items")}</legend>
       {fields.map((item, index) => (
         <div key={item.id} className="grid gap-3 rounded-md border bg-background p-3 @2xl:grid-cols-[9rem_1fr_5rem_8rem_auto] @2xl:items-start">
           <Controller
@@ -48,11 +50,11 @@ function LineItemsEditor({ control, idPrefix }: { control: Control<LineItemsValu
             name={`lineItems.${index}.kind`}
             render={({ field, fieldState }) => (
               <Field data-invalid={fieldState.invalid}>
-                <FieldLabel htmlFor={`${idPrefix}-kind-${index}`} className="@2xl:sr-only">Type</FieldLabel>
+                <FieldLabel htmlFor={`${idPrefix}-kind-${index}`} className="@2xl:sr-only">{t("Type")}</FieldLabel>
                 <NativeSelect {...field} id={`${idPrefix}-kind-${index}`} aria-invalid={fieldState.invalid}>
                   {quotationLineKinds.map((k) => (
                     <option key={k} value={k}>
-                      {quotationLineKindLabels[k]}
+                      {t(quotationLineKindLabels[k])}
                     </option>
                   ))}
                 </NativeSelect>
@@ -65,8 +67,8 @@ function LineItemsEditor({ control, idPrefix }: { control: Control<LineItemsValu
             name={`lineItems.${index}.description`}
             render={({ field, fieldState }) => (
               <Field data-invalid={fieldState.invalid}>
-                <FieldLabel htmlFor={`${idPrefix}-desc-${index}`} className="@2xl:sr-only">Description</FieldLabel>
-                <Input {...field} id={`${idPrefix}-desc-${index}`} maxLength={200} placeholder="e.g. Replace P-trap" aria-invalid={fieldState.invalid} />
+                <FieldLabel htmlFor={`${idPrefix}-desc-${index}`} className="@2xl:sr-only">{t("Description")}</FieldLabel>
+                <Input {...field} id={`${idPrefix}-desc-${index}`} maxLength={200} placeholder={t("e.g. Replace P-trap")} aria-invalid={fieldState.invalid} />
                 <FieldError errors={[fieldState.error]} />
               </Field>
             )}
@@ -76,7 +78,7 @@ function LineItemsEditor({ control, idPrefix }: { control: Control<LineItemsValu
             name={`lineItems.${index}.quantity`}
             render={({ field, fieldState }) => (
               <Field data-invalid={fieldState.invalid}>
-                <FieldLabel htmlFor={`${idPrefix}-qty-${index}`} className="@2xl:sr-only">Quantity</FieldLabel>
+                <FieldLabel htmlFor={`${idPrefix}-qty-${index}`} className="@2xl:sr-only">{t("Quantity")}</FieldLabel>
                 <Input {...field} value={String(field.value ?? "")} id={`${idPrefix}-qty-${index}`} inputMode="numeric" aria-invalid={fieldState.invalid} />
                 <FieldError errors={[fieldState.error]} />
               </Field>
@@ -87,13 +89,13 @@ function LineItemsEditor({ control, idPrefix }: { control: Control<LineItemsValu
             name={`lineItems.${index}.unitPriceLkr`}
             render={({ field, fieldState }) => (
               <Field data-invalid={fieldState.invalid}>
-                <FieldLabel htmlFor={`${idPrefix}-price-${index}`} className="@2xl:sr-only">Unit price (LKR)</FieldLabel>
+                <FieldLabel htmlFor={`${idPrefix}-price-${index}`} className="@2xl:sr-only">{t("Unit price (LKR)")}</FieldLabel>
                 <Input
                   {...field}
                   value={String(field.value ?? "")}
                   id={`${idPrefix}-price-${index}`}
                   inputMode="numeric"
-                  placeholder="LKR"
+                  placeholder={t("LKR")}
                   aria-invalid={fieldState.invalid}
                 />
                 <FieldError errors={[fieldState.error]} />
@@ -106,7 +108,7 @@ function LineItemsEditor({ control, idPrefix }: { control: Control<LineItemsValu
             size="icon"
             onClick={() => remove(index)}
             disabled={fields.length === 1}
-            aria-label={`Remove item ${index + 1}`}
+            aria-label={t("Remove item {index}", { index: index + 1 })}
           >
             <Trash2 aria-hidden="true" />
           </Button>
@@ -125,7 +127,7 @@ function LineItemsEditor({ control, idPrefix }: { control: Control<LineItemsValu
         disabled={fields.length >= MAX_QUOTATION_LINES}
       >
         <Plus data-icon="inline-start" aria-hidden="true" />
-        Add item
+        {t("Add item")}
       </Button>
     </fieldset>
   );
@@ -133,12 +135,13 @@ function LineItemsEditor({ control, idPrefix }: { control: Control<LineItemsValu
 
 /** Live preview only; the server recomputes every amount from the items. */
 function TotalsPreview({ control, visitFeeLkr, visitFeeLabel }: { control: Control<LineItemsValues>; visitFeeLkr: number; visitFeeLabel: string | null }) {
+  const t = useT();
   const lines = useWatch({ control, name: "lineItems" });
   const valid = (lines ?? []).flatMap((l) => {
     const parsed = quotationLineSchema.safeParse(l);
     return parsed.success ? [parsed.data] : [];
   });
-  const t = computeQuotationTotals(valid, visitFeeLkr);
+  const totals = computeQuotationTotals(valid, visitFeeLkr);
   const row = (label: string, value: number, strong = false) => (
     <div className={strong ? "flex justify-between border-t pt-1.5 font-semibold text-foreground" : "flex justify-between text-muted-foreground"}>
       <dt>{label}</dt>
@@ -147,12 +150,12 @@ function TotalsPreview({ control, visitFeeLkr, visitFeeLabel }: { control: Contr
   );
   return (
     <dl className="ml-auto max-w-xs space-y-1 text-sm" aria-live="polite">
-      {row("Labour", t.labourLkr)}
-      {row("Materials", t.materialsLkr)}
-      {row("Additional", t.additionalLkr)}
-      {row("Repair charges", t.labourLkr + t.materialsLkr + t.additionalLkr, true)}
+      {row(t("Labour"), totals.labourLkr)}
+      {row(t("Materials"), totals.materialsLkr)}
+      {row(t("Additional"), totals.additionalLkr)}
+      {row(t("Repair charges"), totals.labourLkr + totals.materialsLkr + totals.additionalLkr, true)}
       {visitFeeLabel ? row(visitFeeLabel, visitFeeLkr) : null}
-      {row("Total", t.totalLkr, true)}
+      {row(t("Total"), totals.totalLkr, true)}
     </dl>
   );
 }
@@ -177,6 +180,7 @@ export function QuotationForm({
   /** Revising an accepted quotation: a reason is required. */
   priceChange: boolean;
 }) {
+  const t = useT();
   const router = useRouter();
   const dialog = useFormDialog();
   const [formError, setFormError] = useState<string | null>(null);
@@ -200,7 +204,7 @@ export function QuotationForm({
   async function onSubmit() {
     setFormError(null);
     if (priceChange && (form.getValues("revisionReason") ?? "").trim().length < 5) {
-      form.setError("revisionReason", { message: "Explain the change (at least 5 characters)" });
+      form.setError("revisionReason", { message: t("Explain the change (at least 5 characters)") });
       return;
     }
     const result = await submitQuotationAction(form.getValues()).catch(() => ({ ok: false as const, error: offline, fieldErrors: undefined }));
@@ -222,7 +226,7 @@ export function QuotationForm({
           name="revisionReason"
           render={({ field, fieldState }) => (
             <Field data-invalid={fieldState.invalid}>
-              <FieldLabel htmlFor="q-reason">Why is the price or scope changing?</FieldLabel>
+              <FieldLabel htmlFor="q-reason">{t("Why is the price or scope changing?")}</FieldLabel>
               <Textarea
                 {...field}
                 value={field.value ?? ""}
@@ -230,7 +234,7 @@ export function QuotationForm({
                 rows={3}
                 maxLength={500}
                 aria-invalid={fieldState.invalid}
-                placeholder="e.g. The wall behind the tiles is damp and needs treating before re-tiling."
+                placeholder={t("e.g. The wall behind the tiles is damp and needs treating before re-tiling.")}
               />
               <FieldError errors={[fieldState.error]} />
             </Field>
@@ -242,14 +246,14 @@ export function QuotationForm({
         name="inspectionFindings"
         render={({ field, fieldState }) => (
           <Field data-invalid={fieldState.invalid}>
-            <FieldLabel htmlFor="q-findings">{priceChange ? "What did you find on site?" : "What did you find?"}</FieldLabel>
+            <FieldLabel htmlFor="q-findings">{priceChange ? t("What did you find on site?") : t("What did you find?")}</FieldLabel>
             <Textarea
               {...field}
               id="q-findings"
               rows={4}
               maxLength={2000}
               aria-invalid={fieldState.invalid}
-              placeholder="The cause of the problem and what needs to be done."
+              placeholder={t("The cause of the problem and what needs to be done.")}
             />
             <FieldError errors={[fieldState.error]} />
           </Field>
@@ -265,7 +269,7 @@ export function QuotationForm({
           render={({ field, fieldState }) => (
             <Field data-invalid={fieldState.invalid}>
               <FieldLabel htmlFor="q-hours">
-                Hours <span className="font-normal text-muted-foreground">(optional)</span>
+                {t("Hours")}{" "}<span className="font-normal text-muted-foreground">{t("(optional)")}</span>
               </FieldLabel>
               <Input {...field} value={String(field.value ?? "")} id="q-hours" inputMode="numeric" aria-invalid={fieldState.invalid} />
               <FieldError errors={[fieldState.error]} />
@@ -278,34 +282,35 @@ export function QuotationForm({
           render={({ field, fieldState }) => (
             <Field data-invalid={fieldState.invalid}>
               <FieldLabel htmlFor="q-notes">
-                Notes <span className="font-normal text-muted-foreground">(optional)</span>
+                {t("Notes")}{" "}<span className="font-normal text-muted-foreground">{t("(optional)")}</span>
               </FieldLabel>
-              <Input {...field} value={field.value ?? ""} id="q-notes" maxLength={1000} placeholder="Warranty, brands, what's excluded" aria-invalid={fieldState.invalid} />
+              <Input {...field} value={field.value ?? ""} id="q-notes" maxLength={1000} placeholder={t("Warranty, brands, what's excluded")} aria-invalid={fieldState.invalid} />
               <FieldError errors={[fieldState.error]} />
             </Field>
           )}
         />
       </div>
 
-      <TotalsPreview control={lineControl} visitFeeLkr={inspectionFeeLkr} visitFeeLabel={inspectionFeeLkr > 0 ? "Visit fee (agreed)" : null} />
+      <TotalsPreview control={lineControl} visitFeeLkr={inspectionFeeLkr} visitFeeLabel={inspectionFeeLkr > 0 ? t("Visit fee (agreed)") : null} />
 
       {formError ? <FormAlert tone="error">{formError}</FormAlert> : null}
-      <FormDialogFooter pending={form.formState.isSubmitting}>{priceChange ? "Send revised quotation" : "Send quotation"}</FormDialogFooter>
+      <FormDialogFooter pending={form.formState.isSubmitting}>{priceChange ? t("Send revised quotation") : t("Send quotation")}</FormDialogFooter>
     </form>
   );
 }
 
 /** Quote Online: a remote, itemized quotation with timeline, exclusions and assumptions. */
 export function RemoteQuotationDialog({ requestId, isRevision }: { requestId: string; isRevision: boolean }) {
+  const t = useT();
   return (
     <FormDialog
       size="xl"
-      title={isRevision ? "Replace your quotation" : "Send a quotation"}
-      description={isRevision ? "This replaces the quotation you sent." : "Only the customer sees your price, never other technicians."}
+      title={isRevision ? t("Replace your quotation") : t("Send a quotation")}
+      description={isRevision ? t("This replaces the quotation you sent.") : t("Only the customer sees your price, never other technicians.")}
       trigger={
         <Button size="lg" variant={isRevision ? "outline" : "default"}>
           <PencilLine data-icon="inline-start" aria-hidden="true" />
-          {isRevision ? "Write a new version" : "Write a quotation"}
+          {isRevision ? t("Write a new version") : t("Write a quotation")}
         </Button>
       }
     >
@@ -315,6 +320,7 @@ export function RemoteQuotationDialog({ requestId, isRevision }: { requestId: st
 }
 
 function RemoteQuotationForm({ requestId, isRevision }: { requestId: string; isRevision: boolean }) {
+  const t = useT();
   const router = useRouter();
   const dialog = useFormDialog();
   const [formError, setFormError] = useState<string | null>(null);
@@ -372,7 +378,7 @@ function RemoteQuotationForm({ requestId, isRevision }: { requestId: string; isR
           name="estimatedDurationHours"
           render={({ field, fieldState }) => (
             <Field data-invalid={fieldState.invalid}>
-              <FieldLabel htmlFor="rq-hours">Estimated hours of work</FieldLabel>
+              <FieldLabel htmlFor="rq-hours">{t("Estimated hours of work")}</FieldLabel>
               <Input {...field} value={String(field.value ?? "")} id="rq-hours" inputMode="numeric" aria-invalid={fieldState.invalid} />
               <FieldError errors={[fieldState.error]} />
             </Field>
@@ -383,32 +389,32 @@ function RemoteQuotationForm({ requestId, isRevision }: { requestId: string; isR
           name="validForDays"
           render={({ field, fieldState }) => (
             <Field data-invalid={fieldState.invalid}>
-              <FieldLabel htmlFor="rq-valid">Price valid for (days)</FieldLabel>
+              <FieldLabel htmlFor="rq-valid">{t("Price valid for (days)")}</FieldLabel>
               <Input {...field} value={String(field.value ?? "")} id="rq-valid" inputMode="numeric" aria-invalid={fieldState.invalid} />
-              <FieldDescription>Up to {MAX_QUOTE_VALID_DAYS} days. The customer can&apos;t select it after that.</FieldDescription>
+              <FieldDescription>{t("Up to {MAX_QUOTE_VALID_DAYS} days. The customer can't select it after that.", { MAX_QUOTE_VALID_DAYS })}</FieldDescription>
               <FieldError errors={[fieldState.error]} />
             </Field>
           )}
         />
       </div>
-      {text("assumptions", "Assumptions", "e.g. Walls are sound plaster; furniture moved before we start", "What your price relies on. If the site differs, you'll need the customer's approval for a revised price.")}
-      {text("exclusions", "Exclusions", "e.g. Ceiling, wall repairs, disposal of old tiles", "What the price doesn't cover.")}
+      {text("assumptions", t("Assumptions"), t("e.g. Walls are sound plaster; furniture moved before we start"), t("What your price relies on. If the site differs, you'll need the customer's approval for a revised price."))}
+      {text("exclusions", t("Exclusions"), t("e.g. Ceiling, wall repairs, disposal of old tiles"), t("What the price doesn't cover."))}
       <Controller
         control={form.control}
         name="notes"
         render={({ field, fieldState }) => (
           <Field data-invalid={fieldState.invalid}>
             <FieldLabel htmlFor="rq-notes">
-              Notes <span className="font-normal text-muted-foreground">(optional)</span>
+              {t("Notes")}{" "}<span className="font-normal text-muted-foreground">{t("(optional)")}</span>
             </FieldLabel>
-            <Input {...field} value={field.value ?? ""} id="rq-notes" maxLength={1000} placeholder="Warranty, brands, earliest start" aria-invalid={fieldState.invalid} />
+            <Input {...field} value={field.value ?? ""} id="rq-notes" maxLength={1000} placeholder={t("Warranty, brands, earliest start")} aria-invalid={fieldState.invalid} />
             <FieldError errors={[fieldState.error]} />
           </Field>
         )}
       />
       <TotalsPreview control={lineControl} visitFeeLkr={0} visitFeeLabel={null} />
       {formError ? <FormAlert tone="error">{formError}</FormAlert> : null}
-      <FormDialogFooter pending={form.formState.isSubmitting}>{isRevision ? "Replace my quotation" : "Send quotation"}</FormDialogFooter>
+      <FormDialogFooter pending={form.formState.isSubmitting}>{isRevision ? t("Replace my quotation") : t("Send quotation")}</FormDialogFooter>
     </form>
   );
 }

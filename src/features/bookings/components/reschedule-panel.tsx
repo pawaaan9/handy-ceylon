@@ -16,6 +16,7 @@ import { timeSlotLabels, timeSlots } from "@/features/requests/types";
 import { addDays, colomboToday } from "@/lib/dates";
 import { formatDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { useT } from "#i18n";
 
 import { rescheduleStatusLabels } from "../reschedule";
 import { MAX_VISIT_DAYS_AHEAD } from "../schemas";
@@ -32,13 +33,14 @@ const offline: Result = { ok: false, error: "We couldn't reach Handy Ceylon. Che
  * action is re-checked on the server.
  */
 export function ReschedulePanel({ booking, audience }: { booking: BookingView; audience: "customer" | "technician" | "admin" }) {
+  const t = useT();
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState("");
   const { allowed } = booking;
   const pendingRequest = booking.reschedules.find((r) => r.status === "pending") ?? null;
-  const other = audience === "customer" ? "the technician" : "the customer";
+  const other = audience === "customer" ? t("the technician") : t("the customer");
 
   function run(action: () => Promise<Result>) {
     setError(null);
@@ -61,19 +63,19 @@ export function ReschedulePanel({ booking, audience }: { booking: BookingView; a
         <div className="rounded-md border border-urgent/30 bg-urgent-soft p-4">
           <p className="font-semibold text-foreground">
             {pendingRequest.requestedBy === audience
-              ? `You asked to move the visit — waiting for ${other}`
-              : `${pendingRequest.requestedBy === "customer" ? "The customer" : "The technician"} asked to move the visit`}
+              ? t("You asked to move the visit — waiting for {other}", { other })
+              : t("{value} asked to move the visit", { value: pendingRequest.requestedBy === "customer" ? t("The customer") : t("The technician") })}
           </p>
           <p className="mt-1 text-sm text-muted-foreground">
-            {pendingRequest.from ? `${formatVisitSlot(pendingRequest.from)} → ` : ""}
-            <span className="font-medium text-foreground">{formatVisitSlot(pendingRequest.to)}</span>
+            {pendingRequest.from ? `${formatVisitSlot(pendingRequest.from, t)} → ` : ""}
+            <span className="font-medium text-foreground">{formatVisitSlot(pendingRequest.to, t)}</span>
           </p>
           <p className="mt-1 text-sm text-muted-foreground">“{pendingRequest.reason}”</p>
 
           {allowed.respondRescheduleId ? (
             <div className="mt-4 space-y-3">
               <Field>
-                <FieldLabel htmlFor="reschedule-note">Note (optional)</FieldLabel>
+                <FieldLabel htmlFor="reschedule-note">{t("Note (optional)")}</FieldLabel>
                 <Textarea id="reschedule-note" rows={2} maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} />
               </Field>
               <div className="flex flex-wrap gap-2">
@@ -87,7 +89,7 @@ export function ReschedulePanel({ booking, audience }: { booking: BookingView; a
                   }
                 >
                   {pending ? <Spinner data-icon="inline-start" aria-hidden="true" /> : <Check data-icon="inline-start" aria-hidden="true" />}
-                  Approve new time
+                  {t("Approve new time")}
                 </Button>
                 <Button
                   size="lg"
@@ -100,7 +102,7 @@ export function ReschedulePanel({ booking, audience }: { booking: BookingView; a
                   }
                 >
                   <X data-icon="inline-start" aria-hidden="true" />
-                  Keep current time
+                  {t("Keep current time")}
                 </Button>
               </div>
             </div>
@@ -115,7 +117,7 @@ export function ReschedulePanel({ booking, audience }: { booking: BookingView; a
               onClick={() => run(() => withdrawRescheduleAction({ bookingId: booking.id, rescheduleId: pendingRequest.id }))}
             >
               {pending ? <Spinner data-icon="inline-start" aria-hidden="true" /> : <Undo2 data-icon="inline-start" aria-hidden="true" />}
-              Withdraw request
+              {t("Withdraw request")}
             </Button>
           ) : null}
         </div>
@@ -123,16 +125,16 @@ export function ReschedulePanel({ booking, audience }: { booking: BookingView; a
 
       {allowed.requestReschedule && audience !== "admin" ? (
         <FormDialog
-          title={booking.scheduledVisit ? "Ask to move the visit" : "Propose a visit time"}
+          title={booking.scheduledVisit ? t("Ask to move the visit") : t("Propose a visit time")}
           description={
             audience === "customer"
-              ? "The technician approves or keeps the current time. Until then, the current time stands."
-              : "Only times within your working hours are accepted. The customer approves or keeps the current time."
+              ? t("The technician approves or keeps the current time. Until then, the current time stands.")
+              : t("Only times within your working hours are accepted. The customer approves or keeps the current time.")
           }
           trigger={
             <Button variant="outline" size="lg">
               <CalendarClock data-icon="inline-start" aria-hidden="true" />
-              {booking.scheduledVisit ? "Ask to move the visit" : "Propose a visit time"}
+              {booking.scheduledVisit ? t("Ask to move the visit") : t("Propose a visit time")}
             </Button>
           }
         >
@@ -148,6 +150,7 @@ export function ReschedulePanel({ booking, audience }: { booking: BookingView; a
 }
 
 function RescheduleForm({ bookingId }: { bookingId: string }) {
+  const t = useT();
   const router = useRouter();
   const dialog = useFormDialog();
   const id = useId();
@@ -179,55 +182,56 @@ function RescheduleForm({ bookingId }: { bookingId: string }) {
     <form className="space-y-4" onSubmit={submit} noValidate>
       <div className="grid gap-4 sm:grid-cols-2">
         <Field data-invalid={Boolean(dateError)}>
-          <FieldLabel htmlFor={`${id}-date`}>New date</FieldLabel>
+          <FieldLabel htmlFor={`${id}-date`}>{t("New date")}</FieldLabel>
           <Input id={`${id}-date`} name="date" type="date" min={today} max={addDays(today, MAX_VISIT_DAYS_AHEAD)} aria-invalid={Boolean(dateError)} />
           {dateError ? <FieldError>{dateError}</FieldError> : null}
         </Field>
         <Field>
-          <FieldLabel htmlFor={`${id}-slot`}>Time</FieldLabel>
+          <FieldLabel htmlFor={`${id}-slot`}>{t("Time")}</FieldLabel>
           <NativeSelect id={`${id}-slot`} name="timeSlot" defaultValue="morning">
             {timeSlots.map((s) => (
               <option key={s} value={s}>
-                {timeSlotLabels[s]}
+                {t(timeSlotLabels[s])}
               </option>
             ))}
           </NativeSelect>
         </Field>
       </div>
       <Field data-invalid={Boolean(fieldErrors.reason)}>
-        <FieldLabel htmlFor={`${id}-reason`}>Why?</FieldLabel>
+        <FieldLabel htmlFor={`${id}-reason`}>{t("Why?")}</FieldLabel>
         <Textarea id={`${id}-reason`} name="reason" rows={2} maxLength={300} aria-invalid={Boolean(fieldErrors.reason)} />
         {fieldErrors.reason ? <FieldError>{fieldErrors.reason}</FieldError> : null}
       </Field>
       {error && !Object.values(fieldErrors).includes(error) ? <FormAlert tone="error">{error}</FormAlert> : null}
-      <FormDialogFooter pending={pending}>Send request</FormDialogFooter>
+      <FormDialogFooter pending={pending}>{t("Send request")}</FormDialogFooter>
     </form>
   );
 }
 
 function RescheduleHistory({ reschedules }: { reschedules: RescheduleView[] }) {
+  const t = useT();
   const past = reschedules.filter((r) => r.status !== "pending");
   if (past.length === 0) return null;
   return (
     <div>
-      <p className="text-sm font-medium text-foreground">Earlier requests</p>
+      <p className="text-sm font-medium text-foreground">{t("Earlier requests")}</p>
       <ul className="mt-2 space-y-2">
         {past.map((r) => (
           <li key={r.id} className="rounded-md border px-3 py-2 text-sm">
             <p className="text-foreground">
-              {r.requestedBy === "customer" ? "Customer" : "Technician"} asked for {formatVisitSlot(r.to)}{" "}
+              {t("{value} asked for {to} ", { value: r.requestedBy === "customer" ? t("Customer") : t("Technician"), to: formatVisitSlot(r.to, t) })}
               <span
                 className={cn(
                   "ml-1 rounded-sm px-2 py-0.5 text-xs font-semibold",
                   r.status === "approved" ? "bg-success/10 text-success" : "bg-muted text-muted-foreground",
                 )}
               >
-                {rescheduleStatusLabels[r.status]}
+                {t(rescheduleStatusLabels[r.status])}
               </span>
             </p>
             <p className="text-muted-foreground">
-              {formatDateTime(new Date(r.createdAt))} · “{r.reason}”
-              {r.responseNote ? ` · Reply: “${r.responseNote}”` : ""}
+              {formatDateTime(new Date(r.createdAt), t.locale)} · “{r.reason}”
+              {r.responseNote ? t(" · Reply: “{responseNote}”", { responseNote: r.responseNote }) : ""}
             </p>
           </li>
         ))}

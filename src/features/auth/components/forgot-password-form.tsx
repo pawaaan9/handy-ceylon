@@ -8,6 +8,7 @@ import { FormAlert } from "@/components/forms/form-alert";
 import { SubmitButton } from "@/components/forms/submit-button";
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { useT } from "#i18n";
 
 import { authErrorCode, authErrorMessage } from "../client/errors";
 import { sendPasswordResetLink } from "../client/emails";
@@ -21,6 +22,7 @@ const reportableErrors = new Set([
 ]);
 
 export function ForgotPasswordForm() {
+  const t = useT();
   const [sentTo, setSentTo] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const form = useForm<ForgotPasswordFormValues>({
@@ -48,10 +50,8 @@ export function ForgotPasswordForm() {
 
   if (sentTo) {
     return (
-      <FormAlert tone="success" title="Check your email">
-        If an account exists for <strong className="font-semibold">{sentTo}</strong>, we&apos;ve sent a
-        link to reset your password. The link expires in 1 hour. Check your spam folder if you
-        don&apos;t see it.
+      <FormAlert tone="success" title={t("Check your email")}>
+        {t.rich("If an account exists for <b>{sentTo}</b>, we've sent a link to reset your password. The link expires in 1 hour. Check your spam folder if you don't see it.", { b: (text) => <strong className="font-semibold">{text}</strong> }, { sentTo })}
       </FormAlert>
     );
   }
@@ -65,7 +65,7 @@ export function ForgotPasswordForm() {
           name="email"
           render={({ field, fieldState }) => (
             <Field data-invalid={fieldState.invalid}>
-              <FieldLabel htmlFor="email">Email address</FieldLabel>
+              <FieldLabel htmlFor="email">{t("Email address")}</FieldLabel>
               <Input
                 {...field}
                 id="email"
@@ -80,10 +80,10 @@ export function ForgotPasswordForm() {
         />
         <SubmitButton
           pending={form.formState.isSubmitting}
-          pendingLabel="Sending link…"
+          pendingLabel={t("Sending link…")}
           className="w-full"
         >
-          Send reset link
+          {t("Send reset link")}
         </SubmitButton>
       </FieldGroup>
     </form>

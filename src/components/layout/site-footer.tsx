@@ -3,6 +3,7 @@ import { Suspense } from "react";
 
 import { routes, siteConfig } from "@/config/site";
 import { getCatalogue } from "@/features/catalogue/server/queries";
+import { useT } from "#i18n";
 
 import { Container } from "./container";
 import { Logo } from "./logo";
@@ -53,14 +54,15 @@ async function ServicesColumn() {
 }
 
 function FooterColumnView({ column }: { column: FooterColumn }) {
+  const t = useT();
   return (
     <div>
-      <h2 className="text-sm font-semibold text-white">{column.title}</h2>
+      <h2 className="text-sm font-semibold text-white">{t(column.title)}</h2>
       <ul className="mt-4 space-y-3">
         {column.links.map((link) => (
           <li key={link.label}>
             <Link href={link.href} className="text-sm text-white/65 transition-colors hover:text-white">
-              {link.label}
+              {t(link.label)}
             </Link>
           </li>
         ))}
@@ -75,13 +77,14 @@ async function CopyrightYear() {
 }
 
 export function SiteFooter() {
+  const t = useT();
   return (
     <footer className="bg-navy text-navy-foreground">
-      <Container className="grid gap-10 py-16 sm:grid-cols-2 md:grid-cols-[1.4fr_repeat(4,1fr)]">
+      <Container className="grid gap-10 py-16 sm:grid-cols-2 md:grid-cols-[1.4fr_repeat(4,1fr)] md:max-lg:local:grid-cols-3">
         <div className="max-w-xs">
           <Logo inverted />
           <p className="mt-4 text-sm leading-relaxed text-white/65">
-            {siteConfig.description}
+            {t(siteConfig.description)}
           </p>
         </div>
         <Suspense fallback={<FooterColumnView column={{ title: "Services", links: [{ href: routes.services, label: "All services" }] }} />}>
@@ -94,9 +97,9 @@ export function SiteFooter() {
       <div className="border-t border-white/10">
         <Container className="flex flex-col gap-2 py-6 text-sm text-white/55 sm:flex-row sm:items-center sm:justify-between">
           <p>
-            © <CopyrightYear /> {siteConfig.name}. All rights reserved.
+            © <CopyrightYear /> {siteConfig.name}. {t("All rights reserved.")}
           </p>
-          <p>Serving homes across {siteConfig.country} · Prices in LKR</p>
+          <p>{t("Serving homes across Sri Lanka · Prices in LKR")}</p>
         </Container>
       </div>
     </footer>

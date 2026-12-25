@@ -17,6 +17,7 @@ import {
   FieldLabel,
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { useT } from "#i18n";
 
 import { authErrorMessage } from "../client/errors";
 import { sendVerification } from "../client/emails";
@@ -32,6 +33,7 @@ import { signUpAction } from "../server/actions";
 const fieldNames = ["fullName", "email", "phoneNumber", "password", "confirmPassword", "acceptTerms"] as const;
 
 export function SignUpForm({ next }: { next: string | null }) {
+  const t = useT();
   const [formError, setFormError] = useState<string | null>(null);
   const [stage, setStage] = useState<"idle" | "creating" | "signing-in" | "done">("idle");
   const form = useForm<SignUpFormValues, unknown, SignUpInput>({
@@ -79,13 +81,13 @@ export function SignUpForm({ next }: { next: string | null }) {
     } catch (error) {
       setStage("idle");
       setFormError(
-        `Your account was created, but we couldn't sign you in (${authErrorMessage(error)}). Please log in.`,
+        t("Your account was created, but we couldn't sign you in ({error}). Please log in.", { error: authErrorMessage(error) }),
       );
     }
   }
 
   const pending = stage !== "idle";
-  const pendingLabel = stage === "creating" ? "Creating account…" : "Signing you in…";
+  const pendingLabel = stage === "creating" ? t("Creating account…") : t("Signing you in…");
 
   return (
     <form onSubmit={form.handleSubmit(onSubmit)} noValidate>
@@ -97,7 +99,7 @@ export function SignUpForm({ next }: { next: string | null }) {
           name="fullName"
           render={({ field, fieldState }) => (
             <Field data-invalid={fieldState.invalid}>
-              <FieldLabel htmlFor="fullName">Full name</FieldLabel>
+              <FieldLabel htmlFor="fullName">{t("Full name")}</FieldLabel>
               <Input {...field} id="fullName" autoComplete="name" aria-invalid={fieldState.invalid} />
               <FieldError errors={[fieldState.error]} />
             </Field>
@@ -109,7 +111,7 @@ export function SignUpForm({ next }: { next: string | null }) {
           name="email"
           render={({ field, fieldState }) => (
             <Field data-invalid={fieldState.invalid}>
-              <FieldLabel htmlFor="email">Email address</FieldLabel>
+              <FieldLabel htmlFor="email">{t("Email address")}</FieldLabel>
               <Input
                 {...field}
                 id="email"
@@ -128,7 +130,7 @@ export function SignUpForm({ next }: { next: string | null }) {
           name="phoneNumber"
           render={({ field, fieldState }) => (
             <Field data-invalid={fieldState.invalid}>
-              <FieldLabel htmlFor="phoneNumber">Mobile number</FieldLabel>
+              <FieldLabel htmlFor="phoneNumber">{t("Mobile number")}</FieldLabel>
               <Input
                 {...field}
                 id="phoneNumber"
@@ -139,7 +141,7 @@ export function SignUpForm({ next }: { next: string | null }) {
                 aria-invalid={fieldState.invalid}
                 aria-describedby="phoneNumber-hint"
               />
-              <FieldDescription id="phoneNumber-hint">Sri Lankan mobile number.</FieldDescription>
+              <FieldDescription id="phoneNumber-hint">{t("Sri Lankan mobile number.")}</FieldDescription>
               <FieldError errors={[fieldState.error]} />
             </Field>
           )}
@@ -150,7 +152,7 @@ export function SignUpForm({ next }: { next: string | null }) {
           name="password"
           render={({ field, fieldState }) => (
             <Field data-invalid={fieldState.invalid}>
-              <FieldLabel htmlFor="password">Password</FieldLabel>
+              <FieldLabel htmlFor="password">{t("Password")}</FieldLabel>
               <PasswordInput
                 {...field}
                 id="password"
@@ -159,7 +161,7 @@ export function SignUpForm({ next }: { next: string | null }) {
                 aria-describedby="password-hint"
               />
               <FieldDescription id="password-hint">
-                At least 8 characters with uppercase, lowercase and a number.
+                {t("At least 8 characters with uppercase, lowercase and a number.")}
               </FieldDescription>
               <FieldError errors={[fieldState.error]} />
             </Field>
@@ -171,7 +173,7 @@ export function SignUpForm({ next }: { next: string | null }) {
           name="confirmPassword"
           render={({ field, fieldState }) => (
             <Field data-invalid={fieldState.invalid}>
-              <FieldLabel htmlFor="confirmPassword">Confirm password</FieldLabel>
+              <FieldLabel htmlFor="confirmPassword">{t("Confirm password")}</FieldLabel>
               <PasswordInput
                 {...field}
                 id="confirmPassword"
@@ -199,15 +201,7 @@ export function SignUpForm({ next }: { next: string | null }) {
                 />
                 <FieldLabel htmlFor="acceptTerms" className="leading-relaxed font-normal">
                   <span>
-                    I agree to the{" "}
-                    <Link href="/terms" target="_blank" className="font-medium text-primary hover:underline">
-                      Terms of Service
-                    </Link>{" "}
-                    and{" "}
-                    <Link href="/privacy" target="_blank" className="font-medium text-primary hover:underline">
-                      Privacy Policy
-                    </Link>
-                    .
+                    {t.rich("I agree to the <a>Terms of Service</a> and <a2>Privacy Policy</a2>.", { a: (text) => <Link href="/terms" target="_blank" className="font-medium text-primary hover:underline">{text}</Link>, a2: (text) => <Link href="/privacy" target="_blank" className="font-medium text-primary hover:underline">{text}</Link> })}
                   </span>
                 </FieldLabel>
               </div>
@@ -217,7 +211,7 @@ export function SignUpForm({ next }: { next: string | null }) {
         />
 
         <SubmitButton pending={pending} pendingLabel={pendingLabel} className="w-full">
-          Create account
+          {t("Create account")}
         </SubmitButton>
       </FieldGroup>
     </form>

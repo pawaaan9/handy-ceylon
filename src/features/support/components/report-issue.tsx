@@ -1,5 +1,6 @@
 import { EvidenceForm } from "@/features/attachments/components/evidence-form";
 import { formatDate } from "@/lib/format";
+import { useT } from "#i18n";
 
 import { openCaseAction } from "../server/actions";
 import { MAX_SUPPORT_FILES, supportCategories, supportCategoryLabels } from "../types";
@@ -17,6 +18,7 @@ export function ReportIssue({
   uid: string;
   tone?: "default" | "outline";
 } & ({ bookingId: string } | { bookings: { id: string; title: string; createdAt: string }[] })) {
+  const t = useT();
   return (
     <EvidenceForm
       action={openCaseAction}
@@ -27,32 +29,32 @@ export function ReportIssue({
           ? [
               {
                 name: "bookingId",
-                label: "Which booking?",
+                label: t("Which booking?"),
                 type: "select" as const,
-                options: about.bookings.map((b) => ({ value: b.id, label: `${b.title} (${formatDate(b.createdAt)})` })),
+                options: about.bookings.map((b) => ({ value: b.id, label: `${b.title} (${formatDate(b.createdAt, t.locale)})` })),
               },
             ]
           : []),
         {
           name: "category",
-          label: "What is it about?",
+          label: t("What is it about?"),
           type: "select",
           options: supportCategories.map((value) => ({ value, label: supportCategoryLabels[value] })),
         },
         {
           name: "description",
-          label: "What happened?",
+          label: t("What happened?"),
           type: "textarea",
           maxLength: 2000,
-          description: "Include dates, amounts and what you'd like us to do. Never include card numbers or passwords.",
+          description: t("Include dates, amounts and what you'd like us to do. Never include card numbers or passwords."),
         },
       ]}
       maxFiles={MAX_SUPPORT_FILES}
-      openLabel="Report an issue"
+      openLabel={t("Report an issue")}
       tone={tone}
-      intro="Only Handy Ceylon sees this. The technician isn't told that you wrote to us."
-      note="Reporting an issue doesn't cancel the job or start a refund by itself. We read it and reply on the case."
-      submitLabel="Send to Handy Ceylon"
+      intro={t("Only Handy Ceylon sees this. The technician isn't told that you wrote to us.")}
+      note={t("Reporting an issue doesn't cancel the job or start a refund by itself. We read it and reply on the case.")}
+      submitLabel={t("Send to Handy Ceylon")}
       doneBase="/customer/support"
     />
   );

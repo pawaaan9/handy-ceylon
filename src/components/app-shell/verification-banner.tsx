@@ -3,9 +3,11 @@ import Link from "next/link";
 
 import { Button } from "@/components/ui/button";
 import { authRoutes } from "@/features/auth/redirects";
+import { useT } from "#i18n";
 
 /** Prompt to verify (or, for mobile-only accounts, add) an email address. */
 export function VerificationBanner({ email, next }: { email: string | null; next?: string }) {
+  const t = useT();
   const href = next ? `${authRoutes.verifyEmail}?next=${encodeURIComponent(next)}` : authRoutes.verifyEmail;
   const Icon = email ? MailWarning : MailPlus;
   return (
@@ -17,19 +19,19 @@ export function VerificationBanner({ email, next }: { email: string | null; next
         <p className="text-sm text-foreground">
           {email ? (
             <>
-              <span className="font-semibold">Verify your email.</span>{" "}
-              <span className="text-muted-foreground">We sent a link to {email}.</span>
+              <span className="font-semibold">{t("Verify your email.")}</span>{" "}
+              <span className="text-muted-foreground">{t("We sent a link to {email}.", { email })}</span>
             </>
           ) : (
             <>
-              <span className="font-semibold">Add an email address.</span>{" "}
-              <span className="text-muted-foreground">Get receipts by email and unlock technician applications.</span>
+              <span className="font-semibold">{t("Add an email address.")}</span>{" "}
+              <span className="text-muted-foreground">{t("Get receipts by email and unlock technician applications.")}</span>
             </>
           )}
         </p>
       </div>
       <Button asChild variant="outline" size="lg" className="bg-background">
-        <Link href={href}>{email ? "Verify now" : "Add email"}</Link>
+        <Link href={href}>{email ? t("Verify now") : t("Add email")}</Link>
       </Button>
     </div>
   );

@@ -17,6 +17,8 @@ import { Container } from "@/components/layout/container";
 import { Button } from "@/components/ui/button";
 import { routes } from "@/config/site";
 import { getCatalogue } from "@/features/catalogue/server/queries";
+import { getT } from "@/i18n/server";
+import { useT } from "#i18n";
 
 const assurances = [
   { icon: BadgeCheck, title: "Verified technicians", text: "ID and skills reviewed" },
@@ -30,6 +32,7 @@ const assurances = [
  * on the left, a photo collage on the right and a trust bar along the bottom.
  */
 export function Hero() {
+  const t = useT();
   return (
     <section
       aria-labelledby="hero-title"
@@ -40,19 +43,19 @@ export function Hero() {
       <Container className="relative grid flex-1 items-center gap-12 py-12 sm:py-16 lg:grid-cols-[1.15fr_1fr] lg:gap-14 lg:py-8">
         <div className="min-w-0">
           <p className="inline-flex items-center gap-2 rounded-md border bg-background py-1 pr-3 pl-1 text-xs font-medium sm:text-sm text-muted-foreground">
-            <span className="shrink-0 rounded-sm bg-brand-soft px-2 py-0.5 text-xs font-semibold text-primary">Sri Lanka</span>
-            Home services, booked with confidence
+            <span className="shrink-0 rounded-sm bg-brand-soft px-2 py-0.5 text-xs font-semibold text-primary">{t("Sri Lanka")}</span>
+            {t("Home services, booked with confidence")}
           </p>
 
           <h1
             id="hero-title"
             className="mt-5 text-4xl leading-[1.12] font-semibold text-foreground sm:text-5xl lg:text-4xl xl:text-[2.6rem]"
           >
-            Reliable Home Services,{" "}
-            <span className="text-primary lg:block">Right When You Need Them.</span>
+            {t("Reliable Home Services,")}{" "}
+            <span className="text-primary lg:block">{t("Right When You Need Them.")}</span>
           </h1>
           <p className="mt-4 max-w-xl text-base leading-relaxed text-muted-foreground">
-            Find trusted technicians across Sri Lanka, get quotations, and book home repairs with confidence.
+            {t("Find trusted technicians across Sri Lanka, get quotations, and book home repairs with confidence.")}
           </p>
 
           <form
@@ -62,7 +65,7 @@ export function Hero() {
             className="mt-7 flex max-w-xl items-center gap-2 rounded-lg border bg-card p-2 focus-within:border-primary/50"
           >
             <label htmlFor="hero-search" className="sr-only">
-              What do you need help with?
+              {t("What do you need help with?")}
             </label>
             <Search className="ml-2 size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
             <input
@@ -71,11 +74,11 @@ export function Hero() {
               type="text"
               enterKeyHint="search"
               autoComplete="off"
-              placeholder="What do you need help with? e.g. leaking tap"
+              placeholder={t("What do you need help with? e.g. leaking tap")}
               className="h-11 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground"
             />
             <Button type="submit" size="lg" className="h-11 shrink-0 px-5">
-              Search
+              {t("Search")}
             </Button>
           </form>
 
@@ -87,13 +90,13 @@ export function Hero() {
             <Button asChild variant="urgent" size="xl" className="h-12 px-6">
               <Link href={routes.getHelpNow}>
                 <Zap data-icon="inline-start" aria-hidden="true" />
-                Get Help Now
+                {t("Get Help Now")}
               </Link>
             </Button>
             <Button asChild variant="outline" size="xl" className="h-12 px-6">
               <Link href={routes.getAQuote}>
                 <FileText data-icon="inline-start" aria-hidden="true" />
-                Get a Quote
+                {t("Get a Quote")}
               </Link>
             </Button>
           </div>
@@ -104,7 +107,7 @@ export function Hero() {
             <div className="relative row-span-2 overflow-hidden rounded-lg bg-muted">
               <Image
                 src={photos.electricianAtWork.src}
-                alt={photos.electricianAtWork.alt}
+                alt={t(photos.electricianAtWork.alt)}
                 fill
                 priority
                 placeholder="blur"
@@ -115,7 +118,7 @@ export function Hero() {
             <div className="relative overflow-hidden rounded-lg bg-muted">
               <Image
                 src={photos.plumberUnderSink.src}
-                alt={photos.plumberUnderSink.alt}
+                alt={t(photos.plumberUnderSink.alt)}
                 fill
                 priority
                 placeholder="blur"
@@ -126,7 +129,7 @@ export function Hero() {
             <div className="relative overflow-hidden rounded-lg bg-muted">
               <Image
                 src={photos.cleanerUpholstery.src}
-                alt={photos.cleanerUpholstery.alt}
+                alt={t(photos.cleanerUpholstery.alt)}
                 fill
                 priority
                 placeholder="blur"
@@ -141,8 +144,8 @@ export function Hero() {
               <Zap className="size-[1.1rem]" aria-hidden="true" />
             </span>
             <span className="text-sm leading-tight">
-              <span className="block font-semibold text-foreground">Technician accepted</span>
-              <span className="text-xs text-muted-foreground">On the way to your home</span>
+              <span className="block font-semibold text-foreground">{t("Technician accepted")}</span>
+              <span className="text-xs text-muted-foreground">{t("On the way to your home")}</span>
             </span>
           </div>
 
@@ -151,8 +154,8 @@ export function Hero() {
               <FileCheck2 className="size-[1.1rem]" aria-hidden="true" />
             </span>
             <span className="text-sm leading-tight">
-              <span className="block font-semibold text-foreground">Quotation ready</span>
-              <span className="text-xs text-muted-foreground">Approve before any work starts</span>
+              <span className="block font-semibold text-foreground">{t("Quotation ready")}</span>
+              <span className="text-xs text-muted-foreground">{t("Approve before any work starts")}</span>
             </span>
           </figcaption>
         </figure>
@@ -160,15 +163,15 @@ export function Hero() {
 
       <div className="relative border-t bg-background">
         <Container>
-          <ul className="grid grid-cols-2 gap-x-6 gap-y-5 py-6 lg:grid-cols-4">
+          <ul className="grid grid-cols-2 gap-x-6 gap-y-5 py-6 max-sm:[&:lang(ta)]:grid-cols-1 lg:grid-cols-4">
             {assurances.map(({ icon: Icon, title, text }) => (
               <li key={title} className="flex items-center gap-3">
                 <span className="flex size-10 shrink-0 items-center justify-center rounded-md bg-brand-soft text-primary">
                   <Icon className="size-5" aria-hidden="true" />
                 </span>
                 <span className="text-sm leading-tight">
-                  <span className="block font-semibold text-foreground">{title}</span>
-                  <span className="text-muted-foreground">{text}</span>
+                  <span className="block font-semibold text-foreground">{t(title)}</span>
+                  <span className="text-muted-foreground">{t(text)}</span>
                 </span>
               </li>
             ))}
@@ -181,18 +184,19 @@ export function Hero() {
 
 /** Quick links to the first active categories (Firestore catalogue). */
 async function PopularServices() {
+  const t = await getT();
   const result = await getCatalogue();
   if (result.status !== "ok" || result.catalogue.categories.length === 0) return null;
   return (
     <div className="mt-4 flex flex-wrap items-center gap-2">
-      <span className="mr-1 text-sm font-medium text-muted-foreground">Popular:</span>
+      <span className="mr-1 text-sm font-medium text-muted-foreground">{t("Popular:")}</span>
       {result.catalogue.categories.slice(0, 4).map((c) => (
         <Link
           key={c.id}
           href={`/services/${c.id}`}
           className="rounded-md border bg-background px-3 py-1 text-sm text-foreground transition-colors hover:border-primary/40 hover:text-primary"
         >
-          {c.name}
+          {t(c.name)}
         </Link>
       ))}
     </div>

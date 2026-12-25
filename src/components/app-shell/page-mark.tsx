@@ -1,6 +1,7 @@
 "use client";
 
-import { usePathname } from "next/navigation";
+import { usePathname } from "@/i18n/navigation";
+import { useT } from "#i18n";
 
 import { navByRole, type NavIcon, type NavItem } from "./nav-config";
 import { navIcons } from "./nav-icons";
@@ -28,8 +29,10 @@ export function PageIcon({ icon }: { icon?: NavIcon }) {
 
 /** The small label above a page's title: its menu section, or the list a detail page belongs to. */
 export function PageEyebrow({ children }: { children?: React.ReactNode }) {
+  const t = useT();
   const { item, isDetail } = useArea();
-  const text = children ?? (isDetail ? item?.label : item?.section);
+  const area = isDetail ? item?.label : item?.section;
+  const text = children ?? (area && t(area));
   if (!text) return null;
   return <p className="text-[11px] leading-4 font-semibold tracking-[0.12em] text-primary uppercase">{text}</p>;
 }

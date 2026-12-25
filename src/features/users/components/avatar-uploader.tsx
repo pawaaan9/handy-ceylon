@@ -21,6 +21,7 @@ import { useClientAuth } from "@/features/auth/components/firebase-auth-provider
 import { storagePaths } from "@/lib/firestore/collections";
 import { initials } from "@/lib/format";
 import { safeObjectName, uploadFile } from "@/lib/firebase/upload";
+import { useT } from "#i18n";
 
 import { removeProfilePhotoAction, setProfilePhotoAction } from "../server/actions";
 import { PhotoCropDialog } from "./photo-crop-dialog";
@@ -49,6 +50,7 @@ export function AvatarUploader({
   removable?: boolean;
   onChange?: (url: string | null) => void;
 }) {
+  const t = useT();
   const router = useRouter();
   const clientAuth = useClientAuth();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -85,8 +87,8 @@ export function AvatarUploader({
   function onFile(file: File | undefined) {
     if (inputRef.current) inputRef.current.value = "";
     if (!file) return;
-    if (!ACCEPT.includes(file.type)) return setError("Use a JPG, PNG or WebP image.");
-    if (file.size > MAX_MB * 1024 * 1024) return setError(`The image must be smaller than ${MAX_MB} MB.`);
+    if (!ACCEPT.includes(file.type)) return setError(t("Use a JPG, PNG or WebP image."));
+    if (file.size > MAX_MB * 1024 * 1024) return setError(t("The image must be smaller than {MAX_MB} MB.", { MAX_MB }));
     crop(file);
   }
 
@@ -111,7 +113,7 @@ export function AvatarUploader({
     startRemoving(async () => {
       const result = await removeProfilePhotoAction().catch(() => null);
       setAsking(false);
-      if (!result?.ok) return setError(result?.error ?? "The photo couldn't be removed. Please try again.");
+      if (!result?.ok) return setError(result?.error ?? t("The photo couldn't be removed. Please try again."));
       setError(null);
       setOriginal(null);
       changed(null);
@@ -149,22 +151,22 @@ export function AvatarUploader({
               aria-describedby={hintId}
             >
               <Camera data-icon="inline-start" aria-hidden="true" />
-              {preview ? "Change photo" : "Upload photo"}
+              {preview ? t("Change photo") : t("Upload photo")}
             </Button>
             {preview ? (
               <Button ref={cropRef} type="button" variant="outline" size="lg" disabled={!ready} onClick={() => crop(original)}>
-                <Crop data-icon="inline-start" aria-hidden="true" /> Crop
+                <Crop data-icon="inline-start" aria-hidden="true" />{" "}{t("Crop")}
               </Button>
             ) : null}
             {preview && removable ? (
               <Button ref={removeRef} type="button" variant="destructive" size="lg" onClick={() => setAsking(true)}>
-                <Trash2 data-icon="inline-start" aria-hidden="true" /> Remove
+                <Trash2 data-icon="inline-start" aria-hidden="true" />{" "}{t("Remove")}
               </Button>
             ) : null}
           </div>
           <p id={hintId} className="text-xs text-muted-foreground">
-            JPG, PNG or WebP, up to {MAX_MB} MB.
-            {preview && !removable ? " Customers rely on your photo, so it can be changed but not removed." : null}
+            {t("JPG, PNG or WebP, up to {MAX_MB} MB.", { MAX_MB })}
+            {preview && !removable ? ` ${t("Customers rely on your photo, so it can be changed but not removed.")}` : null}
           </p>
         </div>
       </div>
@@ -182,14 +184,14 @@ export function AvatarUploader({
         {/* The Remove button goes away with the photo, so the focus moves to the one that stays. */}
         <AlertDialogContent onCloseAutoFocus={() => (removeRef.current ?? chooseRef.current)?.focus()}>
           <AlertDialogHeader>
-            <AlertDialogTitle>Remove your photo?</AlertDialogTitle>
-            <AlertDialogDescription>Your initials will be shown instead. You can add another photo at any time.</AlertDialogDescription>
+            <AlertDialogTitle>{t("Remove your photo?")}</AlertDialogTitle>
+            <AlertDialogDescription>{t("Your initials will be shown instead. You can add another photo at any time.")}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={removing}>Keep photo</AlertDialogCancel>
+            <AlertDialogCancel disabled={removing}>{t("Keep photo")}</AlertDialogCancel>
             <Button type="button" variant="destructive" disabled={removing} aria-busy={removing} onClick={remove}>
               {removing ? <Spinner data-icon="inline-start" aria-hidden="true" /> : null}
-              Remove photo
+              {t("Remove photo")}
             </Button>
           </AlertDialogFooter>
         </AlertDialogContent>

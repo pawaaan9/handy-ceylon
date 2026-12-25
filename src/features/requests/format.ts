@@ -1,15 +1,16 @@
+import { english, type Translator } from "@/i18n/translate";
 import { formatDate } from "@/lib/format";
 
 import { timeSlotLabels, type PreferredSchedule } from "./types";
 
-export function formatSchedule(schedule: PreferredSchedule): string {
+export function formatSchedule(schedule: PreferredSchedule, t: Translator = english): string {
   switch (schedule.kind) {
     case "asap":
-      return "As soon as possible";
+      return t("As soon as possible");
     case "flexible":
-      return "Flexible — any convenient time";
+      return t("Flexible — any convenient time");
     case "scheduled":
-      return `${formatDate(`${schedule.date}T12:00:00+05:30`)}, ${timeSlotLabels[schedule.timeSlot]}`;
+      return `${formatDate(`${schedule.date}T12:00:00+05:30`, t.locale)}, ${t(timeSlotLabels[schedule.timeSlot])}`;
   }
 }
 

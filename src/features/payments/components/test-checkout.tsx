@@ -5,6 +5,7 @@ import { useState, useTransition } from "react";
 
 import { FormAlert } from "@/components/forms/form-alert";
 import { Button } from "@/components/ui/button";
+import { useT } from "#i18n";
 
 import { simulatePaymentAction } from "../server/actions";
 
@@ -16,6 +17,7 @@ const outcomes = [
 ] as const;
 
 export function TestCheckout({ orderId }: { orderId: string }) {
+  const t = useT();
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -30,13 +32,13 @@ export function TestCheckout({ orderId }: { orderId: string }) {
             disabled={pending}
             onClick={() =>
               startTransition(async () => {
-                const result = await simulatePaymentAction({ orderId, outcome: o.value }).catch(() => ({ ok: false as const, error: "Try again." }));
+                const result = await simulatePaymentAction({ orderId, outcome: o.value }).catch(() => ({ ok: false as const, error: t("Try again.") }));
                 if (result.ok) router.push(`/customer/payments/${orderId}`);
                 else setError(result.error);
               })
             }
           >
-            {o.label}
+            {t(o.label)}
           </Button>
         ))}
       </div>

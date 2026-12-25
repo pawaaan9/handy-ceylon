@@ -13,7 +13,7 @@ export async function updateCustomerProfileAction(values: unknown): Promise<Acti
     const user = await requireActionUser(["customer"]);
     const input = customerProfileSchema.parse(values);
     await updateCustomerProfile(user.uid, input);
-    revalidatePath("/customer", "layout");
+    revalidatePath("/[lang]/customer", "layout");
     return undefined;
   });
 }

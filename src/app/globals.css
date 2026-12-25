@@ -3,12 +3,27 @@
 @import "shadcn/tailwind.css";
 
 @custom-variant dark (&:is(.dark *));
+/* Pages in Sinhala or Tamil. */
+@custom-variant local (&:is(:lang(si), :lang(ta)));
+/* Wide enough for the whole header menu; the longer Sinhala and Tamil words need more room. */
+@custom-variant menu-fits {
+  @media (min-width: 73.75rem) {
+    &:not(:lang(si), :lang(ta)) {
+      @slot;
+    }
+  }
+  @media (min-width: 80rem) {
+    &:is(:lang(si), :lang(ta)) {
+      @slot;
+    }
+  }
+}
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-sora), ui-sans-serif, system-ui, sans-serif;
-  --font-heading: var(--font-sora), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-sora), var(--font-sinhala), var(--font-tamil), ui-sans-serif, system-ui, sans-serif;
+  --font-heading: var(--font-sora), var(--font-sinhala), var(--font-tamil), ui-sans-serif, system-ui, sans-serif;
 
   /* Sora runs wide, so the type scale is about one step tighter than Tailwind's default. */
   --text-xs: 0.6875rem;
@@ -241,9 +256,34 @@
 @utility anim-drift {
   animation: hc-drift 16s ease-in-out infinite;
 }
+
 @media (prefers-reduced-motion: reduce) {
   .anim-grow-x, .anim-grow-y, .anim-rise, .anim-drive, .anim-bob, .anim-drift {
     animation: none !important;
+  }
+}
+
+/* Text next to an icon in a wrapping row: beside it while its longest word fits there, below it when not. */
+@utility beside-icon {
+  flex: 1 1 min-content;
+  min-width: 0;
+}
+
+/* Sinhala and Tamil letters are taller and their words longer than English ones. */
+:is(:lang(si), :lang(ta)) {
+  letter-spacing: 0 !important;
+}
+html:is(:lang(si), :lang(ta)) {
+  body {
+    line-height: 1.65;
+    overflow-wrap: break-word;
+  }
+  /* Two lines fit inside a button's height. */
+  [data-slot="button"] {
+    max-width: 100%;
+    line-height: 1.25;
+    white-space: normal;
+    text-wrap: balance;
   }
 }
 

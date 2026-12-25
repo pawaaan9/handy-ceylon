@@ -10,6 +10,8 @@ import { ReplyForm } from "@/features/support/components/reply-form";
 import { getCase } from "@/features/support/server/repository";
 import { formatDateTime, formatLkr } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { getT } from "@/i18n/server";
+import { useT } from "#i18n";
 
 import { MAX_PROBLEM_FILES, completionPhotoKinds } from "../schemas";
 import { confirmCompletionAction, decideCompletionAction, disputeCompletionAction, withdrawCompletionAction } from "../server/actions";
@@ -36,6 +38,7 @@ export async function CompletionPanel({
   audience: "customer" | "technician" | "admin";
   viewerUid: string;
 }) {
+  const t = await getT();
   const { allowed, completions } = booking;
   if (!allowed.requestCompletion && completions.length === 0) return null;
   const disputed = booking.status === "completion_disputed";
@@ -47,28 +50,30 @@ export async function CompletionPanel({
   return (
     <>
       <Panel
-        title={disputed ? "Problem with the finished work" : "Finishing the job"}
-        description="The job is completed only when the customer confirms it, or Handy Ceylon decides."
+        title={disputed ? t("Problem with the finished work") : t("Finishing the job")}
+        description={t("The job is completed only when the customer confirms it, or Handy Ceylon decides.")}
       >
         <div className="space-y-5">
           {allowed.answerCompletionId ? (
             <div className="space-y-4 rounded-md border border-urgent/30 bg-urgent-soft p-4">
               <div>
-                <p className="font-semibold text-foreground">{disputed ? "Has the problem been sorted out?" : "Is the job finished?"}</p>
+                <p className="font-semibold text-foreground">{disputed ? t("Has the problem been sorted out?") : t("Is the job finished?")}</p>
                 <p className="mt-1 text-sm text-muted-foreground">
                   {disputed
-                    ? "The technician can put it right and ask you again. If you're happy with the work now, you can confirm it here."
-                    : `Check the work first. Confirming completes the job${price !== null ? ` at the agreed ${formatLkr(price)}` : ""} and makes anything left to pay due.`}
+                    ? t("The technician can put it right and ask you again. If you're happy with the work now, you can confirm it here.")
+                    : price !== null
+                      ? t("Check the work first. Confirming completes the job at the agreed {price} and makes anything left to pay due.", { price: formatLkr(price) })
+                      : t("Check the work first. Confirming completes the job and makes anything left to pay due.")}
                 </p>
               </div>
               <div className="flex flex-wrap gap-2">
                 <ActionForm
                   action={confirmCompletionAction}
                   values={{ bookingId: booking.id, completionId: allowed.answerCompletionId }}
-                  openLabel="Confirm it's finished"
-                  title="Is the job finished?"
-                  submitLabel="Yes, the job is finished"
-                  intro="This can't be undone. You can still ask Handy Ceylon for help with the job afterwards."
+                  openLabel={t("Confirm it's finished")}
+                  title={t("Is the job finished?")}
+                  submitLabel={t("Yes, the job is finished")}
+                  intro={t("This can't be undone. You can still ask Handy Ceylon for help with the job afterwards.")}
                 />
                 {disputed ? null : (
                   <EvidenceForm
@@ -78,17 +83,17 @@ export async function CompletionPanel({
                     fields={[
                       {
                         name: "description",
-                        label: "What isn't right?",
+                        label: t("What isn't right?"),
                         type: "textarea",
                         maxLength: 2000,
-                        placeholder: "e.g. The new tap still drips when it's fully closed.",
+                        placeholder: t("e.g. The new tap still drips when it's fully closed."),
                       },
                     ]}
                     maxFiles={MAX_PROBLEM_FILES}
-                    openLabel="Report a problem"
-                    submitLabel="Send"
+                    openLabel={t("Report a problem")}
+                    submitLabel={t("Send")}
                     tone="outline"
-                    intro="Your technician and Handy Ceylon will both see this and any photos. The job stays open and nothing more is due until it's settled."
+                    intro={t("Your technician and Handy Ceylon will both see this and any photos. The job stays open and nothing more is due until it's settled.")}
                   />
                 )}
               </div>
@@ -102,10 +107,10 @@ export async function CompletionPanel({
             <ActionForm
               action={withdrawCompletionAction}
               values={{ bookingId: booking.id, completionId: allowed.withdrawCompletionId }}
-              openLabel="I'm still working on it"
-              title="Take back the completion request"
-              submitLabel="Take the request back"
-              intro="The job goes back to work in progress. Ask again when it's finished, or send a revised quotation if the scope changed."
+              openLabel={t("I'm still working on it")}
+              title={t("Take back the completion request")}
+              submitLabel={t("Take the request back")}
+              intro={t("The job goes back to work in progress. Ask again when it's finished, or send a revised quotation if the scope changed.")}
               tone="outline"
             />
           ) : null}
@@ -118,13 +123,13 @@ export async function CompletionPanel({
                 href={audience === "admin" ? `/admin/support/${booking.disputeCaseId}` : `/customer/support/${booking.disputeCaseId}`}
                 className="font-medium text-primary hover:underline"
               >
-                {audience === "admin" ? "Open the support case" : "Follow the problem you reported"}
+                {audience === "admin" ? t("Open the support case") : t("Follow the problem you reported")}
               </Link>
             </p>
           ) : null}
 
           {completions.length > 0 ? (
-            <ol className="divide-y border-t" aria-label="Completion requests, newest first">
+            <ol className="divide-y border-t" aria-label={t("Completion requests, newest first")}>
               {completions.map((c) => (
                 <CompletionItem key={c.id} completion={c} />
               ))}
@@ -134,12 +139,12 @@ export async function CompletionPanel({
       </Panel>
 
       {dispute ? (
-        <Panel title="What the customer reported" description="The customer and Handy Ceylon see everything here.">
+        <Panel title={t("What the customer reported")} description={t("The customer and Handy Ceylon see everything here.")}>
           <div className="space-y-5">
             <CaseStatusBadge status={dispute.status} />
             <CaseTimeline events={dispute.events} />
             {dispute.allowed.reply ? (
-              <ReplyForm caseId={dispute.id} uid={viewerUid} sharedWith="the customer and Handy Ceylon" />
+              <ReplyForm caseId={dispute.id} uid={viewerUid} sharedWith={t("the customer and Handy Ceylon")} />
             ) : null}
           </div>
         </Panel>
@@ -150,54 +155,56 @@ export async function CompletionPanel({
 
 /** An administrator settles whether the job is finished. Used on the job and on its support case. */
 export function CompletionDecision({ bookingId }: { bookingId: string }) {
+  const t = useT();
   return (
     <ActionForm
       action={decideCompletionAction}
       values={{ bookingId }}
-      openLabel="Decide what happens to the job"
-      submitLabel="Save decision"
-      intro="The customer and the technician both see your explanation. No money moves: refunds and price reductions are separate decisions."
+      openLabel={t("Decide what happens to the job")}
+      submitLabel={t("Save decision")}
+      intro={t("The customer and the technician both see your explanation. No money moves: refunds and price reductions are separate decisions.")}
       fields={[
         {
           name: "outcome",
-          label: "Decision",
+          label: t("Decision"),
           type: "select",
           defaultValue: "return_to_work",
           options: [
-            { value: "return_to_work", label: "The technician carries on with the work" },
-            { value: "completed", label: "The job is finished" },
-            { value: "cancelled", label: "Cancel the job (nothing is charged)" },
+            { value: "return_to_work", label: t("The technician carries on with the work") },
+            { value: "completed", label: t("The job is finished") },
+            { value: "cancelled", label: t("Cancel the job (nothing is charged)") },
           ],
         },
-        { name: "note", label: "Explanation", type: "textarea", maxLength: 300 },
+        { name: "note", label: t("Explanation"), type: "textarea", maxLength: 300 },
       ]}
     />
   );
 }
 
 function CompletionItem({ completion: c }: { completion: CompletionView }) {
+  const t = useT();
   return (
     <li className="space-y-3 pt-4 pb-4 text-sm last:pb-0">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="font-medium text-foreground">
-          {c.number > 1 ? `Request ${c.number}` : "Completion request"}
-          <span className="font-normal text-muted-foreground"> · {formatDateTime(new Date(c.requestedAt))}</span>
+          {c.number > 1 ? t("Request {number}", { number: c.number }) : t("Completion request")}
+          <span className="font-normal text-muted-foreground"> · {formatDateTime(new Date(c.requestedAt), t.locale)}</span>
         </p>
-        <span className={cn("rounded-sm px-2.5 py-0.5 text-xs font-semibold", tones[c.status])}>{completionStatusLabels[c.status]}</span>
+        <span className={cn("rounded-sm px-2.5 py-0.5 text-xs font-semibold", tones[c.status])}>{t(completionStatusLabels[c.status])}</span>
       </div>
       <p className="break-words whitespace-pre-line text-foreground">{c.notes}</p>
-      <p className="text-muted-foreground">Agreed price at the time: {formatLkr(c.agreedTotalLkr)}</p>
+      <p className="text-muted-foreground">{t("Agreed price at the time: {agreedTotal}", { agreedTotal: formatLkr(c.agreedTotalLkr) })}</p>
       {completionPhotoKinds.map((kind) => {
         const photos = c.photos.filter((p) => p.kind === kind);
         return photos.length > 0 ? (
           <div key={kind} className="space-y-1.5">
-            <p className="font-medium text-foreground">{kind === "before" ? "Before" : "After"}</p>
-            <FileList files={photos} label={kind === "before" ? "Photos before the work" : "Photos after the work"} />
+            <p className="font-medium text-foreground">{kind === "before" ? t("Before") : t("After")}</p>
+            <FileList files={photos} label={kind === "before" ? t("Photos before the work") : t("Photos after the work")} />
           </div>
         ) : null;
       })}
       {c.decisionNote && c.decidedByRole ? (
-        <FormAlert tone="info" title={`From ${deciders[c.decidedByRole]}`}>
+        <FormAlert tone="info" title={t("From {decider}", { decider: t(deciders[c.decidedByRole]) })}>
           <p className="break-words whitespace-pre-line">{c.decisionNote}</p>
         </FormAlert>
       ) : null}

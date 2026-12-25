@@ -13,6 +13,7 @@ import { FormDialog, FormDialogFooter, useFormDialog } from "@/components/forms/
 import { Button } from "@/components/ui/button";
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { useT } from "#i18n";
 
 import {
   customerProfileSchema,
@@ -22,13 +23,14 @@ import {
 import { updateCustomerProfileAction } from "../server/actions";
 
 export function EditCustomerProfile({ defaultValues }: { defaultValues: CustomerProfileFormValues }) {
+  const t = useT();
   return (
     <FormDialog
-      title="Edit contact details"
+      title={t("Edit contact details")}
       trigger={
-        <Button type="button" variant="outline" size="lg" aria-label="Edit contact details">
+        <Button type="button" variant="outline" size="lg" aria-label={t("Edit contact details")}>
           <Pencil data-icon="inline-start" aria-hidden="true" />
-          Edit
+          {t("Edit")}
         </Button>
       }
     >
@@ -38,6 +40,7 @@ export function EditCustomerProfile({ defaultValues }: { defaultValues: Customer
 }
 
 function CustomerProfileForm({ defaultValues }: { defaultValues: CustomerProfileFormValues }) {
+  const t = useT();
   const router = useRouter();
   const dialog = useFormDialog();
   const [error, setError] = useState<string | null>(null);
@@ -58,7 +61,7 @@ function CustomerProfileForm({ defaultValues }: { defaultValues: CustomerProfile
       return;
     }
     dialog?.close();
-    toast.success("Your profile has been saved.");
+    toast.success(t("Your profile has been saved."));
     router.refresh();
   }
 
@@ -70,7 +73,7 @@ function CustomerProfileForm({ defaultValues }: { defaultValues: CustomerProfile
           name="fullName"
           render={({ field, fieldState }) => (
             <Field data-invalid={fieldState.invalid}>
-              <FieldLabel htmlFor="fullName">Full name</FieldLabel>
+              <FieldLabel htmlFor="fullName">{t("Full name")}</FieldLabel>
               <Input {...field} id="fullName" autoComplete="name" aria-invalid={fieldState.invalid} />
               <FieldError errors={[fieldState.error]} />
             </Field>
@@ -81,7 +84,7 @@ function CustomerProfileForm({ defaultValues }: { defaultValues: CustomerProfile
           name="phoneNumber"
           render={({ field, fieldState }) => (
             <Field data-invalid={fieldState.invalid}>
-              <FieldLabel htmlFor="phoneNumber">Mobile number</FieldLabel>
+              <FieldLabel htmlFor="phoneNumber">{t("Mobile number")}</FieldLabel>
               <Input
                 {...field}
                 id="phoneNumber"
@@ -95,7 +98,7 @@ function CustomerProfileForm({ defaultValues }: { defaultValues: CustomerProfile
         />
       </FieldGroup>
       {error ? <FormAlert tone="error">{error}</FormAlert> : null}
-      <FormDialogFooter pending={form.formState.isSubmitting}>Save changes</FormDialogFooter>
+      <FormDialogFooter pending={form.formState.isSubmitting}>{t("Save changes")}</FormDialogFooter>
     </form>
   );
 }

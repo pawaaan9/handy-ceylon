@@ -7,6 +7,7 @@ import { FormAlert } from "@/components/forms/form-alert";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Spinner } from "@/components/ui/spinner";
+import { useT } from "#i18n";
 
 import { centredCrop, cropSide, dragCrop, maxZoom, PHOTO_SIZE, turnCrop, zoomCrop, type Crop } from "../photo-crop";
 
@@ -86,6 +87,7 @@ export function PhotoCropDialog({
   onSave: (photo: File, onProgress: (percent: number) => void, signal: AbortSignal) => Promise<string | null>;
   onCloseAutoFocus?: (event: Event) => void;
 }) {
+  const t = useT();
   const [progress, setProgress] = useState<number | null>(null);
   const upload = useRef<AbortController | null>(null);
 
@@ -97,7 +99,7 @@ export function PhotoCropDialog({
     } catch (error) {
       if (signal.aborted) return null;
       console.error("[profile photo]", error);
-      return "The photo couldn't be saved. Check your connection and try again.";
+      return t("The photo couldn't be saved. Check your connection and try again.");
     } finally {
       setProgress(null);
     }
@@ -119,8 +121,8 @@ export function PhotoCropDialog({
         onCloseAutoFocus={onCloseAutoFocus}
       >
         <div className="space-y-0.5 border-b py-4 pr-14 pl-5 sm:pl-6">
-          <DialogTitle>Crop your photo</DialogTitle>
-          <DialogDescription>Drag to move it. Pinch or scroll to zoom.</DialogDescription>
+          <DialogTitle>{t("Crop your photo")}</DialogTitle>
+          <DialogDescription>{t("Drag to move it. Pinch or scroll to zoom.")}</DialogDescription>
         </div>
         <Cropper getPhoto={getPhoto} progress={progress} onSave={save} />
       </DialogContent>
@@ -129,6 +131,7 @@ export function PhotoCropDialog({
 }
 
 function Cropper({ getPhoto, progress, onSave }: { getPhoto: () => Promise<Blob>; progress: number | null; onSave: (photo: Photo) => Promise<string | null> }) {
+  const t = useT();
   const hintId = useId();
   const stage = useRef<HTMLDivElement>(null);
   const view = useRef<HTMLCanvasElement>(null);
@@ -146,12 +149,12 @@ function Cropper({ getPhoto, progress, onSave }: { getPhoto: () => Promise<Blob>
       .then(openPicture)
       .then(
         (picture) => left || setPhoto({ picture, crop: centredCrop(picture) }),
-        () => left || setError("This photo can't be opened. Please choose another one."),
+        () => left || setError(t("This photo can't be opened. Please choose another one.")),
       );
     return () => {
       left = true;
     };
-  }, [getPhoto]);
+  }, [getPhoto, t]);
 
   useEffect(() => {
     const pen = view.current?.getContext("2d");
@@ -223,7 +226,7 @@ function Cropper({ getPhoto, progress, onSave }: { getPhoto: () => Promise<Blob>
         <div
           ref={stage}
           role="application"
-          aria-label="Photo to crop"
+          aria-label={t("Photo to crop")}
           aria-describedby={hintId}
           tabIndex={0}
           onPointerDown={ready ? onPointerDown : undefined}
@@ -245,21 +248,21 @@ function Cropper({ getPhoto, progress, onSave }: { getPhoto: () => Promise<Blob>
             </div>
           ) : error ? null : (
             <div className="absolute inset-0 grid place-items-center text-navy-foreground">
-              <Spinner className="size-6" aria-label="Opening your photo" />
+              <Spinner className="size-6" aria-label={t("Opening your photo")} />
             </div>
           )}
         </div>
         <p id={hintId} className="sr-only">
-          Use the arrow keys to move the photo, and plus and minus to zoom.
+          {t("Use the arrow keys to move the photo, and plus and minus to zoom.")}
         </p>
 
         <div className="mx-auto flex max-w-[22rem] items-center gap-1.5">
-          <Button type="button" variant="ghost" size="icon-lg" aria-label="Zoom out" disabled={!ready || zoom <= 1} onClick={() => zoomBy(1 / 1.25)}>
+          <Button type="button" variant="ghost" size="icon-lg" aria-label={t("Zoom out")} disabled={!ready || zoom <= 1} onClick={() => zoomBy(1 / 1.25)}>
             <ZoomOut />
           </Button>
           <input
             type="range"
-            aria-label="Zoom"
+            aria-label={t("Zoom")}
             aria-valuetext={`${Math.round(zoom * 100)}%`}
             min={1}
             max={most}
@@ -270,7 +273,7 @@ function Cropper({ getPhoto, progress, onSave }: { getPhoto: () => Promise<Blob>
             className="slider min-w-0 flex-1"
             style={{ "--filled": most > 1 ? (zoom - 1) / (most - 1) : 0 } as React.CSSProperties}
           />
-          <Button type="button" variant="ghost" size="icon-lg" aria-label="Zoom in" disabled={!ready || zoom >= most} onClick={() => zoomBy(1.25)}>
+          <Button type="button" variant="ghost" size="icon-lg" aria-label={t("Zoom in")} disabled={!ready || zoom >= most} onClick={() => zoomBy(1.25)}>
             <ZoomIn />
           </Button>
           <Button
@@ -278,7 +281,7 @@ function Cropper({ getPhoto, progress, onSave }: { getPhoto: () => Promise<Blob>
             variant="outline"
             size="icon-lg"
             className="ml-1.5"
-            aria-label="Turn the photo"
+            aria-label={t("Turn the photo")}
             disabled={!ready}
             onClick={() => setPhoto((current) => current && turned(current))}
           >
@@ -291,12 +294,12 @@ function Cropper({ getPhoto, progress, onSave }: { getPhoto: () => Promise<Blob>
       <div className="flex flex-col-reverse gap-2 border-t bg-popover px-5 py-4 sm:flex-row sm:justify-end sm:px-6">
         <DialogClose asChild>
           <Button type="button" size="lg" variant="outline" disabled={progress === 100}>
-            Cancel
+            {t("Cancel")}
           </Button>
         </DialogClose>
         <Button type="button" size="lg" disabled={!ready} aria-busy={saving} onClick={save}>
           {saving ? <Spinner data-icon="inline-start" aria-hidden="true" /> : null}
-          {saving ? `Uploading ${progress}%` : "Save photo"}
+          {saving ? t("Uploading {progress}%", { progress }) : t("Save photo")}
         </Button>
       </div>
     </>

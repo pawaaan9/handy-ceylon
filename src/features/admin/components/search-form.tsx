@@ -3,6 +3,7 @@ import Link from "next/link";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { useT } from "#i18n";
 
 import { MAX_SEARCH_LENGTH } from "../filters";
 
@@ -22,6 +23,7 @@ export function SearchForm({
   name?: string;
   keep?: Record<string, string | null>;
 }) {
+  const t = useT();
   const kept = Object.entries(keep).filter((entry): entry is [string, string] => Boolean(entry[1]));
   const clear = kept.length ? `${action}?${new URLSearchParams(kept)}` : action;
   return (
@@ -34,11 +36,11 @@ export function SearchForm({
         <Input name={name} type="search" aria-label={label} defaultValue={value ?? ""} maxLength={MAX_SEARCH_LENGTH} placeholder={placeholder} className="pl-9" />
       </div>
       <Button type="submit" size="lg">
-        Search
+        {t("Search")}
       </Button>
       {value ? (
         <Link href={clear} className="text-sm font-medium text-muted-foreground hover:text-foreground hover:underline">
-          Clear search
+          {t("Clear search")}
         </Link>
       ) : null}
     </form>

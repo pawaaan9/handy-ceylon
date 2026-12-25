@@ -5,6 +5,7 @@ import { useTransition } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
+import { useT } from "#i18n";
 
 import { navigateAfterAuthChange, signOutEverywhere } from "../client/session";
 import { authRoutes } from "../redirects";
@@ -20,11 +21,12 @@ export function useSignOut() {
 }
 
 export function SignOutButton(props: React.ComponentProps<typeof Button>) {
+  const t = useT();
   const { signOut, pending } = useSignOut();
   return (
     <Button variant="outline" onClick={signOut} disabled={pending} {...props}>
       {pending ? <Spinner data-icon="inline-start" aria-hidden="true" /> : <LogOut data-icon="inline-start" aria-hidden="true" />}
-      Log out
+      {t("Log out")}
     </Button>
   );
 }

@@ -22,10 +22,23 @@ describe("public pages", () => {
     expect(page.html).not.toContain("noindex");
   });
 
+  it.each([
+    ["/si", "si-LK", /[\u0D80-\u0DFF]/],
+    ["/ta/services", "ta-LK", /[\u0B80-\u0BFF]/],
+    ["/si/login", "si-LK", /[\u0D80-\u0DFF]/],
+  ])("%s arrives in its own language", async (path, lang, letters) => {
+    const page = await open(path);
+    expect([page.status, page.sentTo, failedPartly(page.html)]).toEqual([200, null, false]);
+    expect(page.html).toContain(` lang="${lang}"`);
+    expect(/<h1[\s\S]*?<\/h1>/.exec(page.html)?.[0]).toMatch(letters);
+    expect(/<title>([^<]*)/.exec(page.html)?.[1]).toMatch(letters);
+  });
+
   it("answers 404 for anything else", async () => {
     const page = await open("/no-such-page");
     expect(page.status).toBe(404);
-    expect(page.html).toContain("Page not found");
+    // The browser draws the page itself, in the visitor's language.
+    expect(page.html).toContain('<meta name="robots" content="noindex"/>');
     expect((await open("/services/retired")).missing).toBe(true);
   });
 
@@ -33,6 +46,7 @@ describe("public pages", () => {
     const robots = (await open("/robots.txt")).html;
     for (const line of ["Allow: /technician/register", "Disallow: /admin/", "Disallow: /customer/", `Sitemap: ${publicUrl}/sitemap.xml`]) expect(robots).toContain(line);
     const sitemap = (await open("/sitemap.xml")).html;
+    for (const page of ["/services/plumbing", "/si/services/plumbing", "/ta/services/plumbing"]) expect(sitemap).toContain(`${publicUrl}${page}"`);
     expect(sitemap).toContain(`<loc>${publicUrl}/services/plumbing</loc>`);
     expect(sitemap).not.toMatch(/admin|customer|retired/);
   });

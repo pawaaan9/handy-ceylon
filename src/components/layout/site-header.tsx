@@ -6,9 +6,12 @@ import { Button } from "@/components/ui/button";
 import { routes } from "@/config/site";
 import { CategoryMedia } from "@/features/catalogue/components/category-media";
 import { getCatalogue } from "@/features/catalogue/server/queries";
+import { getT } from "@/i18n/server";
+import { useT } from "#i18n";
 
 import { HeaderAccount, HeaderAccountSkeleton } from "./header-account";
 import { HeaderFrame } from "./header-frame";
+import { LanguageMenu, LanguageRow } from "./language-menu";
 import { ServicesMenu, type HeaderLink } from "./services-menu";
 
 const links: readonly HeaderLink[] = [
@@ -52,14 +55,14 @@ const mobileLinks = [
 
 /** Category tiles for the mobile menu; renders nothing when the catalogue is empty. */
 async function MobileServices() {
-  const result = await getCatalogue();
+  const [result, t] = await Promise.all([getCatalogue(), getT()]);
   const categories =
     result.status === "ok" ? result.catalogue.categories.slice(0, 6) : [];
   if (categories.length === 0) return null;
   return (
     <section>
       <h2 className="mb-3 text-xs font-semibold tracking-wider text-white/50 uppercase">
-        Popular services
+        {t("Popular services")}
       </h2>
       <ul className="grid grid-cols-3 gap-2">
         {categories.map((category, index) => (
@@ -73,7 +76,7 @@ async function MobileServices() {
                 index={index}
                 className="size-9 rounded-lg"
               />
-              <span className="leading-tight">{category.name}</span>
+              <span className="leading-tight">{t(category.name)}</span>
             </Link>
           </li>
         ))}
@@ -83,9 +86,11 @@ async function MobileServices() {
 }
 
 function MobileMenu() {
+  const t = useT();
   return (
     <div className="flex flex-1 flex-col gap-7 px-5 pt-2 pb-6">
-      <nav aria-label="Mobile">
+      <LanguageRow />
+      <nav aria-label={t("Menu")}>
         <ul className="divide-y divide-white/10">
           {mobileLinks.map((link) => (
             <li key={link.href}>
@@ -95,9 +100,9 @@ function MobileMenu() {
               >
                 <span>
                   <span className="block text-xl font-semibold text-white">
-                    {link.label}
+                    {t(link.label)}
                   </span>
-                  <span className="text-sm text-white/55">{link.hint}</span>
+                  <span className="text-sm text-white/55">{t(link.hint)}</span>
                 </span>
                 <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-white/[0.06] text-white/70 transition-colors group-hover:bg-urgent group-hover:text-white">
                   <ArrowRight className="size-4" aria-hidden="true" />
@@ -125,19 +130,19 @@ function MobileMenu() {
           >
             <Link href={routes.getHelpNow}>
               <Zap data-icon="inline-start" aria-hidden="true" />
-              Get Help
+              {t("Get Help")}
             </Link>
           </Button>
           <Button asChild size="xl" className="h-12 rounded-md">
             <Link href={routes.getAQuote}>
               <FileText data-icon="inline-start" aria-hidden="true" />
-              Get a Quote
+              {t("Get a Quote")}
             </Link>
           </Button>
         </div>
         <p className="flex items-center justify-center gap-1.5 pt-1 text-xs text-white/50">
           <ShieldCheck className="size-3.5" aria-hidden="true" />
-          Prices agreed in LKR before work starts
+          {t("Prices agreed in LKR before work starts")}
         </p>
       </div>
     </div>
@@ -146,6 +151,7 @@ function MobileMenu() {
 
 /** Public site header: floating navy capsule with services menu and account-aware actions. */
 export function SiteHeader() {
+  const t = useT();
   return (
     <>
       <HeaderFrame
@@ -156,6 +162,7 @@ export function SiteHeader() {
         }
         actions={
           <>
+            <LanguageMenu />
             <Suspense fallback={<HeaderAccountSkeleton />}>
               <HeaderAccount />
             </Suspense>
@@ -167,23 +174,26 @@ export function SiteHeader() {
             >
               <Link href={routes.getHelpNow}>
                 <Zap data-icon="inline-start" aria-hidden="true" />
-                Get Help Now
+                {t("Get Help Now")}
               </Link>
             </Button>
           </>
         }
         mobileActions={
-          <Button
-            asChild
-            variant="urgent"
-            size="icon-lg"
-            className="rounded-lg"
-            aria-label="Get Help Now"
-          >
-            <Link href={routes.getHelpNow}>
-              <Zap aria-hidden="true" />
-            </Link>
-          </Button>
+          <>
+            <LanguageMenu className="px-2 max-[350px]:hidden" />
+            <Button
+              asChild
+              variant="urgent"
+              size="icon-lg"
+              className="rounded-lg"
+              aria-label={t("Get Help Now")}
+            >
+              <Link href={routes.getHelpNow}>
+                <Zap aria-hidden="true" />
+              </Link>
+            </Button>
+          </>
         }
         mobileMenu={<MobileMenu />}
       />

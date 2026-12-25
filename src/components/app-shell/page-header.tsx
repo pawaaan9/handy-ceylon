@@ -1,5 +1,6 @@
 import { HeaderSkyline } from "@/components/illustrations/ceylon-scene";
 import { cn } from "@/lib/utils";
+import { useT } from "#i18n";
 
 import type { NavIcon } from "./nav-config";
 import { PageEyebrow, PageIcon } from "./page-mark";
@@ -52,8 +53,9 @@ export function PageHeader({
 }
 
 export function PageSkeleton() {
+  const t = useT();
   return (
-    <div role="status" aria-label="Loading" className="space-y-6">
+    <div role="status" aria-label={t("Loading")} className="space-y-6">
       <div className="h-24 animate-pulse rounded-lg bg-muted" />
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="h-40 animate-pulse rounded-lg bg-muted" />
@@ -64,12 +66,15 @@ export function PageSkeleton() {
 }
 
 export function Panel({
+  id,
   title,
   description,
   action,
   children,
   className,
 }: {
+  /** For links that jump to it. */
+  id?: string;
   title?: string;
   description?: React.ReactNode;
   /** A button beside the title, e.g. "Edit". */
@@ -78,7 +83,7 @@ export function Panel({
   className?: string;
 }) {
   return (
-    <section className={`rounded-lg border bg-card p-4 sm:p-5 ${className ?? ""}`}>
+    <section id={id} className={`rounded-lg border bg-card p-4 sm:p-5 ${id ? "scroll-mt-20 " : ""}${className ?? ""}`}>
       {title || description ? (
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0 flex-1 basis-56">

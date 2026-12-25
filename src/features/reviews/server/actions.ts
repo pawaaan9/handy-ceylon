@@ -12,9 +12,9 @@ import { editReview, submitReview } from "./repository";
 /* Only a customer can write or change a review. Technicians can report one, and administrators can moderate it. */
 
 function refresh() {
-  revalidatePath("/customer", "layout");
-  revalidatePath("/technician", "layout");
-  revalidatePath("/admin", "layout");
+  revalidatePath("/[lang]/customer", "layout");
+  revalidatePath("/[lang]/technician", "layout");
+  revalidatePath("/[lang]/admin", "layout");
 }
 
 export async function submitReviewAction(values: unknown): Promise<ActionResult> {

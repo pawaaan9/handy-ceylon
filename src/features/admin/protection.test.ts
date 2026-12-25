@@ -11,7 +11,7 @@ const files = (dir: string, wanted: RegExp) =>
 
 describe("admin area", () => {
   it("checks the role on every page", () => {
-    const pages = files("src/app/(app)/admin", /page\.tsx$/);
+    const pages = files("src/app/[lang]/(app)/admin", /page\.tsx$/);
     expect(pages.length).toBeGreaterThan(20);
     for (const { name, text } of pages) expect(text, name).toContain('requireRole(["admin"]');
   });

@@ -13,6 +13,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { AttachButton, UploadList } from "@/features/attachments/components/upload-controls";
 import { useUploads } from "@/features/attachments/use-uploads";
 import { storagePaths } from "@/lib/firestore/collections";
+import { useT } from "#i18n";
 
 import { MAX_COMPLETION_PHOTOS, type CompletionPhotoKind } from "../schemas";
 import { requestCompletionAction } from "../server/actions";
@@ -21,15 +22,16 @@ const PER_KIND = MAX_COMPLETION_PHOTOS / 2;
 
 /** The technician asks the customer to confirm the work, with notes and optional before and after photos. */
 export function CompletionDialog(props: { bookingId: string; uid: string; again: boolean }) {
+  const t = useT();
   return (
     <FormDialog
       size="lg"
-      title="Ask the customer to confirm"
-      description="They check the work and confirm it's finished, or tell you what isn't right."
+      title={t("Ask the customer to confirm")}
+      description={t("They check the work and confirm it's finished, or tell you what isn't right.")}
       trigger={
         <Button size="lg">
           <CheckCircle2 data-icon="inline-start" aria-hidden="true" />
-          {props.again ? "I've put it right" : "I've finished the work"}
+          {props.again ? t("I've put it right") : t("I've finished the work")}
         </Button>
       }
     >
@@ -39,6 +41,7 @@ export function CompletionDialog(props: { bookingId: string; uid: string; again:
 }
 
 function CompletionForm({ bookingId, uid, again }: { bookingId: string; uid: string; again: boolean }) {
+  const t = useT();
   const router = useRouter();
   const dialog = useFormDialog();
   const fieldId = useId();
@@ -78,7 +81,7 @@ function CompletionForm({ bookingId, uid, again }: { bookingId: string; uid: str
   return (
     <form onSubmit={submit} className="space-y-4" noValidate>
       <Field data-invalid={Boolean(notesError)}>
-        <FieldLabel htmlFor={fieldId}>{again ? "What did you put right?" : "What did you do?"}</FieldLabel>
+        <FieldLabel htmlFor={fieldId}>{again ? t("What did you put right?") : t("What did you do?")}</FieldLabel>
         <Textarea
           id={fieldId}
           rows={4}
@@ -86,29 +89,29 @@ function CompletionForm({ bookingId, uid, again }: { bookingId: string; uid: str
           value={notes}
           onChange={(e) => setNotes(e.target.value)}
           aria-invalid={Boolean(notesError)}
-          placeholder="e.g. Replaced the cracked elbow joint and resealed both taps. Tested for 15 minutes with no leaks."
+          placeholder={t("e.g. Replaced the cracked elbow joint and resealed both taps. Tested for 15 minutes with no leaks.")}
         />
         {notesError ? <FieldError>{notesError}</FieldError> : null}
       </Field>
       <div className="grid gap-4 sm:grid-cols-2">
         {(
           [
-            ["Before", before],
-            ["After", after],
+            [t("Before"), before],
+            [t("After"), after],
           ] as const
         ).map(([label, uploads]) => (
           <div key={label} className="space-y-2">
             <p className="text-sm font-medium text-foreground">
-              {label} <span className="font-normal text-muted-foreground">(optional, up to {PER_KIND})</span>
+              {t(label)} <span className="font-normal text-muted-foreground">{t("(optional, up to {PER_KIND})", { PER_KIND })}</span>
             </p>
-            <AttachButton uploads={uploads} photosOnly disabled={pending}>{`Add ${label.toLowerCase()} photos`}</AttachButton>
-            <UploadList uploads={uploads} disabled={pending} label={`${label} photos to send`} />
+            <AttachButton uploads={uploads} photosOnly disabled={pending}>{t("Add {label} photos", { label: t(label).toLowerCase() })}</AttachButton>
+            <UploadList uploads={uploads} disabled={pending} label={t("{label} photos to send", { label: t(label) })} />
           </div>
         ))}
       </div>
       {error ? <FormAlert tone="error">{error}</FormAlert> : null}
       <FormDialogFooter pending={pending} disabled={before.uploading || after.uploading}>
-        Ask the customer to confirm
+        {t("Ask the customer to confirm")}
       </FormDialogFooter>
     </form>
   );

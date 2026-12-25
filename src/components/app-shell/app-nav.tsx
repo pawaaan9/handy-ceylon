@@ -1,11 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname } from "@/i18n/navigation";
 
 import { useUnreadCount } from "@/features/notifications/live";
 import { formatUnread } from "@/features/notifications/types";
 import { cn } from "@/lib/utils";
+import { useT } from "#i18n";
 
 import type { NavBadge, NavItem } from "./nav-config";
 import { navIcons } from "./nav-icons";
@@ -22,6 +23,7 @@ export function AppNav({
   badges?: Partial<Record<NavBadge, number>>;
   onNavigate?: () => void;
 }) {
+  const t = useT();
   const pathname = usePathname();
   const unread = useUnreadCount(badges?.unreadNotifications ?? 0);
   if (items.length === 0) return null;
@@ -33,7 +35,7 @@ export function AppNav({
   }, []);
 
   return (
-    <nav aria-label="Account" className="space-y-5">
+    <nav aria-label={t("Account")} className="space-y-5">
       {groups.map((group, g) => (
         <div key={group.section ?? g}>
           {group.section ? (
@@ -43,7 +45,7 @@ export function AppNav({
                 tone === "dark" ? "text-white/65" : "text-muted-foreground",
               )}
             >
-              {group.section}
+              {t(group.section)}
             </p>
           ) : null}
           <ul className="space-y-1">
@@ -68,11 +70,11 @@ export function AppNav({
                     )}
                   >
                     {navIcons[item.icon]({ className: cn("size-4 shrink-0", active && tone === "dark" && "text-urgent") })}
-                    <span className="flex-1">{item.label}</span>
+                    <span className="flex-1">{t(item.label)}</span>
                     {count ? (
                       <span className="rounded-sm bg-urgent px-1.5 py-0.5 text-xs leading-4 font-semibold text-urgent-foreground tabular-nums">
                         {formatUnread(count)}
-                        <span className="sr-only">{item.badge === "unreadNotifications" ? " unread" : " waiting"}</span>
+                        <span className="sr-only">{item.badge === "unreadNotifications" ? t(" unread") : t(" waiting")}</span>
                       </span>
                     ) : null}
                   </Link>

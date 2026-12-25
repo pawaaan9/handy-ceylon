@@ -15,6 +15,7 @@ import { cn } from "@/lib/utils";
 
 import { timeSlotLabels, timeSlots, type TimeSlot } from "@/features/requests/types";
 import { addDays, colomboToday } from "@/lib/dates";
+import { useT } from "#i18n";
 
 import { MAX_INSPECTION_FEE_LKR, MAX_PROPOSED_VISITS, MAX_VISIT_DAYS_AHEAD, type VisitSlot } from "../schemas";
 import {
@@ -28,6 +29,7 @@ import {
 
 /** Stored availability; only "online" technicians can accept urgent requests. */
 export function AvailabilityToggle({ availability }: { availability: "online" | "offline" }) {
+  const t = useT();
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -48,7 +50,7 @@ export function AvailabilityToggle({ availability }: { availability: "online" | 
     startTransition(async () => {
       const result = await setAvailabilityAction({ availability: next ? "online" : "offline" }).catch(() => ({
         ok: false as const,
-        error: "We couldn't reach Handy Ceylon. Try again.",
+        error: t("We couldn't reach Handy Ceylon. Try again."),
       }));
       if (!result.ok) {
         setError(result.error);
@@ -65,7 +67,7 @@ export function AvailabilityToggle({ availability }: { availability: "online" | 
         type="button"
         role="switch"
         aria-checked={online}
-        aria-label="Online for urgent jobs"
+        aria-label={t("Online for urgent jobs")}
         aria-busy={pending}
         onClick={toggle}
         className={cn(
@@ -82,11 +84,11 @@ export function AvailabilityToggle({ availability }: { availability: "online" | 
         />
         <span className={cn(side, online ? "text-white" : "text-navy-foreground")}>
           <Power className="size-4" aria-hidden="true" />
-          Offline
+          {t("Offline")}
         </span>
         <span className={cn(side, online ? "text-primary" : "text-muted-foreground")}>
           {pending ? <Spinner className="size-4" aria-hidden="true" /> : <Zap className="size-4" aria-hidden="true" />}
-          Online
+          {t("Online")}
         </span>
       </button>
       <p className="flex items-center gap-2 text-sm font-medium text-foreground" aria-live="polite">
@@ -94,7 +96,7 @@ export function AvailabilityToggle({ availability }: { availability: "online" | 
           {online ? <span className="absolute inset-0 animate-ping rounded-[3px] bg-success/60 motion-reduce:animate-none" /> : null}
           <span className={cn("relative size-2.5 rounded-[3px]", online ? "bg-success" : "bg-muted-foreground/50")} />
         </span>
-        {online ? "You're online for urgent jobs" : "You're offline"}
+        {online ? t("You're online for urgent jobs") : t("You're offline")}
       </p>
       {error ? <FormAlert tone="error">{error}</FormAlert> : null}
     </div>
@@ -120,6 +122,7 @@ export function RequestResponse({
   /** The technician's usual visit fee from their profile. */
   suggestedFeeLkr?: number | null;
 }) {
+  const t = useT();
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -137,11 +140,11 @@ export function RequestResponse({
     <div className="space-y-3 border-t pt-4">
       <div className="flex flex-wrap gap-2">
         <FormDialog
-          title={`Accept: ${title}`}
-          description="The customer sees your fee and arrival time before confirming the visit. Quote the repair only after inspecting, and don't start work until they approve it."
+          title={t("Accept: {title}", { title })}
+          description={t("The customer sees your fee and arrival time before confirming the visit. Quote the repair only after inspecting, and don't start work until they approve it.")}
           trigger={
             <Button size="lg" variant="urgent" disabled={pending || !canAccept}>
-              Accept job
+              {t("Accept job")}
             </Button>
           }
         >
@@ -149,7 +152,7 @@ export function RequestResponse({
         </FormDialog>
         <Button size="lg" variant="ghost" disabled={pending} onClick={decline}>
           {pending ? <Spinner data-icon="inline-start" aria-hidden="true" /> : null}
-          Decline
+          {t("Decline")}
         </Button>
       </div>
       {error ? <FormAlert tone="error">{error}</FormAlert> : null}
@@ -158,6 +161,7 @@ export function RequestResponse({
 }
 
 function AcceptForm({ requestId, suggestedFeeLkr }: { requestId: string; suggestedFeeLkr: number | null }) {
+  const t = useT();
   const router = useRouter();
   const dialog = useFormDialog();
   const id = useId();
@@ -188,7 +192,7 @@ function AcceptForm({ requestId, suggestedFeeLkr }: { requestId: string; suggest
     <form onSubmit={submit} className="space-y-4" noValidate>
       <div className="grid gap-4 sm:grid-cols-2">
         <Field data-invalid={Boolean(fieldErrors.inspectionFeeLkr)}>
-          <FieldLabel htmlFor={`${id}-fee`}>Inspection fee (LKR)</FieldLabel>
+          <FieldLabel htmlFor={`${id}-fee`}>{t("Inspection fee (LKR)")}</FieldLabel>
           <Input
             id={`${id}-fee`}
             name="inspectionFeeLkr"
@@ -198,15 +202,15 @@ function AcceptForm({ requestId, suggestedFeeLkr }: { requestId: string; suggest
             aria-invalid={Boolean(fieldErrors.inspectionFeeLkr)}
             aria-describedby={`${id}-fee-hint`}
           />
-          <FieldDescription id={`${id}-fee-hint`}>0 = free. Max {MAX_INSPECTION_FEE_LKR.toLocaleString("en-LK")}.</FieldDescription>
+          <FieldDescription id={`${id}-fee-hint`}>{t("0 = free. Max {MAX_INSPECTION_FEE_LKR}.", { MAX_INSPECTION_FEE_LKR: MAX_INSPECTION_FEE_LKR.toLocaleString("en-LK") })}</FieldDescription>
           {fieldErrors.inspectionFeeLkr ? <FieldError>{fieldErrors.inspectionFeeLkr}</FieldError> : null}
         </Field>
         <Field data-invalid={Boolean(fieldErrors.etaMinutes)}>
-          <FieldLabel htmlFor={`${id}-eta`}>Can arrive in</FieldLabel>
+          <FieldLabel htmlFor={`${id}-eta`}>{t("Can arrive in")}</FieldLabel>
           <NativeSelect id={`${id}-eta`} name="etaMinutes" defaultValue="60">
             {etaOptions.map((m) => (
               <option key={m} value={m}>
-                {m < 60 ? `${m} minutes` : `${m / 60} hour${m === 60 ? "" : "s"}`}
+                {m < 60 ? t("{m} minutes", { m }) : t.n(m / 60, "{n} hour", "{n} hours")}
               </option>
             ))}
           </NativeSelect>
@@ -215,13 +219,13 @@ function AcceptForm({ requestId, suggestedFeeLkr }: { requestId: string; suggest
       </div>
       <Field data-invalid={Boolean(fieldErrors.message)}>
         <FieldLabel htmlFor={`${id}-message`}>
-          Message <span className="font-normal text-muted-foreground">(optional)</span>
+          {t("Message")}{" "}<span className="font-normal text-muted-foreground">{t("(optional)")}</span>
         </FieldLabel>
-        <Input id={`${id}-message`} name="message" maxLength={300} placeholder="e.g. I'll bring a replacement trap" />
+        <Input id={`${id}-message`} name="message" maxLength={300} placeholder={t("e.g. I'll bring a replacement trap")} />
         {fieldErrors.message ? <FieldError>{fieldErrors.message}</FieldError> : null}
       </Field>
       {error && !Object.values(fieldErrors).includes(error) ? <FormAlert tone="error">{error}</FormAlert> : null}
-      <FormDialogFooter pending={pending}>Accept job</FormDialogFooter>
+      <FormDialogFooter pending={pending}>{t("Accept job")}</FormDialogFooter>
     </form>
   );
 }
@@ -235,15 +239,16 @@ type VisitOfferProps = {
 
 /** Technician Visit: offer a visit fee (visit and inspection only) and up to three visit times. */
 export function VisitOfferDialog(props: VisitOfferProps) {
+  const t = useT();
   return (
     <FormDialog
       size="lg"
-      title={props.existing ? "Change your offer" : "Offer a visit"}
-      description="The customer compares visit fees, times and profiles, then chooses one technician."
+      title={props.existing ? t("Change your offer") : t("Offer a visit")}
+      description={t("The customer compares visit fees, times and profiles, then chooses one technician.")}
       trigger={
         <Button size="lg" variant={props.existing ? "outline" : "default"}>
           {props.existing ? <PencilLine data-icon="inline-start" aria-hidden="true" /> : <Send data-icon="inline-start" aria-hidden="true" />}
-          {props.existing ? "Change offer" : "Offer a visit"}
+          {props.existing ? t("Change offer") : t("Offer a visit")}
         </Button>
       }
     >
@@ -253,6 +258,7 @@ export function VisitOfferDialog(props: VisitOfferProps) {
 }
 
 function VisitOfferForm({ requestId, existing, suggestedFeeLkr = null }: VisitOfferProps) {
+  const t = useT();
   const router = useRouter();
   const dialog = useFormDialog();
   const [pending, startTransition] = useTransition();
@@ -292,21 +298,20 @@ function VisitOfferForm({ requestId, existing, suggestedFeeLkr = null }: VisitOf
   return (
     <form onSubmit={submit} className="space-y-5" noValidate>
       <Field data-invalid={Boolean(fieldErrors.inspectionFeeLkr)}>
-        <FieldLabel htmlFor="offer-fee">Visit fee (LKR)</FieldLabel>
+        <FieldLabel htmlFor="offer-fee">{t("Visit fee (LKR)")}</FieldLabel>
         <Input id="offer-fee" inputMode="numeric" value={fee} onChange={(e) => setFee(e.target.value)} aria-invalid={Boolean(fieldErrors.inspectionFeeLkr)} />
         <FieldDescription>
-          Covers the visit and inspection only — quote repairs separately after inspecting. 0 = free, max{" "}
-          {MAX_INSPECTION_FEE_LKR.toLocaleString("en-LK")}.
+          {t("Covers the visit and inspection only — quote repairs separately after inspecting. 0 = free, max {MAX_INSPECTION_FEE_LKR}.", { MAX_INSPECTION_FEE_LKR: MAX_INSPECTION_FEE_LKR.toLocaleString("en-LK") })}
         </FieldDescription>
         {fieldErrors.inspectionFeeLkr ? <FieldError>{fieldErrors.inspectionFeeLkr}</FieldError> : null}
       </Field>
 
       <fieldset className="space-y-3">
-        <legend className="text-sm font-medium text-foreground">When can you visit?</legend>
+        <legend className="text-sm font-medium text-foreground">{t("When can you visit?")}</legend>
         {slots.map((slot, i) => (
           <div key={i} className="grid gap-2 sm:grid-cols-[11rem_1fr_auto] sm:items-start">
             <div>
-              <label htmlFor={`slot-date-${i}`} className="sr-only">Visit {i + 1} date</label>
+              <label htmlFor={`slot-date-${i}`} className="sr-only">{t("Visit {i} date", { i: i + 1 })}</label>
               <Input
                 id={`slot-date-${i}`}
                 type="date"
@@ -318,15 +323,15 @@ function VisitOfferForm({ requestId, existing, suggestedFeeLkr = null }: VisitOf
               />
             </div>
             <div>
-              <label htmlFor={`slot-time-${i}`} className="sr-only">Visit {i + 1} time</label>
+              <label htmlFor={`slot-time-${i}`} className="sr-only">{t("Visit {i} time", { i: i + 1 })}</label>
               <NativeSelect
                 id={`slot-time-${i}`}
                 value={slot.timeSlot}
                 onChange={(e) => setSlots((s) => s.map((x, j) => (j === i ? { ...x, timeSlot: e.target.value as TimeSlot } : x)))}
               >
-                <option value="" disabled>Select a time</option>
-                {timeSlots.map((t) => (
-                  <option key={t} value={t}>{timeSlotLabels[t]}</option>
+                <option value="" disabled>{t("Select a time")}</option>
+                {timeSlots.map((each) => (
+                  <option key={each} value={each}>{t(timeSlotLabels[each])}</option>
                 ))}
               </NativeSelect>
             </div>
@@ -336,7 +341,7 @@ function VisitOfferForm({ requestId, existing, suggestedFeeLkr = null }: VisitOf
               size="icon"
               disabled={slots.length === 1}
               onClick={() => setSlots((s) => s.filter((_, j) => j !== i))}
-              aria-label={`Remove visit time ${i + 1}`}
+              aria-label={t("Remove visit time {i}", { i: i + 1 })}
             >
               <Trash2 aria-hidden="true" />
             </Button>
@@ -352,25 +357,26 @@ function VisitOfferForm({ requestId, existing, suggestedFeeLkr = null }: VisitOf
           onClick={() => setSlots((s) => [...s, { date: "", timeSlot: "" }])}
         >
           <Plus data-icon="inline-start" aria-hidden="true" />
-          Add another time
+          {t("Add another time")}
         </Button>
       </fieldset>
 
       <Field>
         <FieldLabel htmlFor="offer-msg">
-          Message <span className="font-normal text-muted-foreground">(optional)</span>
+          {t("Message")}{" "}<span className="font-normal text-muted-foreground">{t("(optional)")}</span>
         </FieldLabel>
-        <Input id="offer-msg" maxLength={300} value={message} onChange={(e) => setMessage(e.target.value)} placeholder="e.g. I'll bring a moisture meter to check the wall" />
+        <Input id="offer-msg" maxLength={300} value={message} onChange={(e) => setMessage(e.target.value)} placeholder={t("e.g. I'll bring a moisture meter to check the wall")} />
       </Field>
 
       {error ? <FormAlert tone="error">{error}</FormAlert> : null}
-      <FormDialogFooter pending={pending}>{existing ? "Update offer" : "Send offer"}</FormDialogFooter>
+      <FormDialogFooter pending={pending}>{existing ? t("Update offer") : t("Send offer")}</FormDialogFooter>
     </form>
   );
 }
 
 /** Withdraw a pending visit offer or a pending online quotation. */
 export function WithdrawResponseButton({ requestId, quotationId }: { requestId?: string; quotationId?: string }) {
+  const t = useT();
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -394,7 +400,7 @@ export function WithdrawResponseButton({ requestId, quotationId }: { requestId?:
         }
       >
         {pending ? <Spinner data-icon="inline-start" aria-hidden="true" /> : <Undo2 data-icon="inline-start" aria-hidden="true" />}
-        {quotationId ? "Withdraw quotation" : "Withdraw offer"}
+        {quotationId ? t("Withdraw quotation") : t("Withdraw offer")}
       </Button>
       {error ? <FormAlert tone="error">{error}</FormAlert> : null}
     </div>
@@ -403,6 +409,7 @@ export function WithdrawResponseButton({ requestId, quotationId }: { requestId?:
 
 /** Pass on a request so it leaves your list. */
 export function DeclineRequestButton({ requestId }: { requestId: string }) {
+  const t = useT();
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -425,7 +432,7 @@ export function DeclineRequestButton({ requestId }: { requestId: string }) {
         }
       >
         {pending ? <Spinner data-icon="inline-start" aria-hidden="true" /> : null}
-        Not for me
+        {t("Not for me")}
       </Button>
       {error ? <FormAlert tone="error">{error}</FormAlert> : null}
     </div>

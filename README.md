@@ -20,6 +20,9 @@ until a mail provider is configured. See [Email and other channels](#email-and-o
 
 ## Features
 
+- **Sinhala, Tamil and English** everywhere: public pages, sign-up, all three workspaces, error messages,
+  notifications and emails. Visitors pick a language in the header; people with an account
+  also in their settings — see [Languages](#languages).
 - **Sign up / log in** with email + password, **mobile number (SMS code)** or **Google**.
   Public sign-up always creates a customer; Google and mobile users complete a short profile.
 - Email verification, forgot/reset password (custom `/auth/action` handler), remember-me sessions,
@@ -104,6 +107,7 @@ npm run dev                     # http://localhost:3000
 | Command | Purpose |
 |---|---|
 | `npm run dev` / `build` / `start` | Develop, build, serve |
+| `npm run i18n [-- --tidy]` | Lists texts with no Sinhala or Tamil yet, and writes the dictionaries the browser downloads — see [Languages](#languages) |
 | `npm run lint` · `npm run typecheck` | ESLint · route types + `tsc --noEmit` |
 | `npm test` | Unit tests (Vitest) |
 | `npm run test:emulators` | Repository, Server Action and Security Rules tests against the Auth/Firestore/Storage emulators (Java 21+) |
@@ -114,6 +118,36 @@ npm run dev                     # http://localhost:3000
 
 The emulators need Java 21+, e.g.
 `export JAVA_HOME=$(/usr/libexec/java_home -v 21)` (or `/opt/homebrew/opt/openjdk@21` with Homebrew).
+
+## Languages
+
+The English sentence in the code is the key: `t("Save changes")`. Translations are in `src/i18n/messages/si.json` and
+`ta.json`; anything without one shows in English.
+
+| Where | How to translate |
+|---|---|
+| Components | `import { useT } from "#i18n"; const t = useT();` |
+| Async server components, page titles | `const t = await getT();` from `@/i18n/server` |
+| Server Actions, API routes | `await requestTranslator()` from `@/i18n/request` |
+| Messages to somebody else (notifications, emails) | `await translatorFor(locale)` from `@/i18n/dictionaries`, with that person's language |
+
+- `t("Hello {name}", { name })` fills in blanks, `t.n(count, "{n} job", "{n} jobs")` counts, and `t.rich` keeps links and
+  bold text. `t.message(text)` translates a sentence that was finished before it arrived, such as a stored notification:
+  its dictionary key has numbered blanks (`"{1} left to pay."`).
+- A word with two meanings carries a note that never shows, so each can be translated: `t("Free#time")`.
+- **To change a wording**, edit it in `si.json` or `ta.json`. **After adding or changing English text**, run `npm run i18n`: it
+  lists what is missing. Either way it rewrites `si.client.json` and `ta.client.json`, the smaller part sent to
+  browsers, so don't edit those two by hand. `npm test` fails while a translation is missing or has lost a blank or a link.
+- **Which language is shown:** pages live under `src/app/[lang]`, but addresses stay plain. `src/proxy.ts` uses the language in the
+  address (`/si/services`, `/ta/services`), or else the `lang` cookie, or else the browser's own preference. Search engines
+  get each public page in all three (`src/app/sitemap.ts`).
+- **Accounts** keep their language in `language`, which emails use too. Logging in on another device brings it along, unless the
+  person has just picked a different one there.
+- Money is always written as `LKR 3,500`. Dates and months come from `src/lib/format.ts`. What people write, names, and services
+  added in the admin panel are shown as typed. Finance CSV files are in English.
+- Fonts: Sora for Latin letters, **Noto Serif Sinhala** and **Noto Sans Tamil** (`src/app/[lang]/layout.tsx`).
+
+A native speaker should read the Sinhala and Tamil before launch, above all the Terms and the Privacy Policy.
 
 ## Environment configuration
 
@@ -206,7 +240,7 @@ sign-in shows the emulator's test account picker.
 
 | Collection | Contents |
 |---|---|
-| `customers/{uid}` (+ `/addresses/{id}`) | Customer accounts and saved addresses |
+| `customers/{uid}` (+ `/addresses/{id}`) | Customer accounts and saved addresses. All three kinds of account may have `language` (`en`, `si`, `ta`) |
 | `technicians/{uid}` (+ `/calendar/{date}_{timeSlot}`) | Approved technician accounts and profiles; booked visit slots — see Technician workspace |
 | `admins/{uid}` | Administrator accounts |
 | `technicianApplications/{uid}` | Applications and review decisions |
@@ -785,7 +819,7 @@ what isn't, and what needs a person to decide or verify.
 **Who may do what**
 
 - The server decides roles from the role collections on every page and every action; the browser's claims are only used
-  by Security Rules. `src/proxy.ts` only saves a page load for people who aren't logged in: it protects nothing by itself.
+  by Security Rules. `src/proxy.ts` picks the language and saves a page load for people who aren't logged in: it protects nothing by itself.
 - All writes go through Server Actions using the Admin SDK, which **bypasses Security Rules**. So each one checks the
   session, role, ownership and state itself, validates its input with Zod, and takes user ids from the session only.
   `tests/integration/server-actions.test.ts` lists who may call every action, and fails when a new one isn't listed.
@@ -847,7 +881,7 @@ projects named `demo-…`, which have no real data, may use them.
 
 | Suite | What it covers |
 |---|---|
-| `npm test` | Rules of the business, validation, signatures, headers, page protection |
+| `npm test` | Rules of the business, validation, signatures, headers, page protection, languages and complete translations |
 | `npm run test:emulators` | Every workflow and its refusals, simultaneous requests, Security Rules for every collection and folder, who may call each action |
 | `npm run test:e2e` | The production build over HTTP: all three booking methods from request to settlement, with a stranger trying each step first; every page and file as every kind of visitor; headers; secrets in the browser's files |
 
@@ -871,11 +905,13 @@ a browser would send, but don't run one: check pages by hand in a browser after 
 - **Requests nobody answers** are only marked expired when someone opens them, and an accepted urgent visit the customer never
   confirms stays open until one of them cancels it.
 - **Composite indexes** aren't enforced by the emulators: after deploying, open each list and filter once.
+- **Sinhala and Tamil** texts haven't been read by a native speaker yet.
 - **Terms and Privacy** are placeholders and need legal review, including how long personal data is kept.
 - An independent security review and penetration test are still worthwhile before taking real money.
 
 ## Design
 
 Flat brand colours only (no gradients): teal `primary`, orange `urgent`, `navy`, plus `sand`, `clay`,
-`leaf` and `sky` swatches for illustrations and tiles (`src/app/globals.css`). Headings use Plus Jakarta
-Sans, body text Inter. Illustrations are hand-built SVGs in `src/components/illustrations`.
+`leaf` and `sky` swatches for illustrations and tiles (`src/app/globals.css`). Text is set in Sora, with a Noto font for
+Sinhala and for Tamil. Illustrations are hand-built SVGs in `src/components/illustrations`. Styles that start with `local:`
+apply only in Sinhala and Tamil, whose words are longer.

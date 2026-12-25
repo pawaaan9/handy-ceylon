@@ -16,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Spinner } from "@/components/ui/spinner";
 import { cn } from "@/lib/utils";
+import { useT } from "#i18n";
 
 type Controls = {
   /** Closes without asking, once the form was accepted. */
@@ -53,6 +54,7 @@ export function FormDialog({
   /** The form, ending in a FormDialogFooter. */
   children: React.ReactNode;
 }) {
+  const t = useT();
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [asking, setAsking] = useState(false);
@@ -136,13 +138,13 @@ export function FormDialog({
       <AlertDialog open={asking} onOpenChange={setAsking}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Close without saving?</AlertDialogTitle>
-            <AlertDialogDescription>What you entered will be lost.</AlertDialogDescription>
+            <AlertDialogTitle>{t("Close without saving?")}</AlertDialogTitle>
+            <AlertDialogDescription>{t("What you entered will be lost.")}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Keep editing</AlertDialogCancel>
+            <AlertDialogCancel>{t("Keep editing")}</AlertDialogCancel>
             <Button variant="destructive" onClick={discard}>
-              Close without saving
+              {t("Close without saving")}
             </Button>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -164,6 +166,7 @@ export function FormDialogFooter({
   /** What the submit button says. */
   children: React.ReactNode;
 }) {
+  const t = useT();
   const dialog = useFormDialog();
   useEffect(() => dialog?.setBusy(pending), [dialog, pending]);
   const submit = (
@@ -183,7 +186,7 @@ export function FormDialogFooter({
     >
       <DialogClose asChild>
         <Button type="button" size="lg" variant="outline" disabled={pending} data-dialog-close>
-          Close
+          {t("Close")}
         </Button>
       </DialogClose>
       {submit}

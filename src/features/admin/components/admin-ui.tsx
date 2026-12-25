@@ -5,6 +5,7 @@ import { EmptyState } from "@/components/app-shell/states";
 import { TableScroll } from "@/components/ui/table-scroll";
 import { formatDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { useT } from "#i18n";
 
 /** Filter chips that link to `?{param}=value` on the same page. */
 export function FilterTabs({
@@ -20,6 +21,7 @@ export function FilterTabs({
   current: string;
   options: { value: string; label: string; count?: number }[];
 }) {
+  const t = useT();
   return (
     <nav aria-label={label} className="-mx-1 overflow-x-auto px-1">
       <div className="inline-flex gap-0.5 rounded-md border bg-card p-0.5">
@@ -33,7 +35,7 @@ export function FilterTabs({
             o.value === current ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground",
           )}
         >
-          {o.label}
+          {t(o.label)}
           {o.count !== undefined ? <span className="ml-1.5 tabular-nums">{o.count}</span> : null}
         </Link>
       ))}
@@ -130,7 +132,8 @@ export function Stack({ main, sub }: { main: React.ReactNode; sub?: React.ReactN
 
 /** A date with its time underneath, so the column stays narrow. */
 export function When({ at }: { at: string | null }) {
+  const t = useT();
   if (!at) return "—";
-  const [, date, time] = /^(.*), (.*)$/.exec(formatDateTime(new Date(at)))!;
+  const [, date, time] = /^(.*), (.*)$/.exec(formatDateTime(new Date(at), t.locale))!;
   return <Stack main={<span className="whitespace-nowrap">{date}</span>} sub={<span className="whitespace-nowrap">{time}</span>} />;
 }

@@ -9,6 +9,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { useClientAuth } from "@/features/auth/components/firebase-auth-provider";
 import { deleteFile, safeObjectName, uploadFile } from "@/lib/firebase/upload";
 import { storagePaths } from "@/lib/firestore/collections";
+import { useT } from "#i18n";
 
 import { formatBytes } from "../format";
 import { attachmentKind, validateAttachmentFile, type AttachmentInput } from "../schemas";
@@ -54,6 +55,7 @@ export function AttachmentUploader({
   invalid?: boolean;
   describedBy?: string;
 }) {
+  const t = useT();
   const clientAuth = useClientAuth();
   const inputRef = useRef<HTMLInputElement>(null);
   const hintId = useId();
@@ -81,11 +83,11 @@ export function AttachmentUploader({
     const videos =
       latest.current.filter((a) => attachmentKind(a.contentType) === "video").length +
       accepted.filter((f) => attachmentKind(f.type) === "video").length;
-    if (isVideo && videos >= MAX_VIDEOS) return `You can attach up to ${MAX_VIDEOS} videos.`;
+    if (isVideo && videos >= MAX_VIDEOS) return t("You can attach up to {MAX_VIDEOS} videos.", { MAX_VIDEOS });
     if (isVideo) {
       const seconds = await videoDuration(file);
       if (seconds !== null && seconds > MAX_VIDEO_SECONDS + 0.5) {
-        return `Keep videos to ${MAX_VIDEO_SECONDS} seconds or less.`;
+        return t("Keep videos to {MAX_VIDEO_SECONDS} seconds or less.", { MAX_VIDEO_SECONDS });
       }
     }
     return null;
@@ -101,11 +103,11 @@ export function AttachmentUploader({
     const accepted: File[] = [];
     for (const file of files) {
       if (latest.current.length + uploads.length + accepted.length >= MAX_ATTACHMENTS) {
-        problems.push(`You can attach up to ${MAX_ATTACHMENTS} files. "${file.name}" was not added.`);
+        problems.push(t("You can attach up to {MAX_ATTACHMENTS} files. \"{name}\" was not added.", { MAX_ATTACHMENTS, name: file.name }));
         continue;
       }
       const problem = await check(file, accepted);
-      if (problem) problems.push(`"${file.name}": ${problem}`);
+      if (problem) problems.push(`"${file.name}": ${t(problem)}`);
       else accepted.push(file);
     }
     setErrors(problems);
@@ -129,7 +131,7 @@ export function AttachmentUploader({
         latest.current = next;
         onChange(next);
       } catch {
-        setErrors((e) => [...e, `"${file.name}" failed to upload. Check your connection and try again.`]);
+        setErrors((e) => [...e, t('"{name}" failed to upload. Check your connection and try again.', { name: file.name })]);
       } finally {
         setUploads((u) => u.filter((x) => x.id !== id));
       }
@@ -149,7 +151,7 @@ export function AttachmentUploader({
   return (
     <div className="space-y-4">
       {value.length > 0 || uploads.length > 0 ? (
-        <ul className="grid gap-3 sm:grid-cols-2" aria-label="Attached files">
+        <ul className="grid gap-3 sm:grid-cols-2" aria-label={t("Attached files")}>
           {value.map((a) => {
             const isVideo = attachmentKind(a.contentType) === "video";
             const preview = previews[a.storagePath];
@@ -169,7 +171,7 @@ export function AttachmentUploader({
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-medium text-foreground">{a.name}</span>
                   <span className="text-xs text-muted-foreground">
-                    {isVideo ? "Video" : "Photo"} · {formatBytes(a.sizeBytes)}
+                    {isVideo ? t("Video") : t("Photo")} · {formatBytes(a.sizeBytes)}
                   </span>
                 </span>
                 <Button
@@ -177,7 +179,7 @@ export function AttachmentUploader({
                   variant="ghost"
                   size="icon-sm"
                   onClick={() => remove(a)}
-                  aria-label={`Remove ${a.name}`}
+                  aria-label={t("Remove {name}", { name: a.name })}
                 >
                   <X aria-hidden="true" />
                 </Button>
@@ -194,7 +196,7 @@ export function AttachmentUploader({
                 <span
                   className="mt-1.5 block h-1.5 overflow-hidden rounded-sm bg-muted"
                   role="progressbar"
-                  aria-label={`Uploading ${u.name}`}
+                  aria-label={t("Uploading {name}", { name: u.name })}
                   aria-valuemin={0}
                   aria-valuemax={100}
                   aria-valuenow={u.progress}
@@ -228,12 +230,10 @@ export function AttachmentUploader({
         onClick={() => inputRef.current?.click()}
       >
         <ImagePlus data-icon="inline-start" aria-hidden="true" />
-        {value.length > 0 ? "Add more photos or videos" : "Add photos or videos"}
+        {value.length > 0 ? t("Add more photos or videos") : t("Add photos or videos")}
       </Button>
       <p id={hintId} className="text-xs text-muted-foreground">
-        Up to {MAX_ATTACHMENTS} files: photos (JPG, PNG, WebP, HEIC, max 10 MB) and up to {MAX_VIDEOS} short
-        videos (MP4, MOV, WebM, max {MAX_VIDEO_SECONDS} seconds and 50 MB). Only you, Handy Ceylon staff and
-        technicians responding to your request can see them.
+        {t("Up to {MAX_ATTACHMENTS} files: photos (JPG, PNG, WebP, HEIC, max 10 MB) and up to {MAX_VIDEOS} short videos (MP4, MOV, WebM, max {MAX_VIDEO_SECONDS} seconds and 50 MB). Only you, Handy Ceylon staff and technicians responding to your request can see them.", { MAX_ATTACHMENTS, MAX_VIDEOS, MAX_VIDEO_SECONDS })}
       </p>
       <div aria-live="polite" className="space-y-2">
         {errors.map((e) => (

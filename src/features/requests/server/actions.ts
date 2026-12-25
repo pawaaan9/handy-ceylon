@@ -17,7 +17,7 @@ export async function createServiceRequestAction(values: unknown): Promise<Actio
   return runAction(async () => {
     const user = await requireActionUser(["customer"]);
     const { id } = await createServiceRequest(user.uid, createServiceRequestSchema.parse(values));
-    revalidatePath("/customer", "layout");
+    revalidatePath("/[lang]/customer", "layout");
     return { id };
   });
 }
@@ -26,7 +26,7 @@ export async function cancelServiceRequestAction(values: unknown): Promise<Actio
   return runAction(async () => {
     const user = await requireActionUser(["customer"]);
     await cancelServiceRequest(user.uid, cancelServiceRequestSchema.parse(values));
-    revalidatePath("/customer", "layout");
+    revalidatePath("/[lang]/customer", "layout");
     return undefined;
   });
 }
@@ -35,7 +35,7 @@ export async function adminCancelRequestAction(values: unknown): Promise<ActionR
   return runAction(async () => {
     const admin = await requireActionUser(["admin"]);
     await cancelRequestAsAdmin(admin, adminCancelRequestSchema.parse(values));
-    for (const area of ["/customer", "/technician", "/admin"]) revalidatePath(area, "layout");
+    for (const area of ["/customer", "/technician", "/admin"]) revalidatePath(`/[lang]${area}`, "layout");
     return undefined;
   });
 }

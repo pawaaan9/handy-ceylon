@@ -1,6 +1,7 @@
 import { CircleAlert, CircleCheck, Info } from "lucide-react";
 
 import { cn } from "@/lib/utils";
+import { useT } from "#i18n";
 
 const tones = {
   error: { icon: CircleAlert, className: "border-destructive/30 bg-destructive/5 text-destructive" },
@@ -8,6 +9,7 @@ const tones = {
   info: { icon: Info, className: "border-primary/25 bg-brand-soft text-foreground" },
 } as const;
 
+/** Errors from form checks arrive as finished English sentences, so plain text is translated here. */
 export function FormAlert({
   tone,
   title,
@@ -19,6 +21,7 @@ export function FormAlert({
   children?: React.ReactNode;
   className?: string;
 }) {
+  const t = useT();
   const { icon: Icon, className: toneClass } = tones[tone];
   return (
     <div
@@ -28,8 +31,8 @@ export function FormAlert({
     >
       <Icon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
       <div className="min-w-0 space-y-1">
-        {title ? <p className="font-semibold">{title}</p> : null}
-        {children ? <div className={cn(title && "text-foreground/80")}>{children}</div> : null}
+        {title ? <p className="font-semibold">{t.message(title)}</p> : null}
+        {children ? <div className={cn(title && "text-foreground/80")}>{typeof children === "string" ? t.message(children) : children}</div> : null}
       </div>
     </div>
   );

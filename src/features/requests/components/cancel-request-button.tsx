@@ -20,11 +20,13 @@ import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
+import { useT } from "#i18n";
 
 import { cancelServiceRequestAction } from "../server/actions";
 import { cancellationReasonLabels, cancellationReasons, type CancellationReason } from "../types";
 
 export function CancelRequestButton({ requestId }: { requestId: string }) {
+  const t = useT();
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [pending, startTransition] = useTransition();
@@ -37,7 +39,7 @@ export function CancelRequestButton({ requestId }: { requestId: string }) {
     setError(null);
     setFieldErrors({});
     if (!reason) {
-      setFieldErrors({ reason: "Choose a reason" });
+      setFieldErrors({ reason: t("Choose a reason") });
       return;
     }
     startTransition(async () => {
@@ -57,19 +59,19 @@ export function CancelRequestButton({ requestId }: { requestId: string }) {
       <AlertDialogTrigger asChild>
         <Button variant="outline" size="lg" className="text-destructive hover:text-destructive">
           <XCircle data-icon="inline-start" aria-hidden="true" />
-          Cancel request
+          {t("Cancel request")}
         </Button>
       </AlertDialogTrigger>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>Cancel this request?</AlertDialogTitle>
+          <AlertDialogTitle>{t("Cancel this request?")}</AlertDialogTitle>
           <AlertDialogDescription>
-            Technicians will no longer see it. This can&apos;t be undone, but you can always create a new request.
+            {t("Technicians will no longer see it. This can't be undone, but you can always create a new request.")}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <div className="space-y-4">
           <Field data-invalid={Boolean(fieldErrors.reason)}>
-            <FieldLabel htmlFor="cancel-reason">Reason</FieldLabel>
+            <FieldLabel htmlFor="cancel-reason">{t("Reason")}</FieldLabel>
             <NativeSelect
               id="cancel-reason"
               value={reason}
@@ -77,11 +79,11 @@ export function CancelRequestButton({ requestId }: { requestId: string }) {
               aria-invalid={Boolean(fieldErrors.reason)}
             >
               <option value="" disabled>
-                Select a reason
+                {t("Select a reason")}
               </option>
               {cancellationReasons.map((r) => (
                 <option key={r} value={r}>
-                  {cancellationReasonLabels[r]}
+                  {t(cancellationReasonLabels[r])}
                 </option>
               ))}
             </NativeSelect>
@@ -89,7 +91,7 @@ export function CancelRequestButton({ requestId }: { requestId: string }) {
           </Field>
           <Field data-invalid={Boolean(fieldErrors.note)}>
             <FieldLabel htmlFor="cancel-note">
-              Note <span className="font-normal text-muted-foreground">(optional)</span>
+              {t("Note")}{" "}<span className="font-normal text-muted-foreground">{t("(optional)")}</span>
             </FieldLabel>
             <Textarea
               id="cancel-note"
@@ -104,10 +106,10 @@ export function CancelRequestButton({ requestId }: { requestId: string }) {
           {error && !fieldErrors.reason ? <FormAlert tone="error">{error}</FormAlert> : null}
         </div>
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={pending}>Keep request</AlertDialogCancel>
+          <AlertDialogCancel disabled={pending}>{t("Keep request")}</AlertDialogCancel>
           <Button variant="destructive" disabled={pending} onClick={confirm} aria-busy={pending}>
             {pending ? <Spinner data-icon="inline-start" aria-hidden="true" /> : null}
-            Cancel request
+            {t("Cancel request")}
           </Button>
         </AlertDialogFooter>
       </AlertDialogContent>

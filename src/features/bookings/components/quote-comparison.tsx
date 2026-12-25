@@ -3,6 +3,7 @@ import { Clock, Inbox } from "lucide-react";
 import { FoldedConversation } from "@/features/messages/components/conversation";
 import type { ConversationView } from "@/features/messages/schemas";
 import { formatDate, formatLkr } from "@/lib/format";
+import { useT } from "#i18n";
 
 import type { RemoteQuotationView, VisitOfferView } from "../views";
 import { QuotationCard, TechnicianCard } from "./booking-display";
@@ -24,13 +25,14 @@ function EmptyResponses({ title, description }: { title: string; description: st
 }
 
 function Thread({ conversationId, threads, name }: { conversationId: string | null; threads: Threads; name: string }) {
+  const t = useT();
   const conversation = conversationId ? threads[conversationId] : null;
   if (!conversation) return null;
   return (
     <FoldedConversation
       conversation={conversation}
       otherName={name}
-      emptyHint="Ask about the scope, materials or timing before you choose."
+      emptyHint={t("Ask about the scope, materials or timing before you choose.")}
     />
   );
 }
@@ -47,27 +49,28 @@ export function VisitOffersComparison({
   threads: Threads;
   canSelect: boolean;
 }) {
+  const t = useT();
   if (offers.length === 0) {
     return (
       <EmptyResponses
-        title="No visit offers yet"
-        description="Technicians who cover your area will offer a visit fee and times. New offers appear here by themselves."
+        title={t("No visit offers yet")}
+        description={t("Technicians who cover your area will offer a visit fee and times. New offers appear here by themselves.")}
       />
     );
   }
   return (
-    <ul className="space-y-4" aria-label="Visit offers, lowest fee first">
+    <ul className="space-y-4" aria-label={t("Visit offers, lowest fee first")}>
       {offers.map((offer) => {
-        const name = offer.technician?.displayName ?? "This technician";
+        const name = offer.technician?.displayName ?? t("This technician");
         return (
           <li key={offer.technicianId} className="space-y-4 rounded-lg border bg-card p-5">
             {offer.technician ? <TechnicianCard technician={offer.technician} compact /> : null}
             <div className="flex flex-wrap items-baseline justify-between gap-2 border-t pt-4">
               <p className="text-sm text-muted-foreground">
-                Visit fee <span className="text-xs">(visit and inspection only — repairs are quoted after)</span>
+                {t("Visit fee")}{" "}<span className="text-xs">{t("(visit and inspection only — repairs are quoted after)")}</span>
               </p>
               <p className="text-2xl font-semibold text-foreground tabular-nums">
-                {offer.inspectionFeeLkr > 0 ? formatLkr(offer.inspectionFeeLkr) : "Free"}
+                {offer.inspectionFeeLkr > 0 ? formatLkr(offer.inspectionFeeLkr) : t("Free")}
               </p>
             </div>
             {offer.message ? <p className="border-l-2 pl-3 text-sm text-muted-foreground italic">“{offer.message}”</p> : null}
@@ -81,7 +84,7 @@ export function VisitOffersComparison({
               />
             ) : (
               <p className="text-sm text-muted-foreground">
-                {offer.status === "selected" ? "You chose this offer." : "This offer can't be selected right now."}
+                {offer.status === "selected" ? t("You chose this offer.") : t("This offer can't be selected right now.")}
               </p>
             )}
             <Thread conversationId={offer.conversationId} threads={threads} name={name} />
@@ -102,42 +105,43 @@ export function RemoteQuotationsComparison({
   threads: Threads;
   canSelect: boolean;
 }) {
+  const t = useT();
   if (quotations.length === 0) {
     return (
       <EmptyResponses
-        title="No quotations yet"
-        description="Technicians who cover your area will quote from your description, photos and measurements. New quotations appear here by themselves."
+        title={t("No quotations yet")}
+        description={t("Technicians who cover your area will quote from your description, photos and measurements. New quotations appear here by themselves.")}
       />
     );
   }
   return (
-    <ul className="space-y-5" aria-label="Quotations, lowest price first">
+    <ul className="space-y-5" aria-label={t("Quotations, lowest price first")}>
       {quotations.map((q) => {
-        const name = q.technician?.displayName ?? "This technician";
+        const name = q.technician?.displayName ?? t("This technician");
         const selectable = canSelect && q.status === "submitted" && Boolean(q.technician?.verified);
         return (
           <li key={q.id} className="space-y-4 rounded-lg border bg-card p-5">
             {q.technician ? <TechnicianCard technician={q.technician} compact /> : null}
             <div className="flex flex-wrap gap-x-6 gap-y-1 border-t pt-4 text-sm">
               <p>
-                <span className="text-muted-foreground">Total </span>
+                <span className="text-muted-foreground">{t("Total")}{" "}</span>
                 <span className="text-xl font-semibold text-foreground tabular-nums">{formatLkr(q.totalLkr)}</span>
               </p>
               {q.estimatedDurationHours ? (
                 <p className="inline-flex items-center gap-1.5 text-muted-foreground">
                   <Clock className="size-4" aria-hidden="true" />
-                  About {q.estimatedDurationHours} hours of work
+                  {t("About {estimatedDurationHours} hours of work", { estimatedDurationHours: q.estimatedDurationHours })}
                 </p>
               ) : null}
               <p className="text-muted-foreground">
-                {q.status === "expired" ? "Expired" : `Valid until ${formatDate(q.validUntil)}`}
+                {q.status === "expired" ? t("Expired") : t("Valid until {validUntil}", { validUntil: formatDate(q.validUntil, t.locale) })}
               </p>
             </div>
             <QuotationCard quotation={q} audience="customer" />
             {selectable ? (
               <SelectQuotationButton quotationId={q.id} technicianName={name} totalLkr={q.totalLkr} />
             ) : q.status === "expired" ? (
-              <p className="text-sm text-muted-foreground">This quotation expired. Message {name} to ask for a new one.</p>
+              <p className="text-sm text-muted-foreground">{t("This quotation expired. Message {name} to ask for a new one.", { name })}</p>
             ) : null}
             <Thread conversationId={q.conversationId} threads={threads} name={name} />
           </li>

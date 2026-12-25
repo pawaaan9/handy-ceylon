@@ -1,6 +1,7 @@
 import { ActionForm } from "@/components/forms/action-form";
 import { reviewTechnicianApplicationAction } from "@/features/technicians/server/actions";
 import type { TechnicianApplicationStatus } from "@/features/technicians/types";
+import { useT } from "#i18n";
 
 /**
  * The decisions the state machine allows now, each confirmed with its reason.
@@ -15,6 +16,7 @@ export function ApplicationReviewForm({
   submission: number;
   allowed: TechnicianApplicationStatus[];
 }) {
+  const t = useT();
   const decide = (decision: TechnicianApplicationStatus) => ({ applicantUid, submission, decision });
   return (
     <div className="flex flex-wrap items-start gap-2">
@@ -25,26 +27,26 @@ export function ApplicationReviewForm({
           fields={[
             {
               name: "approvalNote",
-              label: "What did you check?",
+              label: t("What did you check?"),
               type: "textarea",
-              placeholder: "e.g. NVQ Level 3 certificate and national ID match the application",
-              description: "Kept in the audit log. The applicant doesn't see it.",
+              placeholder: t("e.g. NVQ Level 3 certificate and national ID match the application"),
+              description: t("Kept in the audit log. The applicant doesn't see it."),
             },
           ]}
-          openLabel="Approve"
-          title="Approve this technician"
-          submitLabel="Approve technician"
-          intro="They become a technician straight away and can answer requests in their districts."
+          openLabel={t("Approve")}
+          title={t("Approve this technician")}
+          submitLabel={t("Approve technician")}
+          intro={t("They become a technician straight away and can answer requests in their districts.")}
         />
       ) : null}
       {allowed.includes("under_review") ? (
         <ActionForm
           action={reviewTechnicianApplicationAction}
           values={decide("under_review")}
-          openLabel="Mark under review"
-          submitLabel="Mark under review"
+          openLabel={t("Mark under review")}
+          submitLabel={t("Mark under review")}
           tone="outline"
-          intro="Shows the applicant that someone is checking their application."
+          intro={t("Shows the applicant that someone is checking their application.")}
         />
       ) : null}
       {allowed.includes("info_requested") ? (
@@ -54,15 +56,15 @@ export function ApplicationReviewForm({
           fields={[
             {
               name: "requestedInformation",
-              label: "Documents or details you need",
+              label: t("Documents or details you need"),
               type: "textarea",
-              placeholder: "e.g. Upload your NVQ Level 3 certificate and a photo of your trade licence",
-              description: "The applicant sees this and can send the application again.",
+              placeholder: t("e.g. Upload your NVQ Level 3 certificate and a photo of your trade licence"),
+              description: t("The applicant sees this and can send the application again."),
             },
           ]}
-          openLabel="Request information"
-          title="Request more information"
-          submitLabel="Send request"
+          openLabel={t("Request information")}
+          title={t("Request more information")}
+          submitLabel={t("Send request")}
           tone="outline"
         />
       ) : null}
@@ -73,14 +75,14 @@ export function ApplicationReviewForm({
           fields={[
             {
               name: "rejectionReason",
-              label: "Reason for not approving",
+              label: t("Reason for not approving"),
               type: "textarea",
-              description: "The applicant sees this and can send the application again.",
+              description: t("The applicant sees this and can send the application again."),
             },
           ]}
-          openLabel="Reject"
-          title="Reject this application"
-          submitLabel="Reject application"
+          openLabel={t("Reject")}
+          title={t("Reject this application")}
+          submitLabel={t("Reject application")}
           tone="destructive"
         />
       ) : null}

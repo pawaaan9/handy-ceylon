@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Ring } from "@/components/app-shell/dashboard-kit";
 import { cn } from "@/lib/utils";
 import { formatDate } from "@/lib/format";
+import { useT } from "#i18n";
 
 import type { CompletionItem } from "../completion";
 import type { VerificationStatus } from "../types";
@@ -13,6 +14,7 @@ import type { VerificationStatus } from "../types";
  * from anything the technician controls.
  */
 export function VerificationBadge({ status, className }: { status: VerificationStatus; className?: string }) {
+  const t = useT();
   const approved = status === "approved";
   const Icon = approved ? BadgeCheck : ShieldAlert;
   return (
@@ -24,7 +26,7 @@ export function VerificationBadge({ status, className }: { status: VerificationS
       )}
     >
       <Icon className="size-3.5" aria-hidden="true" />
-      {approved ? "Verified technician" : "Suspended"}
+      {approved ? t("Verified technician") : t("Suspended")}
     </span>
   );
 }
@@ -39,17 +41,17 @@ export function VerificationPanel({
   approvedAt: string | null;
   suspension: { reason: string; at: string | null } | null;
 }) {
+  const t = useT();
   if (status === "suspended") {
     return (
       <div role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 p-5">
         <div className="flex flex-wrap items-center gap-2">
           <VerificationBadge status={status} />
-          {suspension?.at ? <span className="text-sm text-muted-foreground">since {formatDate(suspension.at)}</span> : null}
+          {suspension?.at ? <span className="text-sm text-muted-foreground">{t("since {at}", { at: formatDate(suspension.at, t.locale) })}</span> : null}
         </div>
-        <p className="mt-3 text-sm text-foreground">{suspension?.reason ?? "Your account has been suspended by Handy Ceylon."}</p>
+        <p className="mt-3 text-sm text-foreground">{suspension?.reason ?? t("Your account has been suspended by Handy Ceylon.")}</p>
         <p className="mt-2 text-sm text-muted-foreground">
-          While suspended you can&apos;t see new requests, respond to them, or move jobs forward. You can still cancel
-          jobs and update your profile. Contact Handy Ceylon support to resolve it.
+          {t("While suspended you can't see new requests, respond to them, or move jobs forward. You can still cancel jobs and update your profile. Contact Handy Ceylon support to resolve it.")}
         </p>
       </div>
     );
@@ -58,8 +60,8 @@ export function VerificationPanel({
     <div className="flex flex-wrap content-start items-center gap-3 rounded-lg border bg-card p-5">
       <VerificationBadge status={status} />
       <p className="text-sm text-muted-foreground">
-        Approved by the Handy Ceylon team{approvedAt ? ` on ${formatDate(approvedAt)}` : ""}. Only administrators can
-        change your verification.
+        {approvedAt ? t("Approved by the Handy Ceylon team on {date}.", { date: formatDate(approvedAt, t.locale) }) : t("Approved by the Handy Ceylon team.")}{" "}
+        {t("Only administrators can change your verification.")}
       </p>
     </div>
   );
@@ -67,22 +69,23 @@ export function VerificationPanel({
 
 /** Percentage meter plus the checklist of what's missing, each linking to where it's fixed. */
 export function CompletionCard({ percent, items }: { percent: number; items: CompletionItem[] }) {
+  const t = useT();
   const missing = items.filter((i) => !i.done);
   return (
     <section aria-labelledby="completion-title" className="rounded-lg border bg-card p-4 sm:p-5">
       <div className="flex items-center gap-4">
-        <Ring percent={percent} label="Profile completion" />
+        <Ring percent={percent} label={t("Profile completion")} />
         <div>
           <h2 id="completion-title" className="text-base font-semibold text-foreground">
-            Profile completion
+            {t("Profile completion")}
           </h2>
-          <p className="mt-0.5 text-sm text-muted-foreground">{items.length - missing.length} of {items.length} done. Full profiles are easier to choose.</p>
+          <p className="mt-0.5 text-sm text-muted-foreground">{t("{count} of {count2} done. Full profiles are easier to choose.", { count: items.length - missing.length, count2: items.length })}</p>
         </div>
       </div>
       {missing.length === 0 ? (
         <p className="mt-3 flex items-center gap-2 text-sm text-success">
           <CircleCheck className="size-4" aria-hidden="true" />
-          Your profile is complete.
+          {t("Your profile is complete.")}
         </p>
       ) : (
         <ul className="mt-4 grid gap-2 text-sm">
@@ -94,8 +97,8 @@ export function CompletionCard({ percent, items }: { percent: number; items: Com
               >
                 <CircleDashed className="size-4 shrink-0 transition-transform duration-500 group-hover:rotate-90" aria-hidden="true" />
                 <span className="flex-1">
-                  <span className="sr-only">Add: </span>
-                  {item.label}
+                  <span className="sr-only">{t("Add:")}{" "}</span>
+                  {t(item.label)}
                 </span>
                 <Plus className="size-4 shrink-0" aria-hidden="true" />
               </Link>

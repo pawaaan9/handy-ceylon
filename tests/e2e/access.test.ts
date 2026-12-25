@@ -75,13 +75,13 @@ beforeAll(async () => {
 
 const address = (page: string) =>
   page
-    .replace(/^\(app\)|\/page\.tsx$/g, "")
+    .replace(/^\[lang\]\/\(app\)|\/page\.tsx$/g, "")
     .replace("/customers/[uid]", `/customers/${ids.customerUid}`)
     .replace(/\[(\w+)\]/g, (_, name: string) => ids[name] ?? `no-${name}`);
-const pages = (readdirSync("src/app", { recursive: true }) as string[]).filter((f) => f.startsWith("(app)/") && f.endsWith("/page.tsx"));
-const area = (page: string) => page.split("/")[1] as "admin" | "customer" | "technician";
+const pages = (readdirSync("src/app", { recursive: true }) as string[]).filter((f) => f.startsWith("[lang]/(app)/") && f.endsWith("/page.tsx"));
+const area = (page: string) => page.split("/")[2] as "admin" | "customer" | "technician";
 /** For people who want to become technicians, so not kept to technicians. */
-const forApplicants = ["(app)/technician/register/page.tsx", "(app)/technician/application/page.tsx"];
+const forApplicants = ["[lang]/(app)/technician/register/page.tsx", "[lang]/(app)/technician/application/page.tsx"];
 const workspace = pages.filter((p) => !forApplicants.includes(p));
 
 const showsNothingPrivate = (html: string, path: string) => {
@@ -118,7 +118,7 @@ describe("every signed-in page", () => {
   });
 
   it("arrives whole for the person it belongs to", async () => {
-    const simulator = "(app)/customer/payments/[orderId]/test/page.tsx";
+    const simulator = "[lang]/(app)/customer/payments/[orderId]/test/page.tsx";
     for (const page of pages.filter((p) => !forApplicants.includes(p) && p !== simulator)) {
       const person = { admin: cast.admin, customer: cast.customer, technician: cast.technician }[area(page)];
       const seen = await person.open(address(page));
@@ -134,8 +134,8 @@ describe("every signed-in page", () => {
   });
 
   it("looks the same as a missing page to others with the same role", async () => {
-    const shared = ["(app)/customer/technicians/[technicianId]/page.tsx"];
-    for (const page of pages.filter((p) => p.includes("[") && area(p) !== "admin" && !shared.includes(p))) {
+    const shared = ["[lang]/(app)/customer/technicians/[technicianId]/page.tsx"];
+    for (const page of pages.filter((p) => p.replace("[lang]", "").includes("[") && area(p) !== "admin" && !shared.includes(p))) {
       const stranger = area(page) === "customer" ? cast.otherCustomer : cast.otherTechnician;
       const seen = await stranger.open(address(page));
       expect(seen.missing, page).toBe(true);

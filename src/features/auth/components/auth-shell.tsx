@@ -3,8 +3,10 @@ import Image from "next/image";
 import Link from "next/link";
 
 import { photos, type PhotoKey } from "@/assets/photos";
+import { LanguageMenu } from "@/components/layout/language-menu";
 import { Logo } from "@/components/layout/logo";
 import { routes, siteConfig } from "@/config/site";
+import { useT } from "#i18n";
 
 const panels = {
   welcome: {
@@ -53,6 +55,7 @@ export function AuthShell({
   children: React.ReactNode;
   footer?: React.ReactNode;
 }) {
+  const t = useT();
   const panel = panels[art];
   const photo = photos[panel.photo];
   return (
@@ -60,14 +63,17 @@ export function AuthShell({
       <div className="relative flex min-h-dvh min-w-0 flex-col lg:min-h-0 lg:overflow-y-auto">
         <header className="flex h-16 shrink-0 items-center justify-between px-5 sm:px-10 lg:px-14">
           <Logo />
-          <Link
-            href={routes.home}
-            className="inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-sm font-medium text-muted-foreground transition-colors hover:border-foreground/20 hover:text-foreground"
-          >
-            <ArrowLeft className="size-4" aria-hidden="true" />
-            <span className="hidden sm:inline">Back to home</span>
-            <span className="sm:hidden">Home</span>
-          </Link>
+          <div className="flex items-center gap-1.5">
+            <LanguageMenu className="max-[350px]:px-1 text-muted-foreground hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground" />
+            <Link
+              href={routes.home}
+              className="inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-sm font-medium text-muted-foreground transition-colors hover:border-foreground/20 hover:text-foreground"
+            >
+              <ArrowLeft className="size-4" aria-hidden="true" />
+              <span className="hidden sm:inline">{t("Back to home")}</span>
+              <span className="sm:hidden">{t("Home")}</span>
+            </Link>
+          </div>
         </header>
 
         <main id="main" className="flex flex-1 justify-center px-5 py-10 sm:px-10 lg:items-center lg:px-14">
@@ -82,10 +88,10 @@ export function AuthShell({
         <footer className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1 px-5 pb-6 text-xs text-muted-foreground sm:px-10 lg:px-14">
           <span>© {siteConfig.name}</span>
           <Link href={routes.terms} className="hover:text-foreground">
-            Terms
+            {t("Terms")}
           </Link>
           <Link href={routes.privacy} className="hover:text-foreground">
-            Privacy
+            {t("Privacy")}
           </Link>
         </footer>
       </div>
@@ -94,7 +100,7 @@ export function AuthShell({
         <div className="relative h-full overflow-hidden border-r bg-navy">
           <Image
             src={photo.src}
-            alt={photo.alt}
+            alt={t(photo.alt)}
             fill
             priority
             sizes="50vw"
@@ -105,18 +111,18 @@ export function AuthShell({
 
           <div className="absolute top-6 left-6 inline-flex items-center gap-2 rounded-md bg-white/95 px-3 py-1.5 text-xs font-semibold text-navy">
             <BadgeCheck className="size-4 text-primary" aria-hidden="true" />
-            Verified professionals
+            {t("Verified professionals")}
           </div>
 
           <div className="absolute inset-x-6 bottom-6 rounded-lg border border-white/10 bg-navy p-6 text-navy-foreground xl:p-7">
-            <p className="max-w-md text-2xl leading-snug font-semibold">{panel.title}</p>
+            <p className="max-w-md text-2xl leading-snug font-semibold">{t(panel.title)}</p>
             <ul className="mt-5 grid gap-2.5 text-sm xl:grid-cols-3 xl:gap-4">
               {panel.points.map((point) => (
                 <li key={point} className="flex items-start gap-2 text-white/85">
                   <span className="mt-0.5 flex size-4.5 shrink-0 items-center justify-center rounded-sm bg-primary">
                     <Check className="size-3 text-white" aria-hidden="true" />
                   </span>
-                  {point}
+                  {t(point)}
                 </li>
               ))}
             </ul>
@@ -128,8 +134,9 @@ export function AuthShell({
 }
 
 export function AuthShellSkeleton() {
+  const t = useT();
   return (
-    <div className="flex min-h-dvh items-center justify-center px-5" role="status" aria-label="Loading">
+    <div className="flex min-h-dvh items-center justify-center px-5" role="status" aria-label={t("Loading")}>
       <div className="w-full max-w-md space-y-5">
         <div className="h-9 w-56 animate-pulse rounded-sm bg-muted" />
         <div className="h-4 w-72 animate-pulse rounded-sm bg-muted" />

@@ -6,6 +6,7 @@ import { useState } from "react";
 import { SlidingGroup, slidingItem } from "@/components/ui/sliding-group";
 import { filterHref } from "@/lib/pagination";
 import { cn } from "@/lib/utils";
+import { useT } from "#i18n";
 
 /**
  * A box of filters that set `?{param}=value`, keep the page's other filters and
@@ -29,6 +30,7 @@ export function FilterChips({
   options: readonly { value: string; label: string; count?: number }[];
   defaultValue?: string;
 }) {
+  const t = useT();
   // The highlight moves on the click; the page follows when it has loaded.
   const [picked, setPicked] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(current);
@@ -49,7 +51,7 @@ export function FilterChips({
             onNavigate={() => setPicked(o.value)}
             className={cn(slidingItem(o.value === shown), "h-8 px-3 text-sm")}
           >
-            {o.label}
+            {t(o.label)}
             {o.count !== undefined ? <span className="ml-1.5 tabular-nums">{o.count}</span> : null}
           </Link>
         ))}

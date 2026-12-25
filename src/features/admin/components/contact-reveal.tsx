@@ -8,6 +8,7 @@ import { FormAlert } from "@/components/forms/form-alert";
 import { Button } from "@/components/ui/button";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Spinner } from "@/components/ui/spinner";
+import { useT } from "#i18n";
 
 import { contactReasons } from "../schemas";
 import { revealContactAction } from "../server/actions";
@@ -22,7 +23,7 @@ export function ContactReveal({
   type,
   id,
   contact,
-  what = "contact details",
+  what,
 }: {
   type: "customer" | "technician" | "application" | "request";
   id: string;
@@ -30,6 +31,7 @@ export function ContactReveal({
   /** Named on the button, e.g. "contact details and address". */
   what?: string;
 }) {
+  const t = useT();
   const reasonId = useId();
   const [pending, startTransition] = useTransition();
   const [shown, setShown] = useState<RevealedContact | null>(null);
@@ -49,10 +51,10 @@ export function ContactReveal({
   return (
     <div className="space-y-3 text-sm text-muted-foreground">
       <div className="space-y-2" aria-live="polite">
-        <Line icon={Mail} label="Email">{(shown ?? contact).email ?? "No email address"}</Line>
-        <Line icon={Phone} label="Mobile">{(shown ?? contact).phoneNumber ?? "No mobile number"}</Line>
+        <Line icon={Mail} label={t("Email")}>{(shown ?? contact).email ?? t("No email address")}</Line>
+        <Line icon={Phone} label={t("Mobile")}>{(shown ?? contact).phoneNumber ?? t("No mobile number")}</Line>
         {shown?.address ? (
-          <Line icon={MapPin} label="Address">
+          <Line icon={MapPin} label={t("Address")}>
             {shown.address.map((line) => (
               <span key={line} className="block">
                 {line}
@@ -65,26 +67,26 @@ export function ContactReveal({
       {shown ? null : (
         <form onSubmit={reveal} className="space-y-2 border-t pt-3">
           <label htmlFor={reasonId} className="block font-medium text-foreground">
-            Why do you need the {what}?
+            {t("Why do you need the {what}?", { what: what ?? t("contact details") })}
           </label>
           <div className="flex flex-wrap gap-2">
             <div className="min-w-0 flex-1 basis-48">
               <NativeSelect id={reasonId} name="reason" defaultValue="">
-                <option value="">Choose a reason</option>
+                <option value="">{t("Choose a reason")}</option>
                 {Object.entries(contactReasons).map(([value, label]) => (
                   <option key={value} value={value}>
-                    {label}
+                    {t(label)}
                   </option>
                 ))}
               </NativeSelect>
             </div>
             <Button type="submit" size="lg" variant="outline" disabled={pending}>
               {pending ? <Spinner data-icon="inline-start" aria-hidden="true" /> : <Eye data-icon="inline-start" aria-hidden="true" />}
-              Show
+              {t("Show")}
             </Button>
           </div>
           {error ? <FormAlert tone="error">{error}</FormAlert> : null}
-          <p className="text-xs">Showing them is recorded in the audit log with your name.</p>
+          <p className="text-xs">{t("Showing them is recorded in the audit log with your name.")}</p>
         </form>
       )}
     </div>

@@ -9,6 +9,7 @@ import { useClientAuth } from "@/features/auth/components/firebase-auth-provider
 import { getFirebaseClient } from "@/lib/firebase/client";
 import { collections, subcollections } from "@/lib/firestore/collections";
 import type { NotificationDoc } from "@/lib/firestore/models";
+import { useT } from "#i18n";
 
 import { MAX_SHOWN_UNREAD } from "./types";
 
@@ -92,6 +93,7 @@ export function useWatchConversation(conversationId: string, onScreen: boolean):
 
 /** The listener itself. Mounted once, inside the Firebase sign-in provider. */
 export function NotificationListener({ uid }: { uid: string }) {
+  const t = useT();
   const { status } = useClientAuth();
   const router = useRouter();
   const { watching, setUnread } = use(LiveContext);
@@ -99,13 +101,13 @@ export function NotificationListener({ uid }: { uid: string }) {
   const announce = useEffectEvent((arrived: NotificationDoc[]) => {
     const news = arrived.filter((n) => !(n.type === "message" && n.entityId && watching.includes(n.entityId)));
     // Several at once (e.g. after a laptop wakes up): one line, not a stack of pop-ups.
-    if (news.length > 2) toast(`${news.length} new notifications`);
+    if (news.length > 2) toast(t("{count} new notifications", { count: news.length }));
     else {
       for (const n of news) {
         const link = n.link;
-        toast(n.title, {
-          description: n.body || undefined,
-          action: link ? { label: "Open", onClick: () => router.push(link) } : undefined,
+        toast(t.message(n.title), {
+          description: n.body ? t.message(n.body) : undefined,
+          action: link ? { label: t("Open"), onClick: () => router.push(link) } : undefined,
         });
       }
     }

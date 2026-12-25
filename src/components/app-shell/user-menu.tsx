@@ -4,6 +4,7 @@ import { ChevronDown, LogOut } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 
+import { LanguageRow } from "@/components/layout/language-menu";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import {
@@ -17,6 +18,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { LogoutDialog } from "@/features/auth/components/logout-dialog";
 import { initials } from "@/lib/format";
+import { useT } from "#i18n";
 
 import type { NavItem } from "./nav-config";
 
@@ -34,12 +36,13 @@ export function UserMenu({
   roleLabel: string;
   items: NavItem[];
 }) {
+  const t = useT();
   const [confirming, setConfirming] = useState(false);
   return (
     <>
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="lg" className="h-10 gap-2 px-1.5" aria-label="Account menu">
+        <Button variant="ghost" size="lg" className="h-10 gap-2 px-1.5" aria-label={t("Account menu")}>
           <Avatar className="size-8">
             {photoURL ? <AvatarImage src={photoURL} alt="" className="object-cover" /> : null}
             <AvatarFallback className="bg-brand-soft text-xs font-semibold text-primary">
@@ -52,7 +55,7 @@ export function UserMenu({
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-60">
         <DropdownMenuLabel className="font-normal">
-          <p className="truncate text-sm font-semibold text-foreground">{name || "Your account"}</p>
+          <p className="truncate text-sm font-semibold text-foreground">{name || t("Your account")}</p>
           <p className="truncate text-xs text-muted-foreground">{contact}</p>
           <p className="mt-1 text-xs font-medium text-primary">{roleLabel}</p>
         </DropdownMenuLabel>
@@ -62,16 +65,18 @@ export function UserMenu({
             <DropdownMenuGroup>
               {items.map((item) => (
                 <DropdownMenuItem key={item.href} asChild>
-                  <Link href={item.href}>{item.label}</Link>
+                  <Link href={item.href}>{t(item.label)}</Link>
                 </DropdownMenuItem>
               ))}
             </DropdownMenuGroup>
           </>
         ) : null}
         <DropdownMenuSeparator />
+        <LanguageRow tone="light" className="p-1" />
+        <DropdownMenuSeparator />
         <DropdownMenuItem onSelect={() => setConfirming(true)}>
           <LogOut aria-hidden="true" />
-          Log out
+          {t("Log out")}
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

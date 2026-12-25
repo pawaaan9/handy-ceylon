@@ -1,3 +1,4 @@
+import type { Locale } from "@/i18n/config";
 import type { AccountStatus, UserRole } from "@/features/auth/roles";
 import type { AuditAction, AuditChange, AuditTargetType } from "@/features/admin/audit";
 
@@ -93,6 +94,8 @@ export type AccountBase = {
   phoneNumber: string | null; // E.164; unique via phoneIndex
   photoURL: string | null; // download URL of avatars/{uid}/*, set by the server
   photoPath: string | null;
+  /** The language chosen in settings, also used for emails. Missing on accounts from before there was a choice. */
+  language?: Locale;
   createdAt: Timestamp;
   updatedAt: Timestamp;
 };

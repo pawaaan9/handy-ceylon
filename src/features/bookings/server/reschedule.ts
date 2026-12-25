@@ -147,11 +147,11 @@ export async function respondToReschedule(actor: Actor, input: RespondReschedule
       tx.update(rSnap.ref, { status: "declined", ...decided });
       tx.update(snap.ref, { pendingRescheduleId: null, updatedAt: now });
       recordBookingEvent(tx, input.bookingId, booking.status, booking.status, actor,
-        `Declined moving the visit to ${formatVisitSlot(request.to)}${input.note ? `: ${input.note}` : ""}`);
+        `Declined moving the visit to ${formatVisitSlot(request.to)}` + (input.note ? `: ${input.note}` : ""));
       notify(tx, requesterUid, {
         type: "visit_rescheduled",
         title: "Your request to move the visit was declined",
-        body: `${booking.summary.title}${input.note ? `: ${input.note}` : ""}. The visit stays ${booking.scheduledVisit ? formatVisitSlot(booking.scheduledVisit) : "as agreed"}.`,
+        body: `${booking.summary.title}${input.note ? `: ${input.note}` : ""}. ${`The visit stays ${booking.scheduledVisit ? formatVisitSlot(booking.scheduledVisit) : "as agreed"}.`}`,
         link: linkFor(requester, input.bookingId),
         ...aboutBooking(input.bookingId, booking.requestId),
       });
@@ -188,7 +188,9 @@ export async function respondToReschedule(actor: Actor, input: RespondReschedule
     tx.update(rSnap.ref, { status: "approved", ...decided });
     tx.update(snap.ref, { scheduledVisit: request.to, pendingRescheduleId: null, updatedAt: now });
     recordBookingEvent(tx, input.bookingId, booking.status, booking.status, actor,
-      `Visit moved ${booking.scheduledVisit ? `from ${formatVisitSlot(booking.scheduledVisit)} ` : ""}to ${formatVisitSlot(request.to)}`);
+      booking.scheduledVisit
+        ? `Visit moved from ${formatVisitSlot(booking.scheduledVisit)} to ${formatVisitSlot(request.to)}`
+        : `Visit moved to ${formatVisitSlot(request.to)}`);
     // Both get the new time in writing, including whoever just approved it.
     for (const party of ["customer", "technician"] as const) {
       notify(tx, party === "customer" ? booking.customerId : booking.technicianId, {

@@ -14,6 +14,7 @@ import { countApplicationsByStatus } from "@/features/technicians/server/applica
 import { adminDb } from "@/lib/firebase/admin";
 import { collections, subcollections } from "@/lib/firestore/collections";
 import type { BookingDoc, CustomerDoc, LedgerEntryDoc, ServiceRequestDoc, SupportCaseDoc, TechnicianApplicationDoc } from "@/lib/firestore/models";
+import { defaultLocale, type Locale } from "@/i18n/config";
 import { trendSteps, type DateRange } from "@/lib/date-range";
 import { formatLkr } from "@/lib/format";
 
@@ -108,10 +109,10 @@ export async function getQuotationMetrics(actor: AdminActor, range: DateRange) {
 }
 
 /** How many requests were made and jobs finished in each step of the dates, for the activity chart. */
-export async function getActivityTrend(actor: AdminActor, range: DateRange) {
+export async function getActivityTrend(actor: AdminActor, range: DateRange, locale: Locale = defaultLocale) {
   assertAdmin(actor);
   return Promise.all(
-    trendSteps(range).map(async (step) => {
+    trendSteps(range, undefined, locale).map(async (step) => {
       const [requests, completed] = await Promise.all([
         count(between(col(collections.serviceRequests), "createdAt", step)),
         count(between(col(collections.bookings), "completedAt", step)),

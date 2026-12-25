@@ -3,6 +3,7 @@ import Image from "next/image";
 import { photos, type PhotoKey } from "@/assets/photos";
 import { LinePattern } from "@/components/illustrations/line-pattern";
 import { cn } from "@/lib/utils";
+import { useT } from "#i18n";
 
 import { Container } from "./container";
 
@@ -22,6 +23,7 @@ export function PageHero({
   children?: React.ReactNode;
   className?: string;
 }) {
+  const t = useT();
   const image = photo ? photos[photo] : null;
   return (
     <section className={cn("relative -mt-[5rem] overflow-hidden bg-navy pt-[5rem] text-navy-foreground", className)}>
@@ -45,7 +47,7 @@ export function PageHero({
         </div>
         {image ? (
           <div className="relative hidden aspect-[4/3] overflow-hidden rounded-lg border border-white/10 lg:block">
-            <Image src={image.src} alt={image.alt} fill placeholder="blur" sizes="40vw" className="object-cover" />
+            <Image src={image.src} alt={t(image.alt)} fill placeholder="blur" sizes="40vw" className="object-cover" />
           </div>
         ) : null}
       </Container>

@@ -31,6 +31,20 @@ const registry: Record<string, (props: LucideProps) => React.ReactElement> = {
 
 export const categoryIconNames = Object.keys(registry);
 
+/** What an administrator sees when choosing an icon. */
+export const categoryIconLabels: Record<string, string> = {
+  "air-vent": "Air vent",
+  "brick-wall": "Brick wall",
+  droplets: "Droplets",
+  hammer: "Hammer",
+  "paint-roller": "Paint roller",
+  "plug-zap": "Plug zap",
+  sparkles: "Sparkles",
+  trees: "Trees",
+  "washing-machine": "Washing machine",
+  wrench: "Wrench",
+};
+
 export function renderCategoryIcon(name: string, props: LucideProps): React.ReactElement {
   return (registry[name] ?? registry.wrench)(props);
 }

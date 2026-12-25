@@ -19,7 +19,7 @@ import {
  */
 
 function refresh() {
-  revalidatePath("/customer", "layout");
+  revalidatePath("/[lang]/customer", "layout");
 }
 
 export async function createAddressAction(values: unknown): Promise<ActionResult<{ id: string }>> {

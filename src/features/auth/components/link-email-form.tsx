@@ -11,6 +11,7 @@ import { PasswordInput } from "@/components/forms/password-input";
 import { SubmitButton } from "@/components/forms/submit-button";
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { useT } from "#i18n";
 
 import { authErrorMessage } from "../client/errors";
 import { sendVerification } from "../client/emails";
@@ -24,6 +25,7 @@ import { useClientAuth } from "./firebase-auth-provider";
  * from Firebase Auth — never from this form.
  */
 export function LinkEmailForm({ returnTo }: { returnTo?: string }) {
+  const t = useT();
   const router = useRouter();
   const clientAuth = useClientAuth();
   const [error, setError] = useState<string | null>(null);
@@ -56,10 +58,10 @@ export function LinkEmailForm({ returnTo }: { returnTo?: string }) {
 
   if (done) {
     return (
-      <FormAlert tone="success" title="Email added">
+      <FormAlert tone="success" title={t("Email added")}>
         {done.sent
-          ? `We sent a verification link to ${done.email}. Open it to finish, then refresh this page.`
-          : `We couldn't send a verification link to ${done.email} yet. Refresh this page, then choose Resend email.`}
+          ? t("We sent a verification link to {email}. Open it to finish, then refresh this page.", { email: done.email })
+          : t("We couldn't send a verification link to {email} yet. Refresh this page, then choose Resend email.", { email: done.email })}
       </FormAlert>
     );
   }
@@ -74,7 +76,7 @@ export function LinkEmailForm({ returnTo }: { returnTo?: string }) {
           name="email"
           render={({ field, fieldState }) => (
             <Field data-invalid={fieldState.invalid}>
-              <FieldLabel htmlFor="link-email">Email address</FieldLabel>
+              <FieldLabel htmlFor="link-email">{t("Email address")}</FieldLabel>
               <Input {...field} id="link-email" type="email" autoComplete="email" aria-invalid={fieldState.invalid} />
               <FieldError errors={[fieldState.error]} />
             </Field>
@@ -85,9 +87,9 @@ export function LinkEmailForm({ returnTo }: { returnTo?: string }) {
           name="password"
           render={({ field, fieldState }) => (
             <Field data-invalid={fieldState.invalid}>
-              <FieldLabel htmlFor="link-password">Create a password</FieldLabel>
+              <FieldLabel htmlFor="link-password">{t("Create a password")}</FieldLabel>
               <PasswordInput {...field} id="link-password" autoComplete="new-password" aria-invalid={fieldState.invalid} />
-              <FieldDescription>Lets you log in with email too. At least 8 characters with upper- and lowercase and a number.</FieldDescription>
+              <FieldDescription>{t("Lets you log in with email too. At least 8 characters with upper- and lowercase and a number.")}</FieldDescription>
               <FieldError errors={[fieldState.error]} />
             </Field>
           )}
@@ -97,7 +99,7 @@ export function LinkEmailForm({ returnTo }: { returnTo?: string }) {
           name="confirmPassword"
           render={({ field, fieldState }) => (
             <Field data-invalid={fieldState.invalid}>
-              <FieldLabel htmlFor="link-confirm">Confirm password</FieldLabel>
+              <FieldLabel htmlFor="link-confirm">{t("Confirm password")}</FieldLabel>
               <PasswordInput {...field} id="link-confirm" autoComplete="new-password" aria-invalid={fieldState.invalid} />
               <FieldError errors={[fieldState.error]} />
             </Field>
@@ -105,11 +107,11 @@ export function LinkEmailForm({ returnTo }: { returnTo?: string }) {
         />
         <SubmitButton
           pending={form.formState.isSubmitting}
-          pendingLabel="Adding email…"
+          pendingLabel={t("Adding email…")}
           disabled={clientAuth.status !== "ready"}
           className="w-full sm:w-auto"
         >
-          Add email
+          {t("Add email")}
         </SubmitButton>
       </FieldGroup>
     </form>

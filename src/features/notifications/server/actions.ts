@@ -29,7 +29,7 @@ export async function retryDeliveryAction(values: unknown): Promise<ActionResult
     const admin = await requireActionUser(["admin"]);
     const { id } = z.object({ id: z.string().regex(/^[A-Za-z0-9]{1,64}$/) }).parse(values);
     await retryDelivery(admin, id);
-    revalidatePath("/admin/delivery");
+    revalidatePath("/[lang]/admin/delivery");
     return undefined;
   });
 }

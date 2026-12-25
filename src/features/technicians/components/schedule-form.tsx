@@ -15,6 +15,7 @@ import { Field, FieldDescription, FieldError, FieldLabel, FieldLegend, FieldSet 
 import { Input } from "@/components/ui/input";
 import { formatDate } from "@/lib/format";
 import { addDays, colomboToday } from "@/lib/dates";
+import { useT } from "#i18n";
 
 import {
   technicianScheduleSchema,
@@ -34,14 +35,15 @@ function toggle<T>(list: readonly T[], item: T): T[] {
  * day off.
  */
 export function EditSchedule({ defaultValues }: { defaultValues: TechnicianScheduleFormValues }) {
+  const t = useT();
   return (
     <FormDialog
       size="lg"
-      title="Edit working days and hours"
+      title={t("Edit working days and hours")}
       trigger={
-        <Button type="button" variant="outline" size="lg" aria-label="Edit working days and hours">
+        <Button type="button" variant="outline" size="lg" aria-label={t("Edit working days and hours")}>
           <Pencil data-icon="inline-start" aria-hidden="true" />
-          Edit
+          {t("Edit")}
         </Button>
       }
     >
@@ -51,6 +53,7 @@ export function EditSchedule({ defaultValues }: { defaultValues: TechnicianSched
 }
 
 function ScheduleForm({ defaultValues }: { defaultValues: TechnicianScheduleFormValues }) {
+  const t = useT();
   const router = useRouter();
   const dialog = useFormDialog();
   const [error, setError] = useState<string | null>(null);
@@ -66,7 +69,7 @@ function ScheduleForm({ defaultValues }: { defaultValues: TechnicianScheduleForm
     setError(null);
     const result = await updateTechnicianScheduleAction(values).catch(() => ({
       ok: false as const,
-      error: "We couldn't reach Handy Ceylon. Check your connection and try again.",
+      error: t("We couldn't reach Handy Ceylon. Check your connection and try again."),
       fieldErrors: undefined,
     }));
     if (!result.ok) {
@@ -77,7 +80,7 @@ function ScheduleForm({ defaultValues }: { defaultValues: TechnicianScheduleForm
       return;
     }
     dialog?.close();
-    toast.success("Your schedule has been saved.");
+    toast.success(t("Your schedule has been saved."));
     router.refresh();
   }
 
@@ -88,11 +91,11 @@ function ScheduleForm({ defaultValues }: { defaultValues: TechnicianScheduleForm
         name="workingDays"
         render={({ field, fieldState }) => (
           <FieldSet data-invalid={fieldState.invalid}>
-            <FieldLegend variant="label">Working days</FieldLegend>
+            <FieldLegend variant="label">{t("Working days")}</FieldLegend>
             <div className="mt-1 grid grid-cols-2 gap-2 sm:grid-cols-4">
               {weekdays.map((d) => (
                 <CheckTile key={d} id={`day-${d}`} checked={field.value.includes(d)} onCheckedChange={() => field.onChange(toggle(field.value, d))}>
-                  {weekdayLabels[d]}
+                  {t(weekdayLabels[d])}
                 </CheckTile>
               ))}
             </div>
@@ -102,10 +105,9 @@ function ScheduleForm({ defaultValues }: { defaultValues: TechnicianScheduleForm
       />
 
       <FieldSet>
-        <FieldLegend variant="label">Working hours</FieldLegend>
+        <FieldLegend variant="label">{t("Working hours")}</FieldLegend>
         <FieldDescription>
-          Visit times are morning (8–12), afternoon (12–4) and evening (4–8). You can offer a time that overlaps your
-          hours.
+          {t("Visit times are morning (8–12), afternoon (12–4) and evening (4–8). You can offer a time that overlaps your hours.")}
         </FieldDescription>
         <div className="mt-2 grid max-w-md grid-cols-2 gap-4">
           <Controller
@@ -113,7 +115,7 @@ function ScheduleForm({ defaultValues }: { defaultValues: TechnicianScheduleForm
             name="workingHours.start"
             render={({ field, fieldState }) => (
               <Field data-invalid={fieldState.invalid}>
-                <FieldLabel htmlFor="hoursStart">Start</FieldLabel>
+                <FieldLabel htmlFor="hoursStart">{t("Start")}</FieldLabel>
                 <Input {...field} id="hoursStart" type="time" step={900} aria-invalid={fieldState.invalid} />
                 <FieldError errors={[fieldState.error]} />
               </Field>
@@ -124,7 +126,7 @@ function ScheduleForm({ defaultValues }: { defaultValues: TechnicianScheduleForm
             name="workingHours.end"
             render={({ field, fieldState }) => (
               <Field data-invalid={fieldState.invalid}>
-                <FieldLabel htmlFor="hoursEnd">Finish</FieldLabel>
+                <FieldLabel htmlFor="hoursEnd">{t("Finish")}</FieldLabel>
                 <Input {...field} id="hoursEnd" type="time" step={900} aria-invalid={fieldState.invalid} />
                 <FieldError errors={[fieldState.error]} />
               </Field>
@@ -138,19 +140,19 @@ function ScheduleForm({ defaultValues }: { defaultValues: TechnicianScheduleForm
         name="unavailableDates"
         render={({ field, fieldState }) => (
           <FieldSet data-invalid={fieldState.invalid}>
-            <FieldLegend variant="label">Days off</FieldLegend>
-            <FieldDescription>Holidays or days you can&apos;t take visits. Up to {MAX_TIME_OFF_DATES}.</FieldDescription>
+            <FieldLegend variant="label">{t("Days off")}</FieldLegend>
+            <FieldDescription>{t("Holidays or days you can't take visits. Up to {MAX_TIME_OFF_DATES}.", { MAX_TIME_OFF_DATES })}</FieldDescription>
             {field.value.length > 0 ? (
               <ul className="mt-2 flex flex-wrap gap-2">
                 {[...field.value].sort().map((date) => (
                   <li key={date} className="inline-flex items-center gap-1 rounded-md border bg-card py-1 pr-1 pl-3 text-sm">
-                    {formatDate(`${date}T12:00:00+05:30`)}
+                    {formatDate(`${date}T12:00:00+05:30`, t.locale)}
                     <Button
                       type="button"
                       variant="ghost"
                       size="icon-xs"
                       onClick={() => field.onChange(field.value.filter((d) => d !== date))}
-                      aria-label={`Remove day off ${date}`}
+                      aria-label={t("Remove day off {date}", { date })}
                     >
                       <X aria-hidden="true" />
                     </Button>
@@ -158,11 +160,11 @@ function ScheduleForm({ defaultValues }: { defaultValues: TechnicianScheduleForm
                 ))}
               </ul>
             ) : (
-              <p className="mt-2 text-sm text-muted-foreground">No days off planned.</p>
+              <p className="mt-2 text-sm text-muted-foreground">{t("No days off planned.")}</p>
             )}
             <div className="mt-3 flex max-w-md items-end gap-2">
               <Field className="flex-1">
-                <FieldLabel htmlFor="newDayOff">Add a day off</FieldLabel>
+                <FieldLabel htmlFor="newDayOff">{t("Add a day off")}</FieldLabel>
                 <Input
                   id="newDayOff"
                   type="date"
@@ -183,7 +185,7 @@ function ScheduleForm({ defaultValues }: { defaultValues: TechnicianScheduleForm
                 }}
               >
                 <Plus data-icon="inline-start" aria-hidden="true" />
-                Add
+                {t("Add")}
               </Button>
             </div>
             <FieldError errors={[fieldState.error]} />
@@ -192,7 +194,7 @@ function ScheduleForm({ defaultValues }: { defaultValues: TechnicianScheduleForm
       />
 
       {error ? <FormAlert tone="error">{error}</FormAlert> : null}
-      <FormDialogFooter pending={form.formState.isSubmitting}>Save schedule</FormDialogFooter>
+      <FormDialogFooter pending={form.formState.isSubmitting}>{t("Save schedule")}</FormDialogFooter>
     </form>
   );
 }

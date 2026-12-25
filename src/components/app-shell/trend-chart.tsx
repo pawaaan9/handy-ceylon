@@ -1,4 +1,5 @@
 import { cn } from "@/lib/utils";
+import { useT } from "#i18n";
 
 const niceTop = (value: number) => {
   if (value <= 4) return 4;
@@ -13,9 +14,10 @@ type Series = { key: string; label: string; fill: string };
  * shows its figures; the table underneath has all of them.
  */
 export function TrendChart({ label, series, points }: { label: string; series: readonly Series[]; points: ({ label: string } & Record<string, number | string>)[] }) {
+  const t = useT();
   const value = (p: (typeof points)[number], key: string) => Number(p[key]);
   const top = niceTop(Math.max(...points.flatMap((p) => series.map((s) => value(p, s.key)))));
-  // As many names under the chart as fit without touching.
+  // As many names under the chart as fit without touching: every second one on phones in Sinhala and Tamil.
   const every = Math.ceil(points.length / 6);
   return (
     <figure aria-label={label}>
@@ -23,7 +25,7 @@ export function TrendChart({ label, series, points }: { label: string; series: r
         {series.map((s) => (
           <li key={s.key} className="flex items-center gap-2 text-muted-foreground">
             <span className={cn("size-3 rounded-[3px]", s.fill)} />
-            {s.label}
+            {t(s.label)}
           </li>
         ))}
       </ul>
@@ -58,7 +60,7 @@ export function TrendChart({ label, series, points }: { label: string; series: r
                     {series.map((s) => (
                       <span key={s.key} className="mt-1 flex items-center gap-2">
                         <span className={cn("size-2 rounded-[2px]", s.fill)} />
-                        {s.label} <span className="ml-auto pl-3 font-semibold tabular-nums">{value(p, s.key)}</span>
+                        {t(s.label)} <span className="ml-auto pl-3 font-semibold tabular-nums">{value(p, s.key)}</span>
                       </span>
                     ))}
                   </span>
@@ -69,21 +71,21 @@ export function TrendChart({ label, series, points }: { label: string; series: r
           <div className="mt-2 flex text-xs text-muted-foreground">
             {points.map((p, i) => (
               <span key={p.label} className="relative h-4 flex-1">
-                {i % every === 0 ? <span className="absolute left-0 whitespace-nowrap">{p.label.split(" – ")[0]}</span> : null}
+                {i % every === 0 ? <span className={cn("absolute left-0 whitespace-nowrap", i % (every * 2) !== 0 && "max-sm:local:hidden")}>{p.label.split(" – ")[0]}</span> : null}
               </span>
             ))}
           </div>
         </div>
       </div>
       <details className="mt-3 text-sm">
-        <summary className="w-fit cursor-pointer font-medium text-primary hover:underline">Show as a table</summary>
+        <summary className="w-fit cursor-pointer font-medium text-primary hover:underline">{t("Show as a table")}</summary>
         <table className="mt-2 w-full">
           <caption className="sr-only">{label}</caption>
           <thead className="border-b text-xs text-muted-foreground">
             <tr>
-              <th scope="col" className="py-2 text-left font-medium">When</th>
+              <th scope="col" className="py-2 text-left font-medium">{t("When")}</th>
               {series.map((s) => (
-                <th key={s.key} scope="col" className="py-2 pl-3 text-right font-medium">{s.label}</th>
+                <th key={s.key} scope="col" className="py-2 pl-3 text-right font-medium">{t(s.label)}</th>
               ))}
             </tr>
           </thead>

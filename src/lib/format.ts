@@ -1,4 +1,5 @@
 import { siteConfig } from "@/config/site";
+import { defaultLocale, type Locale } from "@/i18n/config";
 
 /**
  * Money is stored as whole LKR integers (never floats), which is how
@@ -14,15 +15,36 @@ export function formatLkr(rupees: number): string {
   return lkrFormatter.format(rupees);
 }
 
-const dateTimeFormatter = new Intl.DateTimeFormat(siteConfig.locale, {
-  timeZone: siteConfig.timeZone,
-  dateStyle: "medium",
-  timeStyle: "short",
-});
+const dateTimeFormatter = new Intl.DateTimeFormat(siteConfig.locale, { timeZone: siteConfig.timeZone, dateStyle: "medium", timeStyle: "short" });
+const dateFormatter = new Intl.DateTimeFormat(siteConfig.locale, { timeZone: siteConfig.timeZone, dateStyle: "medium" });
+
+/** Not left to Intl: browsers don't all know Sinhala, and the server and the browser have to agree. */
+const months: Record<Exclude<Locale, "en">, readonly string[]> = {
+  si: ["ජනවාරි", "පෙබරවාරි", "මාර්තු", "අප්‍රේල්", "මැයි", "ජූනි", "ජූලි", "අගෝස්තු", "සැප්තැම්බර්", "ඔක්තෝබර්", "නොවැම්බර්", "දෙසැම්බර්"],
+  ta: ["ஜனவரி", "பெப்ரவரி", "மார்ச்", "ஏப்ரல்", "மே", "ஜூன்", "ஜூலை", "ஓகஸ்ட்", "செப்டெம்பர்", "ஒக்டோபர்", "நவம்பர்", "டிசம்பர்"],
+};
+export const englishMonths = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const halves = { si: ["පෙ.ව.", "ප.ව."], ta: ["மு.ப.", "பி.ப."] } as const;
+
+/** "Dec", for a calendar day (YYYY-MM-DD). */
+export const monthName = (day: string, locale: Locale = defaultLocale): string =>
+  (locale === "en" ? englishMonths : months[locale])[Number(day.slice(5, 7)) - 1];
+
+/** "Dec 24", for a calendar day (YYYY-MM-DD). */
+export const formatShortDay = (day: string, locale: Locale = defaultLocale): string =>
+  locale === "ta" ? `${Number(day.slice(8))} ${monthName(day, locale)}` : `${monthName(day, locale)} ${Number(day.slice(8))}`;
+
+/** "2 PM" */
+export function formatHour(hour: number, locale: Locale = defaultLocale): string {
+  const twelve = hour % 12 || 12;
+  return locale === "en" ? `${twelve} ${hour < 12 ? "AM" : "PM"}` : `${halves[locale][hour < 12 ? 0 : 1]} ${twelve}`;
+}
 
 /** Formats in Asia/Colombo regardless of the server or browser time zone. */
-export function formatDateTime(date: Date): string {
-  return dateTimeFormatter.format(date);
+export function formatDateTime(date: Date, locale: Locale = defaultLocale): string {
+  if (locale === "en") return dateTimeFormatter.format(date);
+  const [hour, minute] = formatStamp(date).slice(11).split(":");
+  return `${formatDate(date.toISOString(), locale)}, ${halves[locale][Number(hour) < 12 ? 0 : 1]} ${Number(hour) % 12 || 12}:${minute}`;
 }
 
 /** +94771234567 → 077 123 4567 for display and editing. */
@@ -57,11 +79,10 @@ export function initials(name: string): string {
   );
 }
 
-export function formatDate(iso: string): string {
-  return new Intl.DateTimeFormat(siteConfig.locale, {
-    timeZone: siteConfig.timeZone,
-    dateStyle: "medium",
-  }).format(new Date(iso));
+export function formatDate(iso: string, locale: Locale = defaultLocale): string {
+  if (locale === "en") return dateFormatter.format(new Date(iso));
+  const day = formatStamp(new Date(iso)).slice(0, 10);
+  return locale === "si" ? `${day.slice(0, 4)} ${formatShortDay(day, locale)}` : `${formatShortDay(day, locale)} ${day.slice(0, 4)}`;
 }
 
 const stampFormatter = new Intl.DateTimeFormat("en-CA", {

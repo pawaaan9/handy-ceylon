@@ -10,10 +10,12 @@ import { sriLankaDistricts } from "@/features/bookings/schemas";
 import { addDays, colomboToday } from "@/lib/dates";
 import { formatLkr, initials } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import type { Translator } from "@/i18n/translate";
+import { useT } from "#i18n";
 
 import { DIRECTORY_DATE_DAYS, type DirectoryFilters } from "../directory";
 import type { DirectoryTechnicianView } from "../server/directory";
-import { languageLabels, weekdayLabels, weekdays } from "../types";
+import { languageLabels, shortWeekdayLabels, weekdays } from "../types";
 
 export type CatalogueNames = {
   category: (id: string) => string;
@@ -21,122 +23,123 @@ export type CatalogueNames = {
 };
 
 /** "Plumbing (Leak repair, Drain cleaning) · Electrical" — every service a technician offers. */
-export function servicesSummary(t: DirectoryTechnicianView, names: CatalogueNames, onlyCategory?: string | null): string {
-  return t.categoryIds
+export function servicesSummary(tech: DirectoryTechnicianView, names: CatalogueNames, t: Translator, onlyCategory?: string | null): string {
+  return tech.categoryIds
     .filter((c) => !onlyCategory || c === onlyCategory)
     .map((c) => {
-      const chosen = t.servicesByCategory[c] ?? [];
-      return chosen.length ? `${names.category(c)} (${chosen.map(names.service).join(", ")})` : `${names.category(c)} — all services`;
+      const chosen = tech.servicesByCategory[c] ?? [];
+      return chosen.length ? `${names.category(c)} (${chosen.map(names.service).join(", ")})` : t("{category} — all services", { category: names.category(c) });
     })
     .join(" · ");
 }
 
-export function RatingSummary({ t, className }: { t: Pick<DirectoryTechnicianView, "ratingAverage" | "ratingCount">; className?: string }) {
+export function RatingSummary({ tech, className }: { tech: Pick<DirectoryTechnicianView, "ratingAverage" | "ratingCount">; className?: string }) {
+  const t = useT();
   return (
     <span className={cn("inline-flex items-center gap-1.5", className)}>
       <Star className="size-4 text-clay" aria-hidden="true" />
-      {t.ratingCount > 0
-        ? `${t.ratingAverage.toFixed(1)} from ${t.ratingCount} review${t.ratingCount === 1 ? "" : "s"}`
-        : "No reviews yet"}
+      {tech.ratingCount > 0
+        ? t.n(tech.ratingCount, "{ratingAverage} from {n} review", "{ratingAverage} from {n} reviews", { ratingAverage: tech.ratingAverage.toFixed(1) })
+        : t("No reviews yet")}
     </span>
   );
 }
 
-export function scheduleSummary(t: Pick<DirectoryTechnicianView, "workingDays" | "workingHours">): string {
-  if (t.workingDays.length === 0) return "Working hours not set yet";
-  const days = weekdays.filter((d) => t.workingDays.includes(d)).map((d) => weekdayLabels[d].slice(0, 3)).join(", ");
-  return t.workingHours ? `${days}, ${t.workingHours.start}–${t.workingHours.end}` : days;
+export function scheduleSummary(tech: Pick<DirectoryTechnicianView, "workingDays" | "workingHours">, t: Translator): string {
+  if (tech.workingDays.length === 0) return t("Working hours not set yet");
+  const days = weekdays.filter((d) => tech.workingDays.includes(d)).map((d) => t(shortWeekdayLabels[d])).join(", ");
+  return tech.workingHours ? `${days}, ${tech.workingHours.start}–${tech.workingHours.end}` : days;
 }
 
-export function TechnicianAvatar({ t, size = "md" }: { t: Pick<DirectoryTechnicianView, "photoURL" | "displayName">; size?: "md" | "lg" }) {
+export function TechnicianAvatar({ tech, size = "md" }: { tech: Pick<DirectoryTechnicianView, "photoURL" | "displayName">; size?: "md" | "lg" }) {
   return (
     <Avatar className={cn("shrink-0 border bg-card", size === "lg" ? "size-20" : "size-14")}>
-      {t.photoURL ? <AvatarImage src={t.photoURL} alt="" className="object-cover" /> : null}
-      <AvatarFallback className="bg-brand-soft text-lg font-semibold text-primary">{initials(t.displayName)}</AvatarFallback>
+      {tech.photoURL ? <AvatarImage src={tech.photoURL} alt="" className="object-cover" /> : null}
+      <AvatarFallback className="bg-brand-soft text-lg font-semibold text-primary">{initials(tech.displayName)}</AvatarFallback>
     </Avatar>
   );
 }
 
 export function VerifiedBadge() {
+  const t = useT();
   return (
     <span className="inline-flex items-center gap-1 rounded-sm bg-success/10 px-2.5 py-0.5 text-xs font-semibold text-success">
       <BadgeCheck className="size-3.5" aria-hidden="true" />
-      Verified by Handy Ceylon
+      {t("Verified by Handy Ceylon")}
     </span>
   );
 }
 
 /** One directory result. `compareName` adds a "Compare" checkbox for the surrounding compare form. */
 export function DirectoryCard({
-  t,
+  tech,
   names,
   filters,
   compareName,
 }: {
-  t: DirectoryTechnicianView;
+  tech: DirectoryTechnicianView;
   names: CatalogueNames;
   filters: DirectoryFilters;
   compareName?: string;
 }) {
-  const profileHref = `/customer/technicians/${t.uid}`;
+  const t = useT();
+  const profileHref = `/customer/technicians/${tech.uid}`;
   return (
-    <article className="rounded-lg border bg-card p-4 sm:p-5" aria-labelledby={`tech-${t.uid}`}>
+    <article className="rounded-lg border bg-card p-4 sm:p-5" aria-labelledby={`tech-${tech.uid}`}>
       <div className="flex gap-4">
-        <TechnicianAvatar t={t} />
+        <TechnicianAvatar tech={tech} />
         <div className="min-w-0 flex-1 space-y-2">
           <div className="flex flex-wrap items-center gap-2">
-            <h2 id={`tech-${t.uid}`} className="text-base font-semibold text-foreground">
+            <h2 id={`tech-${tech.uid}`} className="text-base font-semibold text-foreground">
               <Link href={profileHref} className="hover:underline">
-                {t.displayName}
+                {tech.displayName}
               </Link>
             </h2>
             <VerifiedBadge />
-            {t.online ? (
+            {tech.online ? (
               <span className="inline-flex items-center gap-1 rounded-sm bg-urgent-soft px-2.5 py-0.5 text-xs font-semibold text-urgent">
                 <Radio className="size-3.5" aria-hidden="true" />
-                Online for urgent jobs
+                {t("Online for urgent jobs")}
               </span>
             ) : null}
           </div>
-          <p className="text-sm text-foreground">{servicesSummary(t, names, filters.categoryId)}</p>
+          <p className="text-sm text-foreground">{servicesSummary(tech, names, t, filters.categoryId)}</p>
           <div className="flex flex-wrap gap-x-5 gap-y-1 text-sm text-muted-foreground">
-            <RatingSummary t={t} />
+            <RatingSummary tech={tech} />
             <span className="inline-flex items-center gap-1.5">
               <Briefcase className="size-4" aria-hidden="true" />
-              {t.yearsOfExperience} years’ experience ·{" "}
-              {t.completedJobs > 0 ? `${t.completedJobs} job${t.completedJobs === 1 ? "" : "s"} completed` : "No jobs completed here yet"}
+              {t("{yearsOfExperience} years’ experience · {value}", { yearsOfExperience: tech.yearsOfExperience, value: tech.completedJobs > 0 ? t.n(tech.completedJobs, "{n} job completed", "{n} jobs completed") : t("No jobs completed here yet") })}
             </span>
             <span className="inline-flex items-center gap-1.5">
               <MapPin className="size-4" aria-hidden="true" />
-              Based in {t.city}, {t.district} · serves {t.serviceDistricts.length} district
-              {t.serviceDistricts.length === 1 ? "" : "s"}
+              {t.n(tech.serviceDistricts.length, "Based in {city}, {district} · serves {n} district", "Based in {city}, {district} · serves {n} districts", { city: tech.city, district: t(tech.district) })}
             </span>
-            {t.languages.length ? (
+            {tech.languages.length ? (
               <span className="inline-flex items-center gap-1.5">
                 <Languages className="size-4" aria-hidden="true" />
-                {t.languages.map((l) => languageLabels[l]).join(", ")}
+                {tech.languages.map((l) => t(languageLabels[l])).join(", ")}
               </span>
             ) : null}
             {filters.date ? (
               <span className="inline-flex items-center gap-1.5">
                 <CalendarCheck className="size-4" aria-hidden="true" />
-                Scheduled to work that day
+                {t("Scheduled to work that day")}
               </span>
             ) : null}
           </div>
-          {t.baseVisitFeeLkr !== null ? (
+          {tech.baseVisitFeeLkr !== null ? (
             <p className="text-sm text-muted-foreground">
-              Usual visit fee {t.baseVisitFeeLkr > 0 ? formatLkr(t.baseVisitFeeLkr) : "free"} — their offer states the actual fee.
+              {t("Usual visit fee {baseVisitFee} — their offer states the actual fee.", { baseVisitFee: tech.baseVisitFeeLkr > 0 ? formatLkr(tech.baseVisitFeeLkr) : t("free") })}
             </p>
           ) : null}
           <div className="flex flex-wrap items-center gap-3 pt-1">
             <Button asChild variant="outline" size="sm">
-              <Link href={profileHref}>View profile</Link>
+              <Link href={profileHref}>{t("View profile")}</Link>
             </Button>
             {compareName ? (
               <label className="inline-flex cursor-pointer items-center gap-2 text-sm font-medium text-foreground">
-                <Switch name={compareName} value={t.uid} />
-                Compare
+                <Switch name={compareName} value={tech.uid} />
+                {t("Compare")}
               </label>
             ) : null}
           </div>
@@ -160,58 +163,59 @@ export function DirectoryFilterForm({
   categories: Option[];
   services: Option[];
 }) {
+  const t = useT();
   const today = colomboToday();
   const shown = filters.categoryId ? services.filter((s) => s.categoryId === filters.categoryId) : [];
   const active = Object.values(filters).some(Boolean);
   return (
     <form method="get" action={action} className="grid gap-3 rounded-lg border bg-card p-4 sm:grid-cols-2 lg:grid-cols-3">
-      <Labelled id="dir-category" label="Service category">
+      <Labelled id="dir-category" label={t("Service category")}>
         <NativeSelect id="dir-category" name="category" defaultValue={filters.categoryId ?? ""}>
-          <option value="">Any category</option>
+          <option value="">{t("Any category")}</option>
           {categories.map((c) => (
             <option key={c.id} value={c.id}>
-              {c.name}
+              {t(c.name)}
             </option>
           ))}
         </NativeSelect>
       </Labelled>
-      <Labelled id="dir-service" label="Specific service">
+      <Labelled id="dir-service" label={t("Specific service")}>
         <NativeSelect id="dir-service" name="service" defaultValue={filters.serviceId ?? ""} disabled={!filters.categoryId}>
-          <option value="">{filters.categoryId ? "Any service" : "Choose a category and apply first"}</option>
+          <option value="">{filters.categoryId ? t("Any service") : t("Choose a category and apply first")}</option>
           {shown.map((s) => (
             <option key={s.id} value={s.id}>
-              {s.name}
+              {t(s.name)}
             </option>
           ))}
         </NativeSelect>
       </Labelled>
-      <Labelled id="dir-area" label="Serves district">
+      <Labelled id="dir-area" label={t("Serves district")}>
         <NativeSelect id="dir-area" name="area" defaultValue={filters.area ?? ""}>
-          <option value="">Any district</option>
+          <option value="">{t("Any district")}</option>
           {sriLankaDistricts.map((d) => (
             <option key={d} value={d}>
-              {d}
+              {t(d)}
             </option>
           ))}
         </NativeSelect>
       </Labelled>
-      <Labelled id="dir-base" label="Based in">
+      <Labelled id="dir-base" label={t("Based in")}>
         <NativeSelect id="dir-base" name="base" defaultValue={filters.base ?? ""}>
-          <option value="">Anywhere</option>
+          <option value="">{t("Anywhere")}</option>
           {sriLankaDistricts.map((d) => (
             <option key={d} value={d}>
-              {d}
+              {t(d)}
             </option>
           ))}
         </NativeSelect>
       </Labelled>
-      <Labelled id="dir-availability" label="Availability">
+      <Labelled id="dir-availability" label={t("Availability")}>
         <NativeSelect id="dir-availability" name="availability" defaultValue={filters.availability ?? ""}>
-          <option value="">Any</option>
-          <option value="online">Online now for urgent jobs</option>
+          <option value="">{t("Any")}</option>
+          <option value="online">{t("Online now for urgent jobs")}</option>
         </NativeSelect>
       </Labelled>
-      <Labelled id="dir-date" label="Works on (optional)">
+      <Labelled id="dir-date" label={t("Works on (optional)")}>
         <Input
           id="dir-date"
           name="date"
@@ -223,11 +227,11 @@ export function DirectoryFilterForm({
       </Labelled>
       <div className="flex flex-wrap items-center gap-3 sm:col-span-2 lg:col-span-3">
         <Button type="submit" size="lg">
-          Show technicians
+          {t("Show technicians")}
         </Button>
         {active ? (
           <Link href={action} className="text-sm font-medium text-muted-foreground hover:text-foreground hover:underline">
-            Clear filters
+            {t("Clear filters")}
           </Link>
         ) : null}
       </div>

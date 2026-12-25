@@ -3,6 +3,7 @@ import { Star } from "lucide-react";
 import { ActionForm, type ActionField } from "@/components/forms/action-form";
 import { formatDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { useT } from "#i18n";
 
 import { reportReviewAction } from "../server/actions";
 import {
@@ -17,8 +18,9 @@ import {
 } from "../types";
 
 export function Stars({ rating, className }: { rating: Rating; className?: string }) {
+  const t = useT();
   return (
-    <span className={cn("inline-flex items-center gap-0.5", className)} role="img" aria-label={`${rating} out of 5 stars`}>
+    <span className={cn("inline-flex items-center gap-0.5", className)} role="img" aria-label={t("{rating} out of 5 stars", { rating })}>
       {ratings.map((n) => (
         <Star key={n} className={cn("size-4", n <= rating ? "fill-clay text-clay" : "text-muted-foreground/40")} aria-hidden="true" />
       ))}
@@ -28,16 +30,17 @@ export function Stars({ rating, className }: { rating: Rating; className?: strin
 
 /** The average with how many reviews gave each number of stars, all from published reviews. */
 export function RatingBreakdown({ average, count, counts }: { average: number; count: number; counts: readonly number[] }) {
+  const t = useT();
   if (count === 0) return null;
   return (
     <div className="flex flex-wrap items-center gap-x-8 gap-y-4">
       <div>
         <p className="text-4xl font-semibold text-foreground tabular-nums">{average.toFixed(1)}</p>
         <p className="text-sm text-muted-foreground">
-          {count} review{count === 1 ? "" : "s"}
+          {t.n(count, "{n} review", "{n} reviews")}
         </p>
       </div>
-      <ul className="min-w-52 flex-1 space-y-1.5 text-sm" aria-label="Reviews by number of stars">
+      <ul className="min-w-52 flex-1 space-y-1.5 text-sm" aria-label={t("Reviews by number of stars")}>
         {[...ratings].reverse().map((n) => {
           const amount = counts[n - 1] ?? 0;
           return (
@@ -51,7 +54,7 @@ export function RatingBreakdown({ average, count, counts }: { average: number; c
               </span>
               <span className="w-8 text-right text-muted-foreground tabular-nums">
                 {amount}
-                <span className="sr-only"> with {n} stars</span>
+                <span className="sr-only">{" "}{t("with {n} stars", { n })}</span>
               </span>
             </li>
           );
@@ -63,6 +66,7 @@ export function RatingBreakdown({ average, count, counts }: { average: number; c
 
 /** Published reviews. `reported` holds the ones this viewer has already reported. */
 export function ReviewList({ reviews, reported }: { reviews: PublicReviewView[]; reported: Set<string> }) {
+  const t = useT();
   return (
     <ul className="divide-y">
       {reviews.map((r) => (
@@ -71,31 +75,31 @@ export function ReviewList({ reviews, reported }: { reviews: PublicReviewView[];
             <Stars rating={r.rating} />
             <span className="text-sm font-medium text-foreground">{r.customerFirstName}</span>
             <span className="text-sm text-muted-foreground">
-              {r.serviceName} · {formatDate(r.createdAt)}
-              {r.edited ? " · edited" : ""}
+              {t(r.serviceName)} · {formatDate(r.createdAt, t.locale)}
+              {r.edited ? t(" · edited") : ""}
             </span>
           </div>
           {r.comment ? <p className="text-sm break-words whitespace-pre-line text-foreground">{r.comment}</p> : null}
           {reported.has(r.id) ? (
-            <p className="text-xs text-muted-foreground">You reported this review.</p>
+            <p className="text-xs text-muted-foreground">{t("You reported this review.")}</p>
           ) : (
             <ActionForm
               action={reportReviewAction}
               values={{ reviewId: r.id }}
-              openLabel="Report"
-              title="Report this review"
+              openLabel={t("Report#action")}
+              title={t("Report this review")}
               openSize="sm"
-              submitLabel="Send report"
+              submitLabel={t("Send report")}
               tone="outline"
-              intro="Handy Ceylon checks reported reviews. A review stays up if it's an honest account, even a critical one."
+              intro={t("Handy Ceylon checks reported reviews. A review stays up if it's an honest account, even a critical one.")}
               fields={[
                 {
                   name: "reason",
-                  label: "What's wrong with it?",
+                  label: t("What's wrong with it?"),
                   type: "select",
                   options: reviewReportReasons.map((value) => ({ value, label: reviewReportReasonLabels[value] })),
                 },
-                { name: "details", label: "Details (optional)", type: "textarea" },
+                { name: "details", label: t("Details (optional)"), type: "textarea" },
               ]}
             />
           )}

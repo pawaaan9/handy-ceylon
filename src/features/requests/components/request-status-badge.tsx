@@ -1,5 +1,6 @@
 import type { ServiceRequestStatus } from "@/features/bookings/types";
 import { cn } from "@/lib/utils";
+import { useT } from "#i18n";
 
 import { requestStatusLabels } from "../types";
 
@@ -11,6 +12,7 @@ const tones: Record<ServiceRequestStatus, string> = {
 };
 
 export function RequestStatusBadge({ status, className }: { status: ServiceRequestStatus; className?: string }) {
+  const t = useT();
   return (
     <span
       className={cn(
@@ -19,7 +21,7 @@ export function RequestStatusBadge({ status, className }: { status: ServiceReque
         className,
       )}
     >
-      {requestStatusLabels[status]}
+      {t(requestStatusLabels[status])}
     </span>
   );
 }

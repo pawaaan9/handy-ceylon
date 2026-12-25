@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { NativeSelect } from "@/components/ui/native-select";
 import { timings, urgencyLevels, urgencyOptions } from "@/features/requests/types";
+import { useT } from "#i18n";
 
 import { timingLabels, type QueueFilters } from "../queue";
 
@@ -26,62 +27,63 @@ export function QueueFilterForm({
   services: (Option & { categoryId: string })[];
   districts: string[];
 }) {
+  const t = useT();
   const shownServices = filters.categoryId ? services.filter((s) => s.categoryId === filters.categoryId) : [];
   const active = Object.entries(filters).some(([key, v]) => key !== "mode" && v);
   return (
     <form method="get" action={action} className="grid gap-3 rounded-lg border bg-card p-4 sm:grid-cols-2 lg:grid-cols-5">
       {filters.mode ? <input type="hidden" name="type" value={filters.mode} /> : null}
-      <Select name="category" label="Category" value={filters.categoryId} any="All my categories">
+      <Select name="category" label={t("Category")} value={filters.categoryId} any={t("All my categories")}>
         {categories.map((c) => (
           <option key={c.id} value={c.id}>
-            {c.name}
+            {t(c.name)}
           </option>
         ))}
       </Select>
       <Select
         name="service"
-        label="Service"
+        label={t("Service")}
         value={filters.serviceId}
-        any={filters.categoryId ? "All services" : "Choose a category first"}
+        any={filters.categoryId ? t("All services") : t("Choose a category first")}
         disabled={!filters.categoryId}
       >
         {shownServices.map((s) => (
           <option key={s.id} value={s.id}>
-            {s.name}
+            {t(s.name)}
           </option>
         ))}
       </Select>
-      <Select name="district" label="District" value={filters.district} any="All my districts">
+      <Select name="district" label={t("District")} value={filters.district} any={t("All my districts")}>
         {districts.map((d) => (
           <option key={d} value={d}>
-            {d}
+            {t(d)}
           </option>
         ))}
       </Select>
-      <Select name="urgency" label="Urgency" value={filters.urgency} any="Any urgency">
+      <Select name="urgency" label={t("Urgency")} value={filters.urgency} any={t("Any urgency")}>
         {urgencyLevels.map((u) => (
           <option key={u} value={u}>
-            {urgencyOptions[u].label}
+            {t(urgencyOptions[u].label)}
           </option>
         ))}
       </Select>
-      <Select name="timing" label="Timing" value={filters.timing} any="Any timing">
-        {timings.map((t) => (
-          <option key={t} value={t}>
-            {timingLabels[t]}
+      <Select name="timing" label={t("Timing")} value={filters.timing} any={t("Any timing")}>
+        {timings.map((each) => (
+          <option key={each} value={each}>
+            {t(timingLabels[each])}
           </option>
         ))}
       </Select>
       <div className="flex flex-wrap items-center gap-3 sm:col-span-2 lg:col-span-5">
         <Button type="submit" size="lg">
-          Apply filters
+          {t("Apply filters")}
         </Button>
         {active ? (
           <Link
             href={filters.mode ? `${action}?type=${filters.mode}` : action}
             className="text-sm font-medium text-muted-foreground hover:text-foreground hover:underline"
           >
-            Clear filters
+            {t("Clear filters")}
           </Link>
         ) : null}
       </div>

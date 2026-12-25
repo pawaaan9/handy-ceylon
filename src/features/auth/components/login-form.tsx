@@ -13,6 +13,7 @@ import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field
 import { Input } from "@/components/ui/input";
 import { isFirebaseClientConfigured } from "@/config/env.client";
 import { getFirebaseClient } from "@/lib/firebase/client";
+import { useT } from "#i18n";
 
 import { authErrorMessage } from "../client/errors";
 import {
@@ -24,6 +25,7 @@ import { authRoutes } from "../redirects";
 import { loginSchema, type LoginFormValues } from "../schemas";
 
 export function LoginForm({ next, remember }: { next: string | null; remember: boolean }) {
+  const t = useT();
   const [formError, setFormError] = useState<string | null>(null);
   const form = useForm<LoginFormValues>({
     resolver: zodResolver(loginSchema),
@@ -65,7 +67,7 @@ export function LoginForm({ next, remember }: { next: string | null; remember: b
           name="email"
           render={({ field, fieldState }) => (
             <Field data-invalid={fieldState.invalid}>
-              <FieldLabel htmlFor="email">Email address</FieldLabel>
+              <FieldLabel htmlFor="email">{t("Email address")}</FieldLabel>
               <Input
                 {...field}
                 id="email"
@@ -85,12 +87,12 @@ export function LoginForm({ next, remember }: { next: string | null; remember: b
           render={({ field, fieldState }) => (
             <Field data-invalid={fieldState.invalid}>
               <div className="flex items-center justify-between gap-3">
-                <FieldLabel htmlFor="password">Password</FieldLabel>
+                <FieldLabel htmlFor="password">{t("Password")}</FieldLabel>
                 <Link
                   href={authRoutes.forgotPassword}
                   className="text-sm font-medium text-primary hover:underline"
                 >
-                  Forgot password?
+                  {t("Forgot password?")}
                 </Link>
               </div>
               <PasswordInput
@@ -104,8 +106,8 @@ export function LoginForm({ next, remember }: { next: string | null; remember: b
           )}
         />
 
-        <SubmitButton pending={pending} pendingLabel="Logging in…" className="w-full">
-          Log in
+        <SubmitButton pending={pending} pendingLabel={t("Logging in…")} className="w-full">
+          {t("Log in")}
         </SubmitButton>
       </FieldGroup>
     </form>

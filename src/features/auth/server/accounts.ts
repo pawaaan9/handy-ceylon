@@ -9,6 +9,7 @@ import {
   PHONE_TAKEN_MESSAGE,
   preparePhoneChange,
 } from "@/features/users/server/phone-index";
+import { defaultLocale, type Locale } from "@/i18n/config";
 import { adminAuth, adminDb } from "@/lib/firebase/admin";
 import { collections } from "@/lib/firestore/collections";
 import { UserFacingError } from "@/lib/errors";
@@ -21,6 +22,8 @@ type CustomerDetails = {
   fullName: string;
   email: string | null;
   phoneNumber: string;
+  /** What the person was reading when they signed up. */
+  language: Locale;
 };
 
 /**
@@ -51,6 +54,7 @@ export async function provisionCustomer(uid: string, details: CustomerDetails): 
       phoneNumber: details.phoneNumber,
       photoURL: null,
       photoPath: null,
+      language: details.language,
       defaultAddressId: null,
       termsAcceptedAt: now,
       createdAt: now,
@@ -80,7 +84,7 @@ async function deprovision(uid: string, phoneNumber: string): Promise<void> {
  */
 export async function completeCustomerProfile(
   uid: string,
-  input: { fullName: string; phoneNumber?: string },
+  input: { fullName: string; phoneNumber?: string; language: Locale },
 ): Promise<void> {
   const record = await adminAuth().getUser(uid);
   const phoneNumber = record.phoneNumber ?? input.phoneNumber;
@@ -89,6 +93,7 @@ export async function completeCustomerProfile(
     fullName: input.fullName,
     email: record.email?.toLowerCase() ?? null,
     phoneNumber,
+    language: input.language,
   });
   await adminAuth().updateUser(uid, { displayName: input.fullName });
 }
@@ -121,7 +126,7 @@ export async function countSignUpAttempt(address: string | null): Promise<void> 
  * If step 3 fails, steps 2–3 are rolled back so no half-created account remains.
  * Passwords go straight to Firebase Auth and are never stored by us.
  */
-export async function createCustomerAccount(input: SignUpInput): Promise<{ uid: string }> {
+export async function createCustomerAccount(input: SignUpInput, language: Locale = defaultLocale): Promise<{ uid: string }> {
   const db = adminDb();
   if (await isPhoneNumberTaken(db, input.phoneNumber)) {
     throw new UserFacingError(PHONE_TAKEN_MESSAGE, "phoneNumber");
@@ -155,7 +160,7 @@ export async function createCustomerAccount(input: SignUpInput): Promise<{ uid: 
   }
 
   try {
-    await provisionCustomer(uid, input);
+    await provisionCustomer(uid, { ...input, language });
   } catch (error) {
     await deprovision(uid, input.phoneNumber).catch((e) =>
       console.error("[signup] rollback of Firestore records failed", uid, e),

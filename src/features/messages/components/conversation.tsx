@@ -7,6 +7,7 @@ import { useEffect, useRef } from "react";
 import { ActionForm } from "@/components/forms/action-form";
 import { FormAlert } from "@/components/forms/form-alert";
 import { useConversationUnread, useWatchConversation } from "@/features/notifications/live";
+import { useT } from "#i18n";
 
 import type { ConversationView } from "../schemas";
 import { markConversationReadAction, reportConversationAction, setBlockAction } from "../server/actions";
@@ -24,6 +25,7 @@ type Props = { conversation: ConversationView; otherName: string; emptyHint: str
  * on screen, and seeing them marks them read. `otherName` is the other person.
  */
 export function Conversation({ conversation, otherName, emptyHint }: Props) {
+  const t = useT();
   const { id, posting, blockedByMe, reported } = conversation;
   const router = useRouter();
   const root = useRef<HTMLDivElement>(null);
@@ -53,9 +55,9 @@ export function Conversation({ conversation, otherName, emptyHint }: Props) {
       {messages.length === 0 ? (
         <p className="text-sm text-muted-foreground">{emptyHint}</p>
       ) : (
-        <ol ref={list} className="max-h-96 space-y-2 overflow-y-auto" aria-label={`Messages with ${otherName}`} aria-live="polite">
+        <ol ref={list} className="max-h-96 space-y-2 overflow-y-auto" aria-label={t("Messages with {otherName}", { otherName })} aria-live="polite">
           {messages.map((m) => (
-            <MessageBubble key={m.id} message={m} from={m.mine ? "You" : otherName} right={m.mine} />
+            <MessageBubble key={m.id} message={m} from={m.mine ? t("You") : otherName} right={m.mine} />
           ))}
         </ol>
       )}
@@ -76,40 +78,40 @@ export function Conversation({ conversation, otherName, emptyHint }: Props) {
           <ActionForm
             action={setBlockAction}
             values={{ conversationId: id, blocked: false }}
-            openLabel="Unblock messages"
-            submitLabel="Unblock"
-            intro="You'll both be able to write to each other again."
+            openLabel={t("Unblock messages")}
+            submitLabel={t("Unblock")}
+            intro={t("You'll both be able to write to each other again.")}
             tone="outline"
           />
         ) : (
           <ActionForm
             action={setBlockAction}
             values={{ conversationId: id, blocked: true }}
-            openLabel="Block messages"
-            submitLabel="Block messages"
-            intro={`Stops messages both ways between you and ${otherName}, on every job you share. Job steps, quotations, payments and cancelling still work.`}
+            openLabel={t("Block messages")}
+            submitLabel={t("Block messages")}
+            intro={t("Stops messages both ways between you and {otherName}, on every job you share. Job steps, quotations, payments and cancelling still work.", { otherName })}
             tone="outline"
           />
         )}
         {reported ? (
-          <p className="py-2 text-sm text-muted-foreground">You&apos;ve reported this conversation. Our team will look at it.</p>
+          <p className="py-2 text-sm text-muted-foreground">{t("You've reported this conversation. Our team will look at it.")}</p>
         ) : (
           <ActionForm
             action={reportConversationAction}
             values={{ conversationId: id }}
-            openLabel="Report"
-            title="Report this conversation"
-            submitLabel="Send report"
-            intro="Handy Ceylon staff will be able to read this conversation, and only because you report it. The other person isn't told."
+            openLabel={t("Report#action")}
+            title={t("Report this conversation")}
+            submitLabel={t("Send report")}
+            intro={t("Handy Ceylon staff will be able to read this conversation, and only because you report it. The other person isn't told.")}
             tone="outline"
             fields={[
               {
                 name: "reason",
-                label: "What's wrong?",
+                label: t("What's wrong?"),
                 type: "select",
                 options: reportReasons.map((value) => ({ value, label: reportReasonLabels[value] })),
               },
-              { name: "details", label: "Details (optional)", type: "textarea" },
+              { name: "details", label: t("Details (optional)"), type: "textarea" },
             ]}
           />
         )}
@@ -120,6 +122,7 @@ export function Conversation({ conversation, otherName, emptyHint }: Props) {
 
 /** A conversation folded away, for pages that list several. Opens itself when a notification points to it. */
 export function FoldedConversation({ conversation, otherName, emptyHint }: Props) {
+  const t = useT();
   const details = useRef<HTMLDetailsElement>(null);
   const unread = useConversationUnread(conversation.id, conversation.unread);
   useEffect(() => {
@@ -130,10 +133,10 @@ export function FoldedConversation({ conversation, otherName, emptyHint }: Props
     <details ref={details} className="group rounded-md border bg-background">
       <summary className="flex cursor-pointer list-none items-center gap-2 px-3 py-2 text-sm font-medium text-foreground">
         <MessageSquare className="size-4 text-primary" aria-hidden="true" />
-        Message {otherName}
+        {t("Message {otherName}", { otherName })}
         {count > 0 ? <span className="text-muted-foreground">({count})</span> : null}
         {unread ? (
-          <span className="rounded-sm bg-urgent px-2 py-0.5 text-xs font-semibold text-urgent-foreground">New</span>
+          <span className="rounded-sm bg-urgent px-2 py-0.5 text-xs font-semibold text-urgent-foreground">{t("New")}</span>
         ) : null}
       </summary>
       <div className="border-t p-3">

@@ -14,6 +14,7 @@ import { SwitchRow } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import type { ActionResult } from "@/lib/action-result";
 import { cn } from "@/lib/utils";
+import { useT } from "#i18n";
 
 export type ActionField = {
   name: string;
@@ -127,8 +128,9 @@ function ActionFormBody({ action, values = {}, fields = [], submitLabel, tone }:
   );
 }
 
-/** The inputs of an action form, each with its own error. */
+/** The inputs of an action form, each with its own error. Fields can be written in English: they are translated here. */
 export function ActionFields({ formId, fields, errors }: { formId: string; fields: ActionField[]; errors: Record<string, string> }) {
+  const t = useT();
   return fields.map((f) => {
     const id = `${formId}-${f.name}`;
     const invalid = Boolean(errors[f.name]);
@@ -137,28 +139,28 @@ export function ActionFields({ formId, fields, errors }: { formId: string; field
     if (f.type === "checkbox") {
       return (
         <div key={f.name} className="space-y-1.5">
-          <SwitchRow id={id} name={f.name} value="yes" aria-invalid={invalid} label={f.label} />
+          <SwitchRow id={id} name={f.name} value="yes" aria-invalid={invalid} label={t(f.label)} />
           {invalid ? <FieldError>{errors[f.name]}</FieldError> : null}
         </div>
       );
     }
     return (
       <Field key={f.name} data-invalid={invalid}>
-        <FieldLabel htmlFor={id}>{f.label}</FieldLabel>
+        <FieldLabel htmlFor={id}>{t(f.label)}</FieldLabel>
         {f.type === "textarea" ? (
-          <Textarea {...common} rows={f.rows ?? 3} maxLength={f.maxLength ?? 500} placeholder={f.placeholder} />
+          <Textarea {...common} rows={f.rows ?? 3} maxLength={f.maxLength ?? 500} placeholder={f.placeholder && t(f.placeholder)} />
         ) : f.type === "select" ? (
           <NativeSelect {...common}>
             {f.options?.map((o) => (
               <option key={o.value} value={o.value}>
-                {o.label}
+                {t(o.label)}
               </option>
             ))}
           </NativeSelect>
         ) : (
-          <Input {...common} type="text" inputMode={f.type === "rupees" || f.type === "number" ? "numeric" : undefined} autoComplete="off" placeholder={f.placeholder} />
+          <Input {...common} type="text" inputMode={f.type === "rupees" || f.type === "number" ? "numeric" : undefined} autoComplete="off" placeholder={f.placeholder && t(f.placeholder)} />
         )}
-        {f.description ? <FieldDescription>{f.description}</FieldDescription> : null}
+        {f.description ? <FieldDescription>{t(f.description)}</FieldDescription> : null}
         {invalid ? <FieldError>{errors[f.name]}</FieldError> : null}
       </Field>
     );
@@ -167,18 +169,19 @@ export function ActionFields({ formId, fields, errors }: { formId: string; field
 
 /** One to five stars as ordinary radio buttons, so the keyboard and screen readers work as usual. */
 function RatingField({ id, field, error }: { id: string; field: ActionField; error?: string }) {
+  const t = useT();
   const [value, setValue] = useState(field.defaultValue ?? "");
   const options = field.options ?? [];
   const chosen = options.findIndex((o) => o.value === value);
   return (
     <fieldset aria-invalid={Boolean(error)} aria-describedby={error ? `${id}-error` : undefined}>
-      <legend className="text-sm font-medium">{field.label}</legend>
+      <legend className="text-sm font-medium">{t(field.label)}</legend>
       <div className="mt-2 flex flex-wrap items-center gap-1">
         {options.map((o, i) => (
           <label
             key={o.value}
             className="cursor-pointer rounded-md p-1 has-focus-visible:ring-3 has-focus-visible:ring-ring/50"
-            title={o.label}
+            title={t(o.label)}
           >
             <input
               type="radio"
@@ -190,12 +193,12 @@ function RatingField({ id, field, error }: { id: string; field: ActionField; err
             />
             <Star className={cn("size-8", i <= chosen ? "fill-clay text-clay" : "text-muted-foreground/50")} aria-hidden="true" />
             <span className="sr-only">
-              {o.value} out of {options.length}: {o.label}
+              {t("{value} out of {most}: {meaning}", { value: o.value, most: options.length, meaning: t(o.label) })}
             </span>
           </label>
         ))}
         <span className="ml-2 text-sm text-muted-foreground" aria-hidden="true">
-          {chosen >= 0 ? options[chosen].label : ""}
+          {chosen >= 0 ? t(options[chosen].label) : ""}
         </span>
       </div>
       {error ? <FieldError id={`${id}-error`}>{error}</FieldError> : null}

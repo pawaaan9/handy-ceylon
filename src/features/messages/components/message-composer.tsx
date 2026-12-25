@@ -10,6 +10,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { AttachButton, UploadList } from "@/features/attachments/components/upload-controls";
 import { useUploads } from "@/features/attachments/use-uploads";
 import { storagePaths } from "@/lib/firestore/collections";
+import { useT } from "#i18n";
 
 import { sendMessageAction } from "../server/actions";
 import { MAX_MESSAGE_ATTACHMENTS, MAX_MESSAGE_LENGTH } from "../types";
@@ -26,6 +27,7 @@ export function MessageComposer({
   otherName: string;
   onSent: () => void;
 }) {
+  const t = useT();
   const [pending, startTransition] = useTransition();
   const [body, setBody] = useState("");
   const [errors, setErrors] = useState<string[]>([]);
@@ -37,11 +39,11 @@ export function MessageComposer({
   function send() {
     setErrors([]);
     uploads.clearProblems();
-    if (!body.trim() && uploads.uploads.length === 0) return setErrors(["Write a message"]);
+    if (!body.trim() && uploads.uploads.length === 0) return setErrors([t("Write a message")]);
     startTransition(async () => {
       const result = await sendMessageAction({ conversationId, clientKey, body, attachments: uploads.values }).catch(() => ({
         ok: false as const,
-        error: "We couldn't send that. Check your connection and try again.",
+        error: t("We couldn't send that. Check your connection and try again."),
         fieldErrors: undefined,
       }));
       if (!result.ok) {
@@ -60,7 +62,7 @@ export function MessageComposer({
     <div className="space-y-3">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
         <label htmlFor={fieldId} className="sr-only">
-          Message {otherName}
+          {t("Message {otherName}", { otherName })}
         </label>
         <Textarea
           id={fieldId}
@@ -68,7 +70,7 @@ export function MessageComposer({
           maxLength={MAX_MESSAGE_LENGTH}
           value={body}
           onChange={(e) => setBody(e.target.value)}
-          placeholder={`Message ${otherName} about the job`}
+          placeholder={t("Message {otherName} about the job", { otherName })}
           className="flex-1"
         />
         <div className="flex gap-2">
@@ -76,13 +78,13 @@ export function MessageComposer({
             uploads={uploads}
             iconOnly
             disabled={pending}
-            title={`Attach up to ${MAX_MESSAGE_ATTACHMENTS} photos (JPG, PNG, WebP) or PDFs, 10 MB each`}
+            title={t("Attach up to {MAX_MESSAGE_ATTACHMENTS} photos (JPG, PNG, WebP) or PDFs, 10 MB each", { MAX_MESSAGE_ATTACHMENTS })}
           >
-            Attach photos or PDFs
+            {t("Attach photos or PDFs")}
           </AttachButton>
           <Button type="button" size="lg" className="flex-1 sm:flex-none" onClick={send} disabled={pending || uploads.uploading}>
             {pending ? <Spinner data-icon="inline-start" aria-hidden="true" /> : <Send data-icon="inline-start" aria-hidden="true" />}
-            Send
+            {t("Send")}
           </Button>
         </div>
       </div>

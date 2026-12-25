@@ -1,4 +1,5 @@
 import type { BookingMode, ServiceRequestStatus } from "@/features/bookings/types";
+import { english, type Translator } from "@/i18n/translate";
 
 /**
  * The exact customer-facing booking options. `mode` is what is stored; the
@@ -32,10 +33,10 @@ export const requestTypeOptions: readonly {
 ];
 
 /** "Get a Quote › Technician Visit" style label for summaries and lists. */
-export function requestTypeLabel(mode: BookingMode): string {
+export function requestTypeLabel(mode: BookingMode, t: Translator = english): string {
   const option = requestTypeOptions.find((o) => o.mode === mode);
   if (!option) return mode;
-  return option.group ? `${option.group} › ${option.label}` : option.label;
+  return option.group ? `${t(option.group)} › ${t(option.label)}` : t(option.label);
 }
 
 export const urgencyLevels = ["emergency", "high", "normal", "low"] as const;

@@ -3,6 +3,7 @@ import Link from "next/link";
 
 import { formatDate, formatLkr } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { useT } from "#i18n";
 
 import { bookingModeLabels } from "../types";
 import type { BookingSummaryView } from "../views";
@@ -11,6 +12,7 @@ import { ModeTile } from "./mode-tile";
 
 /** How far along a job is, as one small box per step. */
 function StageBar({ booking }: { booking: BookingSummaryView }) {
+  const t = useT();
   const { index, count, label } = bookingStage(booking);
   const done = booking.status === "completed";
   return (
@@ -21,8 +23,7 @@ function StageBar({ booking }: { booking: BookingSummaryView }) {
         ))}
       </span>
       <span className="shrink-0 text-xs font-medium text-muted-foreground">
-        <span className="max-sm:sr-only">{label} · </span>
-        Step {index + 1} of {count}
+        {t.rich("<s>{label} · </s>Step {index} of {count}", { s: (text) => <span className="max-sm:sr-only">{text}</span> }, { label: t(label), index: index + 1, count })}
       </span>
     </div>
   );
@@ -30,6 +31,7 @@ function StageBar({ booking }: { booking: BookingSummaryView }) {
 
 /** Booking cards linking to `${hrefBase}/{id}`; used by customers and technicians. */
 export function BookingList({ bookings, hrefBase }: { bookings: BookingSummaryView[]; hrefBase: string }) {
+  const t = useT();
   return (
     <ul className="space-y-3">
       {bookings.map((b) => (
@@ -41,9 +43,9 @@ export function BookingList({ bookings, hrefBase }: { bookings: BookingSummaryVi
             <div className="flex flex-wrap items-start gap-x-3.5 gap-y-2">
               <ModeTile mode={b.mode} className="size-10" />
               <div className="min-w-0 flex-1 basis-[60%] sm:basis-0">
-                <p className="text-xs font-semibold tracking-wide text-primary uppercase">{bookingModeLabels[b.mode]}</p>
+                <p className="text-xs font-semibold tracking-wide text-primary uppercase">{t(bookingModeLabels[b.mode])}</p>
                 <h2 className="mt-0.5 font-semibold break-words text-foreground">{b.title}</h2>
-                <p className="text-sm text-muted-foreground">{b.serviceName}</p>
+                <p className="text-sm text-muted-foreground">{t(b.serviceName)}</p>
               </div>
               <BookingStatusBadge status={b.status} />
             </div>
@@ -51,16 +53,16 @@ export function BookingList({ bookings, hrefBase }: { bookings: BookingSummaryVi
             <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-sm text-muted-foreground">
               <span className="inline-flex items-center gap-1.5">
                 <MapPin className="size-4" aria-hidden="true" />
-                {b.city}, {b.district}
+                {b.city}, {t(b.district)}
               </span>
               {b.agreedTotalLkr !== null ? (
-                <span>Agreed {formatLkr(b.agreedTotalLkr)}</span>
+                <span>{t("Agreed {agreedTotal}", { agreedTotal: formatLkr(b.agreedTotalLkr) })}</span>
               ) : b.mode !== "quote_online" ? (
-                <span>Visit fee {b.inspectionFeeLkr > 0 ? formatLkr(b.inspectionFeeLkr) : "free"}</span>
+                <span>{t("Visit fee {inspectionFee}", { inspectionFee: b.inspectionFeeLkr > 0 ? formatLkr(b.inspectionFeeLkr) : t("free") })}</span>
               ) : null}
               <span className="inline-flex items-center gap-1.5">
                 <CalendarClock className="size-4" aria-hidden="true" />
-                Updated {formatDate(b.updatedAt)}
+                {t("Updated {updatedAt}", { updatedAt: formatDate(b.updatedAt, t.locale) })}
               </span>
             </div>
           </Link>

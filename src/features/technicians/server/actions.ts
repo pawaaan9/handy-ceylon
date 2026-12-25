@@ -36,7 +36,7 @@ export async function submitTechnicianApplicationAction(values: unknown): Promis
     const user = await requireActionUser(["customer"]);
     const input = technicianApplicationSchema.parse(values);
     await submitApplication(user, input);
-    revalidatePath("/technician", "layout");
+    revalidatePath("/[lang]/technician", "layout");
     return undefined;
   });
 }
@@ -46,7 +46,7 @@ export async function reviewTechnicianApplicationAction(values: unknown): Promis
     const admin = await requireActionUser(["admin"]);
     const input = reviewApplicationSchema.parse(values);
     await reviewApplication(admin, input);
-    revalidatePath("/admin", "layout");
+    revalidatePath("/[lang]/admin", "layout");
     return undefined;
   });
 }
@@ -59,7 +59,7 @@ function technicianAction(update: (uid: string) => Promise<void>): Promise<Actio
   return runAction(async () => {
     const user = await requireActionUser(["technician"]);
     await update(user.uid);
-    revalidatePath("/technician", "layout");
+    revalidatePath("/[lang]/technician", "layout");
     return undefined;
   });
 }
@@ -107,7 +107,7 @@ export async function suspendTechnicianAction(values: unknown): Promise<ActionRe
   return runAction(async () => {
     const admin = await requireActionUser(["admin"]);
     await suspendTechnician(admin, suspendTechnicianSchema.parse(values));
-    revalidatePath("/admin", "layout");
+    revalidatePath("/[lang]/admin", "layout");
     return undefined;
   });
 }
@@ -116,7 +116,7 @@ export async function reinstateTechnicianAction(values: unknown): Promise<Action
   return runAction(async () => {
     const admin = await requireActionUser(["admin"]);
     await reinstateTechnician(admin, reinstateTechnicianSchema.parse(values));
-    revalidatePath("/admin", "layout");
+    revalidatePath("/[lang]/admin", "layout");
     return undefined;
   });
 }

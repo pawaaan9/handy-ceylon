@@ -9,6 +9,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { useClientAuth } from "@/features/auth/components/firebase-auth-provider";
 import { storagePaths } from "@/lib/firestore/collections";
 import { safeObjectName, uploadFile } from "@/lib/firebase/upload";
+import { useT } from "#i18n";
 
 import { ALLOWED_DOCUMENT_TYPES, MAX_APPLICATION_DOCUMENTS, MAX_DOCUMENT_BYTES } from "../schemas";
 import { discardDocumentAction } from "../server/actions";
@@ -33,6 +34,7 @@ export function DocumentUploader({
   /** Paths already attached to a submitted application — never deleted here. */
   submittedPaths: string[];
 }) {
+  const t = useT();
   const clientAuth = useClientAuth();
   const inputRef = useRef<HTMLInputElement>(null);
   const hintId = useId();
@@ -43,11 +45,11 @@ export function DocumentUploader({
     if (!file) return;
     setError(null);
     if (!(ALLOWED_DOCUMENT_TYPES as readonly string[]).includes(file.type)) {
-      return setError("Upload a PDF, JPG, PNG or WebP file.");
+      return setError(t("Upload a PDF, JPG, PNG or WebP file."));
     }
-    if (file.size > MAX_DOCUMENT_BYTES) return setError("Each document must be smaller than 10 MB.");
+    if (file.size > MAX_DOCUMENT_BYTES) return setError(t("Each document must be smaller than 10 MB."));
     if (value.length >= MAX_APPLICATION_DOCUMENTS) {
-      return setError(`You can attach up to ${MAX_APPLICATION_DOCUMENTS} documents.`);
+      return setError(t("You can attach up to {MAX_APPLICATION_DOCUMENTS} documents.", { MAX_APPLICATION_DOCUMENTS }));
     }
     setProgress(0);
     try {
@@ -58,7 +60,7 @@ export function DocumentUploader({
       );
       onChange([...value, path]);
     } catch {
-      setError("Upload failed. Please try again.");
+      setError(t("Upload failed. Please try again."));
     } finally {
       setProgress(null);
       if (inputRef.current) inputRef.current.value = "";
@@ -83,7 +85,7 @@ export function DocumentUploader({
                 variant="ghost"
                 size="icon-sm"
                 onClick={() => remove(path)}
-                aria-label={`Remove ${documentName(path)}`}
+                aria-label={t("Remove {path}", { path: documentName(path) })}
               >
                 <X aria-hidden="true" />
               </Button>
@@ -113,11 +115,10 @@ export function DocumentUploader({
         ) : (
           <Paperclip data-icon="inline-start" aria-hidden="true" />
         )}
-        {progress !== null ? `Uploading ${progress}%` : "Attach document"}
+        {progress !== null ? t("Uploading {progress}%", { progress }) : t("Attach document")}
       </Button>
       <p id={hintId} className="text-xs text-muted-foreground">
-        Optional: NVQ certificates, training records or trade licences. PDF or image, up to 10 MB
-        each, maximum {MAX_APPLICATION_DOCUMENTS}. Only Handy Ceylon administrators can view them.
+        {t("Optional: NVQ certificates, training records or trade licences. PDF or image, up to 10 MB each, maximum {MAX_APPLICATION_DOCUMENTS}. Only Handy Ceylon administrators can view them.", { MAX_APPLICATION_DOCUMENTS })}
       </p>
       {error ? <FormAlert tone="error">{error}</FormAlert> : null}
     </div>

@@ -8,6 +8,7 @@ import { PaymentPanel } from "@/features/payments/components/payment-panel";
 import { BookingReviewPanel } from "@/features/reviews/components/booking-review-panel";
 import { BookingSupportPanel } from "@/features/support/components/booking-support-panel";
 import { formatDateTime, formatLkr } from "@/lib/format";
+import { getT } from "@/i18n/server";
 
 import { bookingModeLabels, bookingStatusLabels } from "../types";
 import type { BookingView } from "../views";
@@ -37,16 +38,17 @@ export async function BookingPanel({
   audience: "customer" | "technician" | "admin";
   viewerUid: string;
 }) {
+  const t = await getT();
   // Only the customer and the technician: for an administrator this is null (see features/messages/server/moderation.ts).
   const conversation = booking.conversationId ? await getConversation(viewerUid, booking.conversationId) : null;
-  const visitFeeLabel = booking.mode === "urgent" ? "Inspection fee" : "Visit fee";
+  const visitFeeLabel = booking.mode === "urgent" ? t("Inspection fee") : t("Visit fee");
 
   return (
     <div className="min-w-0 space-y-5">
       <Panel>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-base font-semibold text-foreground">
-            Job status <span className="font-normal text-muted-foreground">· {bookingModeLabels[booking.mode]}</span>
+            {t("Job status")}{" "}<span className="font-normal text-muted-foreground">· {t(bookingModeLabels[booking.mode])}</span>
           </h2>
           <BookingStatusBadge status={booking.status} className="px-3 py-1 text-sm" />
         </div>
@@ -54,11 +56,11 @@ export async function BookingPanel({
           <BookingProgress mode={booking.mode} status={booking.status} cancelledFrom={booking.cancellation?.fromStatus} />
           {audience === "admin" ? null : <NextSteps status={booking.status} audience={audience} mode={booking.mode} />}
           {booking.cancellation ? (
-            <FormAlert tone="info" title={`Cancelled by ${roleNames[booking.cancellation.by]}`}>
+            <FormAlert tone="info" title={t("Cancelled by {role}", { role: t(roleNames[booking.cancellation.by]) })}>
               <p>{booking.cancellation.reason}</p>
               {booking.cancellation.inspectionFeeDue ? (
                 <p className="mt-1">
-                  The agreed {visitFeeLabel.toLowerCase()} of {formatLkr(booking.inspectionFeeLkr)} is due.
+                  {t("The agreed {visitFeeLabel} of {inspectionFee} is due.", { visitFeeLabel: visitFeeLabel.toLowerCase(), inspectionFee: formatLkr(booking.inspectionFeeLkr) })}
                 </p>
               ) : null}
             </FormAlert>
@@ -68,25 +70,25 @@ export async function BookingPanel({
               <div>
                 <dt className="text-muted-foreground">{visitFeeLabel}</dt>
                 <dd className="mt-0.5 font-medium text-foreground">
-                  {booking.inspectionFeeLkr > 0 ? formatLkr(booking.inspectionFeeLkr) : "Free"}
+                  {booking.inspectionFeeLkr > 0 ? formatLkr(booking.inspectionFeeLkr) : t("Free")}
                 </dd>
               </div>
             ) : null}
             {booking.scheduledVisit ? (
               <div>
-                <dt className="text-muted-foreground">Agreed visit</dt>
-                <dd className="mt-0.5 font-medium text-foreground">{formatVisitSlot(booking.scheduledVisit)}</dd>
+                <dt className="text-muted-foreground">{t("Agreed visit")}</dt>
+                <dd className="mt-0.5 font-medium text-foreground">{formatVisitSlot(booking.scheduledVisit, t)}</dd>
               </div>
             ) : null}
             {booking.etaMinutes && !booking.arrivedAt ? (
               <div>
-                <dt className="text-muted-foreground">Arrival estimate</dt>
-                <dd className="mt-0.5 font-medium text-foreground">About {booking.etaMinutes} minutes after confirming</dd>
+                <dt className="text-muted-foreground">{t("Arrival estimate")}</dt>
+                <dd className="mt-0.5 font-medium text-foreground">{t("About {etaMinutes} minutes after confirming", { etaMinutes: booking.etaMinutes })}</dd>
               </div>
             ) : null}
             {booking.agreedTotalLkr !== null ? (
               <div>
-                <dt className="text-muted-foreground">Agreed price</dt>
+                <dt className="text-muted-foreground">{t("Agreed price")}</dt>
                 <dd className="mt-0.5 font-medium text-foreground">{formatLkr(booking.agreedTotalLkr)}</dd>
               </div>
             ) : null}
@@ -100,16 +102,16 @@ export async function BookingPanel({
 
       <CompletionPanel booking={booking} audience={audience} viewerUid={viewerUid} />
       {audience === "customer" && booking.status === "completed" ? (
-        <BookingReviewPanel bookingId={booking.id} customerUid={viewerUid} technicianName={booking.technician?.displayName ?? "the technician"} />
+        <BookingReviewPanel bookingId={booking.id} customerUid={viewerUid} technicianName={booking.technician?.displayName ?? t("the technician")} />
       ) : null}
 
       {booking.reschedules.length > 0 || canReschedule(booking.mode, booking.status) ? (
         <Panel
-          title="Visit time"
+          title={t("Visit time")}
           description={
             booking.scheduledVisit
-              ? `Booked for ${formatVisitSlot(booking.scheduledVisit)}. Either side can ask to move it until the technician sets off; the other side approves.`
-              : "No visit time is booked yet. Either side can propose one; the other side approves."
+              ? t("Booked for {scheduledVisit}. Either side can ask to move it until the technician sets off; the other side approves.", { scheduledVisit: formatVisitSlot(booking.scheduledVisit, t) })
+              : t("No visit time is booked yet. Either side can propose one; the other side approves.")
           }
         >
           <ReschedulePanel booking={booking} audience={audience} />
@@ -117,7 +119,7 @@ export async function BookingPanel({
       ) : null}
 
       {audience !== "technician" && booking.technician ? (
-        <Panel title={audience === "admin" ? "Technician" : "Your technician"}>
+        <Panel title={audience === "admin" ? t("Technician") : t("Your technician")}>
           <TechnicianCard technician={booking.technician} />
         </Panel>
       ) : null}
@@ -125,7 +127,7 @@ export async function BookingPanel({
       <PaymentPanel viewer={{ uid: viewerUid, role: audience }} bookingId={booking.id} />
 
       {booking.quotations.length > 0 ? (
-        <Panel title="Quotations" description="Every version is kept, including any accepted earlier.">
+        <Panel title={t("Quotations")} description={t("Every version is kept, including any accepted earlier.")}>
           <div className="space-y-4">
             {booking.quotations.map((q) => (
               <QuotationCard key={q.id} quotation={q} audience={audience === "technician" ? "technician" : "customer"} />
@@ -135,11 +137,11 @@ export async function BookingPanel({
       ) : null}
 
       {conversation ? (
-        <Panel title="Messages">
+        <Panel title={t("Messages")}>
           <Conversation
             conversation={conversation}
-            otherName={audience === "customer" ? (booking.technician?.displayName ?? "your technician") : "the customer"}
-            emptyHint="Use messages to agree details about the job's scope and timing."
+            otherName={audience === "customer" ? (booking.technician?.displayName ?? t("your technician")) : t("the customer")}
+            emptyHint={t("Use messages to agree details about the job's scope and timing.")}
           />
         </Panel>
       ) : null}
@@ -147,30 +149,25 @@ export async function BookingPanel({
       {audience === "customer" ? <BookingSupportPanel bookingId={booking.id} customerUid={viewerUid} /> : null}
 
       {audience === "admin" ? (
-        <Panel title="Messages">
+        <Panel title={t("Messages")}>
           <p className="text-sm text-muted-foreground">
-            Messages are private to the customer and the technician. If one of them reports the conversation, you can read
-            it under{" "}
-            <Link href="/admin/reports" className="font-medium text-primary hover:underline">
-              Message reports
-            </Link>
-            .
+            {t.rich("Messages are private to the customer and the technician. If one of them reports the conversation, you can read it under <a>Message reports</a>.", { a: (text) => <Link href="/admin/reports" className="font-medium text-primary hover:underline">{text}</Link> })}
           </p>
         </Panel>
       ) : null}
 
-      <Panel title="Job history">
+      <Panel title={t("Job history")}>
         <ol className="space-y-3">
           {booking.history.map((event, i) => (
             <li key={`${event.at}-${i}`} className="flex gap-3 text-sm">
               <span className="mt-1.5 size-2 shrink-0 rounded-[2px] bg-primary" aria-hidden="true" />
               <div>
                 <p className="font-medium text-foreground">
-                  {event.from === event.to ? "Visit time" : bookingStatusLabels[event.to]}{" "}
-                  <span className="font-normal text-muted-foreground">by {roleNames[event.actorRole]}</span>
+                  {event.from === event.to ? t("Visit time") : t(bookingStatusLabels[event.to])}{" "}
+                  <span className="font-normal text-muted-foreground">{t("by {role}", { role: t(roleNames[event.actorRole]) })}</span>
                 </p>
-                <p className="text-muted-foreground">{formatDateTime(new Date(event.at))}</p>
-                {event.note ? <p className="mt-0.5 text-muted-foreground">{event.note}</p> : null}
+                <p className="text-muted-foreground">{formatDateTime(new Date(event.at), t.locale)}</p>
+                {event.note ? <p className="mt-0.5 text-muted-foreground">{t.message(event.note)}</p> : null}
               </div>
             </li>
           ))}

@@ -7,6 +7,7 @@ import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { FormAlert } from "@/components/forms/form-alert";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
+import { useT } from "#i18n";
 
 import { refreshPaymentAction } from "../server/actions";
 
@@ -15,6 +16,7 @@ const MAX_CHECKS = 24;
 
 /** Re-reads a pending payment for two minutes, then leaves it to the button. */
 export function PaymentWatcher({ orderId }: { orderId: string }) {
+  const t = useT();
   const router = useRouter();
   const checks = useRef(0);
   const [pending, startTransition] = useTransition();
@@ -22,11 +24,11 @@ export function PaymentWatcher({ orderId }: { orderId: string }) {
 
   const check = useCallback(() => {
     startTransition(async () => {
-      const result = await refreshPaymentAction({ orderId }).catch(() => ({ ok: false as const, error: "We couldn't check just now. Try again." }));
+      const result = await refreshPaymentAction({ orderId }).catch(() => ({ ok: false as const, error: t("We couldn't check just now. Try again.") }));
       setError(result.ok ? null : result.error);
       router.refresh();
     });
-  }, [orderId, router]);
+  }, [orderId, router, t]);
 
   useEffect(() => {
     const timer = setInterval(() => {
@@ -41,7 +43,7 @@ export function PaymentWatcher({ orderId }: { orderId: string }) {
     <div className="space-y-3">
       <Button variant="outline" size="lg" onClick={check} disabled={pending}>
         {pending ? <Spinner data-icon="inline-start" aria-hidden="true" /> : <RefreshCw data-icon="inline-start" aria-hidden="true" />}
-        Check again
+        {t("Check again")}
       </Button>
       {error ? <FormAlert tone="error">{error}</FormAlert> : null}
     </div>

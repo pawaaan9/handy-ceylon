@@ -242,6 +242,7 @@ export async function reviewApplication(
       phoneNumber: app.phoneNumber,
       photoURL: customer.photoURL ?? app.photoURL,
       photoPath: customer.photoPath ?? null,
+      ...(customer.language ? { language: customer.language } : {}),
       bio: app.professionalIntroduction,
       categoryIds: app.serviceCategoryIds,
       servicesByCategory: {},
@@ -272,7 +273,7 @@ export async function reviewApplication(
       approvedBy: reviewer.uid,
       createdAt: now,
       updatedAt: now,
-    } satisfies Record<keyof Omit<TechnicianDoc, "baseLocation" | "lastUrgentAcceptedAt">, unknown>);
+    } satisfies Record<keyof Omit<TechnicianDoc, "baseLocation" | "lastUrgentAcceptedAt" | "language">, unknown>);
     notify(tx, input.applicantUid, {
       type: "account",
       title: "You're approved as a Handy Ceylon technician",

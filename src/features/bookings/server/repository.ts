@@ -454,10 +454,11 @@ export async function runBookingStep(actor: Actor, bookingId: string, step: Book
       ...update,
     });
     if (step === "confirm_visit") {
+      const away = booking.etaMinutes ? `about ${booking.etaMinutes} minutes away` : null;
       notify(tx, booking.customerId, {
         type: "visit_confirmed",
         title: "Your visit is confirmed",
-        body: `${booking.summary.title}${booking.etaMinutes ? `: about ${booking.etaMinutes} minutes away` : ""}. ${
+        body: `${booking.summary.title}${away ? `: ${away}` : ""}. ${
           booking.inspectionFeeLkr > 0 ? `Inspection fee ${formatLkr(booking.inspectionFeeLkr)}.` : "The inspection is free."
         }`,
         link: customerLinks.booking(bookingId),
@@ -577,7 +578,7 @@ export async function submitQuotation(
         : version > 1
           ? "Your revised quotation is ready"
           : "Your quotation is ready to approve",
-      body: `${booking.summary.title}: ${formatLkr(totals.totalLkr)}${acceptedQuote ? ` (was ${formatLkr(acceptedQuote.totalLkr)})` : ""}`,
+      body: `${booking.summary.title}: ${acceptedQuote ? `${formatLkr(totals.totalLkr)} (was ${formatLkr(acceptedQuote.totalLkr)})` : formatLkr(totals.totalLkr)}`,
       link: customerLinks.booking(input.bookingId),
       ...aboutBooking(input.bookingId, booking.requestId),
     });
@@ -771,7 +772,7 @@ function writeCancellation(tx: Transaction, c: CancellationWrite) {
           }
         : {
             type: "booking_cancelled" as const,
-            title: `Job cancelled by the ${actor.role === "admin" ? "Handy Ceylon team" : "customer"}`,
+            title: actor.role === "admin" ? "Job cancelled by the Handy Ceylon team" : "Job cancelled by the customer",
             body: `${booking.summary.title}: ${c.reason}`,
           }),
       link: technicianLinks.job(c.bookingId),
@@ -791,7 +792,7 @@ function writeCancellation(tx: Transaction, c: CancellationWrite) {
         }
       : {
           type: "booking_cancelled",
-          title: `Job cancelled by ${actor.role === "admin" ? "the Handy Ceylon team" : "the technician"}`,
+          title: actor.role === "admin" ? "Job cancelled by the Handy Ceylon team" : "Job cancelled by the technician",
           body: `${booking.summary.title}: ${c.reason}${outcome.reopensRequest ? " Your request is open again for other technicians." : ""}`,
           link: customerLinks.request(booking.requestId),
           ...about,

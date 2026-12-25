@@ -19,6 +19,7 @@ import { Button } from "@/components/ui/button";
 import { Radio } from "@/components/ui/radio";
 import { Spinner } from "@/components/ui/spinner";
 import { formatLkr } from "@/lib/format";
+import { useT } from "#i18n";
 
 import type { VisitSlot } from "../schemas";
 import { selectRemoteQuotationAction, selectVisitOfferAction } from "../server/actions";
@@ -42,6 +43,7 @@ function SelectDialog({
   disabled?: boolean;
   onConfirm: () => Promise<Result>;
 }) {
+  const t = useT();
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [pending, startTransition] = useTransition();
@@ -52,7 +54,7 @@ function SelectDialog({
     startTransition(async () => {
       const result = await onConfirm().catch(() => ({
         ok: false as const,
-        error: "We couldn't reach Handy Ceylon. Check your connection and try again — you won't be booked twice.",
+        error: t("We couldn't reach Handy Ceylon. Check your connection and try again — you won't be booked twice."),
       }));
       if (!result.ok) {
         setError(result.error);
@@ -81,7 +83,7 @@ function SelectDialog({
         </AlertDialogHeader>
         {error ? <FormAlert tone="error">{error}</FormAlert> : null}
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={pending}>Not yet</AlertDialogCancel>
+          <AlertDialogCancel disabled={pending}>{t("Not yet")}</AlertDialogCancel>
           <Button disabled={pending} onClick={confirm} aria-busy={pending}>
             {pending ? <Spinner data-icon="inline-start" aria-hidden="true" /> : null}
             {confirmLabel}
@@ -106,6 +108,7 @@ export function SelectOfferForm({
   proposedVisits: VisitSlot[];
   inspectionFeeLkr: number;
 }) {
+  const t = useT();
   const [picked, setPicked] = useState(0);
   // The list can get shorter while the page is open, when the technician edits their offer.
   const visitIndex = picked < proposedVisits.length ? picked : 0;
@@ -113,7 +116,7 @@ export function SelectOfferForm({
   return (
     <div className="space-y-3">
       <fieldset>
-        <legend className="text-sm font-medium text-foreground">Visit times offered</legend>
+        <legend className="text-sm font-medium text-foreground">{t("Visit times offered")}</legend>
         <div className="mt-2 grid gap-2 sm:grid-cols-3">
           {proposedVisits.map((slot, i) => (
             <label
@@ -121,27 +124,24 @@ export function SelectOfferForm({
               className="flex cursor-pointer items-start gap-2 rounded-md border bg-card p-2.5 text-sm transition-colors duration-300 hover:border-primary/40 has-[:checked]:border-primary has-[:checked]:bg-brand-soft has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-ring/50"
             >
               <Radio name={`visit-${technicianId}`} checked={visitIndex === i} onChange={() => setPicked(i)} />
-              {formatVisitSlot(slot)}
+              {formatVisitSlot(slot, t)}
             </label>
           ))}
         </div>
       </fieldset>
       <SelectDialog
-        trigger={`Choose ${technicianName}`}
-        title={`Book a visit with ${technicianName}?`}
-        confirmLabel="Book visit"
+        trigger={t("Choose {technicianName}", { technicianName })}
+        title={t("Book a visit with {technicianName}?", { technicianName })}
+        confirmLabel={t("Book visit")}
         description={
           <>
             <p>
-              Visit: <strong>{chosen ? formatVisitSlot(chosen) : "—"}</strong>
+              {t.rich("Visit: <b>{chosen}</b>", { b: (text) => <strong>{text}</strong> }, { chosen: chosen ? formatVisitSlot(chosen, t) : "—" })}
             </p>
             <p>
-              Visit fee:{" "}
-              <strong>{inspectionFeeLkr > 0 ? formatLkr(inspectionFeeLkr) : "Free"}</strong>. This covers the visit
-              and inspection only — repairs are quoted separately after the inspection, and nothing starts until you
-              approve that quotation.
+              {t.rich("Visit fee: <b>{inspectionFee}</b>. This covers the visit and inspection only — repairs are quoted separately after the inspection, and nothing starts until you approve that quotation.", { b: (text) => <strong>{text}</strong> }, { inspectionFee: inspectionFeeLkr > 0 ? formatLkr(inspectionFeeLkr) : t("Free") })}
             </p>
-            <p>Other technicians&apos; offers will be closed.</p>
+            <p>{t("Other technicians' offers will be closed.")}</p>
           </>
         }
         onConfirm={async () => {
@@ -166,22 +166,22 @@ export function SelectQuotationButton({
   totalLkr: number;
   disabled?: boolean;
 }) {
+  const t = useT();
   return (
     <SelectDialog
-      trigger="Select this quotation"
-      title={`Select ${technicianName}'s quotation?`}
-      confirmLabel={`Confirm job at ${formatLkr(totalLkr)}`}
+      trigger={t("Select this quotation")}
+      title={t("Select {technicianName}'s quotation?", { technicianName })}
+      confirmLabel={t("Confirm job at {total}", { total: formatLkr(totalLkr) })}
       disabled={disabled}
       description={
         <>
           <p>
-            This confirms the job at <strong>{formatLkr(totalLkr)}</strong> for the scope described in the quotation.
+            {t.rich("This confirms the job at <b>{total}</b> for the scope described in the quotation.", { b: (text) => <strong>{text}</strong> }, { total: formatLkr(totalLkr) })}
           </p>
           <p>
-            If the technician finds different conditions on site, they must send a revised quotation with a reason, and
-            no extra paid work happens until you approve it.
+            {t("If the technician finds different conditions on site, they must send a revised quotation with a reason, and no extra paid work happens until you approve it.")}
           </p>
-          <p>Other quotations will be closed.</p>
+          <p>{t("Other quotations will be closed.")}</p>
         </>
       }
       onConfirm={async () => {

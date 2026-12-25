@@ -7,8 +7,10 @@ import { LinePattern } from "@/components/illustrations/line-pattern";
 import { Container } from "@/components/layout/container";
 import { Button } from "@/components/ui/button";
 import { routes } from "@/config/site";
+import { useT } from "#i18n";
 
 export function FinalCta() {
+  const t = useT();
   return (
     <section aria-labelledby="final-cta-title" className="py-20 sm:py-28">
       <Container>
@@ -16,23 +18,22 @@ export function FinalCta() {
           <LinePattern className="text-white/[0.07]" />
           <div className="relative">
             <h2 id="final-cta-title" className="text-3xl font-semibold sm:text-4xl">
-              Something needs fixing at home?
+              {t("Something needs fixing at home?")}
             </h2>
             <p className="mt-3 max-w-lg text-white/80">
-              Tell us what&apos;s wrong and get help from verified technicians near you — with the price agreed before
-              work starts.
+              {t("Tell us what's wrong and get help from verified technicians near you — with the price agreed before work starts.")}
             </p>
             <div className="mt-8 flex flex-col gap-3 sm:flex-row">
               <Button asChild variant="urgent" size="xl" className="h-12 px-6">
                 <Link href={routes.getHelpNow}>
                   <Zap data-icon="inline-start" aria-hidden="true" />
-                  Get Help Now
+                  {t("Get Help Now")}
                 </Link>
               </Button>
               <Button asChild size="xl" className="h-12 bg-white px-6 text-primary hover:bg-white/90">
                 <Link href={routes.getAQuote}>
                   <FileText data-icon="inline-start" aria-hidden="true" />
-                  Get a Quote
+                  {t("Get a Quote")}
                 </Link>
               </Button>
             </div>
@@ -40,7 +41,7 @@ export function FinalCta() {
           <div className="relative hidden h-full min-h-72 overflow-hidden rounded-lg lg:block">
             <Image
               src={photos.plumberBathroom.src}
-              alt={photos.plumberBathroom.alt}
+              alt={t(photos.plumberBathroom.alt)}
               fill
               placeholder="blur"
               sizes="40vw"

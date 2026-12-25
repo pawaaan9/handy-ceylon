@@ -12,9 +12,9 @@ import { openCase, replyToCase, withdrawCase } from "./repository";
 /* The acting person and their role come from the session; the repositories check they belong to the case. */
 
 function refresh() {
-  revalidatePath("/customer", "layout");
-  revalidatePath("/technician", "layout");
-  revalidatePath("/admin", "layout");
+  revalidatePath("/[lang]/customer", "layout");
+  revalidatePath("/[lang]/technician", "layout");
+  revalidatePath("/[lang]/admin", "layout");
 }
 
 export async function openCaseAction(values: unknown): Promise<ActionResult<{ id: string }>> {

@@ -1,5 +1,8 @@
 import { siteConfig } from "@/config/site";
 
+import { defaultLocale, type Locale } from "@/i18n/config";
+import { english, type Translator } from "@/i18n/translate";
+
 import { emailArt, type EmailArt } from "./email-art";
 
 /** A picture that travels inside the message; the HTML shows it as `cid:<cid>`. */
@@ -12,10 +15,10 @@ const escapeHtml = (value: string) =>
 /** One line, no control characters: safe as an email subject. */
 const oneLine = (value: string) => value.replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g, " ").trim();
 
-/** Only paths inside this site become links. */
-export function absoluteLink(link: string | null, publicUrl: string): string | null {
+/** Only paths inside this site become links. Languages other than English are named in the address, for whatever device it opens on. */
+export function absoluteLink(link: string | null, publicUrl: string, locale: Locale = defaultLocale): string | null {
   if (!link || !link.startsWith("/") || link.startsWith("//") || link.includes("\\")) return null;
-  return `${publicUrl}${link}`;
+  return `${publicUrl}${locale === defaultLocale ? "" : `/${locale}`}${link}`;
 }
 
 /** The site's colours (globals.css) as hex, because mail programs don't know oklch or CSS variables. */
@@ -30,7 +33,7 @@ const color = {
   tealSoft: "#e2f9f5",
   sand: "#fbedd5",
 };
-const font = "Sora,'Segoe UI',Helvetica,Arial,sans-serif";
+const font = "Sora,'Noto Serif Sinhala','Noto Sans Tamil','Segoe UI',Helvetica,Arial,sans-serif";
 const headerColor: Record<EmailArt, string> = { account: color.teal, security: color.navy, updates: color.navy };
 
 export type EmailContent = {
@@ -56,9 +59,10 @@ export type EmailContent = {
 /**
  * Every email the app sends uses this layout: the drawn header, then one flat
  * box like the site's own. Tables and inline styles, because that is what mail
- * programs understand. All text is escaped here, so callers pass plain text.
+ * programs understand. All text is escaped here, so callers pass plain text,
+ * already in the reader's language.
  */
-export function renderLayout(content: EmailContent): RenderedMessage {
+export function renderLayout(content: EmailContent, t: Translator = english): RenderedMessage {
   const { action, points, note } = content;
   const paragraphs = content.paragraphs.map((p) => p.trim()).filter(Boolean);
 
@@ -90,12 +94,12 @@ ${p(points.title, `margin-bottom:10px;font-size:14px;line-height:20px;font-weigh
     : "";
   const address =
     action && content.showAddress
-      ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 24px"><tr><td bgcolor="${color.sand}" style="background:${color.sand};border-radius:8px;padding:14px 20px;font-family:${font};font-size:12px;line-height:18px;color:${color.text}">Button not working? Copy this address into your browser:<br><span style="word-break:break-all;color:${color.muted}">${escapeHtml(action.url)}</span></td></tr></table>`
+      ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 24px"><tr><td bgcolor="${color.sand}" style="background:${color.sand};border-radius:8px;padding:14px 20px;font-family:${font};font-size:12px;line-height:18px;color:${color.text}">${escapeHtml(t("Button not working? Copy this address into your browser:"))}<br><span style="word-break:break-all;color:${color.muted}">${escapeHtml(action.url)}</span></td></tr></table>`
       : "";
 
   const cid = `${content.art}@handy-ceylon`;
   const html = `<!doctype html>
-<html lang="en">
+<html lang="${t.locale}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -110,7 +114,7 @@ ${p(points.title, `margin-bottom:10px;font-size:14px;line-height:20px;font-weigh
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background:${color.card};border:1px solid ${color.border};border-radius:8px;border-collapse:separate;overflow:hidden">
 <tr><td bgcolor="${headerColor[content.art]}" style="background:${headerColor[content.art]};border-radius:7px 7px 0 0"><img src="cid:${cid}" width="600" alt="${escapeHtml(siteConfig.name)}" style="display:block;width:100%;height:auto;border:0;border-radius:7px 7px 0 0;font-family:${font};font-size:22px;line-height:64px;font-weight:600;color:#ffffff;text-indent:28px"></td></tr>
 <tr><td class="pad" style="padding:32px 32px 8px">
-${p(content.eyebrow, `margin-bottom:6px;font-size:12px;line-height:18px;font-weight:600;letter-spacing:1.4px;text-transform:uppercase;color:${color.teal}`)}
+${p(content.eyebrow, `margin-bottom:6px;font-size:12px;line-height:18px;font-weight:600;${t.locale === defaultLocale ? "letter-spacing:1.4px;" : ""}text-transform:uppercase;color:${color.teal}`)}
 <h1 style="margin:0 0 14px;font-family:${font};font-size:24px;line-height:32px;font-weight:600;color:${color.text}">${escapeHtml(content.title)}</h1>
 ${paragraphs.map((value) => p(value, `font-size:15px;line-height:24px;color:${color.text}`)).join("\n")}
 ${button}
@@ -146,17 +150,21 @@ const areas: [path: RegExp, eyebrow: string, button: string][] = [
 export function renderEmail(
   notification: { title: string; body: string; link: string | null },
   publicUrl: string,
+  t: Translator = english,
 ): RenderedMessage {
-  const subject = oneLine(notification.title).slice(0, 150);
-  const url = absoluteLink(notification.link, publicUrl);
-  const [, eyebrow, label] = areas.find(([path]) => url && path.test(notification.link!)) ?? [null, "Update", `Open ${siteConfig.name}`];
-  return renderLayout({
-    art: "updates",
-    subject,
-    eyebrow,
-    title: subject,
-    paragraphs: [notification.body.trim().slice(0, 1000)],
-    action: url ? { label, url } : null,
-    footer: `You're receiving this because of activity on your ${siteConfig.name} account. ${siteConfig.name} never asks for your password or card details by email.`,
-  });
+  const subject = oneLine(t.message(notification.title)).slice(0, 150);
+  const url = absoluteLink(notification.link, publicUrl, t.locale);
+  const [, eyebrow, label] = areas.find(([path]) => url && path.test(notification.link!)) ?? [null, "Update", "Open Handy Ceylon"];
+  return renderLayout(
+    {
+      art: "updates",
+      subject,
+      eyebrow: t(eyebrow),
+      title: subject,
+      paragraphs: [t.message(notification.body.trim()).slice(0, 1000)],
+      action: url ? { label: t(label), url } : null,
+      footer: `${t("You're receiving this because of activity on your Handy Ceylon account.")} ${t("Handy Ceylon never asks for your password or card details by email.")}`,
+    },
+    t,
+  );
 }

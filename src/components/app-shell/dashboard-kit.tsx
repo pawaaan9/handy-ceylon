@@ -2,6 +2,7 @@ import { ArrowRight, ArrowUpRight, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 
 import { cn } from "@/lib/utils";
+import { useT } from "#i18n";
 
 const tileTones = {
   primary: "bg-brand-soft text-primary",
@@ -65,13 +66,13 @@ export function DashboardHero({
       className={cn("flex min-w-0 flex-col overflow-hidden rounded-lg text-white", toolbar ? "" : fill, className)}
     >
       <div className={cn("relative flex-1 md:min-h-60", fill)}>
-        <div className="relative z-10 p-5 sm:p-6 md:max-w-[56%]">
+        <div className="relative z-10 p-5 sm:p-6 md:max-w-[56%] md:local:max-w-[54%]">
           <p className="text-[11px] leading-4 font-semibold tracking-[0.12em] uppercase">{eyebrow}</p>
           <h1 className="mt-1.5 text-2xl font-semibold sm:text-3xl">{title}</h1>
           {description ? <div className="mt-2 text-sm text-white/90">{description}</div> : null}
           {actions ? <div className="mt-5 flex flex-wrap gap-2">{actions}</div> : null}
         </div>
-        <div className="pointer-events-none aspect-[48/21] w-full md:absolute md:inset-y-0 md:right-0 md:aspect-auto md:w-[60%] [&>svg]:block [&>svg]:size-full">
+        <div className="pointer-events-none aspect-[48/21] w-full md:absolute md:inset-y-0 md:right-0 md:aspect-auto md:w-[60%] md:local:w-[52%] [&>svg]:block [&>svg]:size-full">
           {art}
         </div>
       </div>
@@ -84,13 +85,13 @@ export function DashboardHero({
                 <span className={cn("flex size-9 shrink-0 items-center justify-center rounded-md", solidTones[s.tone])} aria-hidden="true">
                   <Icon className="size-4.5" />
                 </span>
-                <span className="min-w-0">
+                <span className="min-w-0 local:beside-icon">
                   <span className="block text-xs whitespace-nowrap text-white/85">{s.label}</span>
                   <span className="block truncate text-base font-semibold tabular-nums">{s.value}</span>
                 </span>
               </>
             );
-            const box = cn("flex h-full items-center gap-2.5 px-3.5 py-3.5", tone === "primary" ? "bg-[color-mix(in_oklab,var(--primary)_82%,var(--navy))]" : "bg-[color-mix(in_oklab,var(--navy)_92%,white)]");
+            const box = cn("flex h-full items-center gap-x-2.5 gap-y-1.5 px-3.5 py-3.5 local:flex-wrap", tone === "primary" ? "bg-[color-mix(in_oklab,var(--primary)_82%,var(--navy))]" : "bg-[color-mix(in_oklab,var(--navy)_92%,white)]");
             return (
               <li key={s.label}>
                 {s.href ? (
@@ -152,9 +153,9 @@ export function ActionTile({
 export function StatTile({ label, value, tone, icon, note }: { label: string; value: React.ReactNode; tone: TileTone; icon: LucideIcon; note?: React.ReactNode }) {
   return (
     <div className="rounded-lg border bg-card p-4">
-      <div className="flex items-center gap-2.5">
+      <div className="flex items-center gap-x-2.5 gap-y-1.5 local:flex-wrap">
         <IconTile icon={icon} tone={tone} />
-        <p className="text-sm font-medium text-muted-foreground">{label}</p>
+        <p className="text-sm local:beside-icon font-medium text-muted-foreground">{label}</p>
       </div>
       <p className="mt-3 text-xl font-semibold tracking-tight text-foreground tabular-nums">{value}</p>
       {note ? <p className="mt-1 text-xs text-muted-foreground">{note}</p> : null}
@@ -164,6 +165,7 @@ export function StatTile({ label, value, tone, icon, note }: { label: string; va
 
 /** Steps as boxes that fill up one after the other. */
 export function Meter({ value, max, label, note, tone = "primary" }: { value: number; max: number; label: string; note?: React.ReactNode; tone?: "primary" | "urgent" }) {
+  const t = useT();
   return (
     <div>
       <div className="flex gap-1" role="meter" aria-valuemin={0} aria-valuemax={max} aria-valuenow={value} aria-label={label}>
@@ -178,7 +180,7 @@ export function Meter({ value, max, label, note, tone = "primary" }: { value: nu
           </span>
         ))}
       </div>
-      <p className="mt-2 text-xs text-muted-foreground">{note ?? `${value} of ${max} complete`}</p>
+      <p className="mt-2 text-xs text-muted-foreground">{note ?? t("{value} of {max} complete", { value, max })}</p>
     </div>
   );
 }
@@ -259,8 +261,8 @@ export function SplitBar({ label, parts }: { label: string; parts: { label: stri
 
 export function SectionTitle({ children, action }: { children: React.ReactNode; action?: React.ReactNode }) {
   return (
-    <div className="flex items-center justify-between gap-3">
-      <h2 className="text-base font-semibold text-foreground">{children}</h2>
+    <div className="flex items-center justify-between gap-x-3 gap-y-1 local:flex-wrap">
+      <h2 className="text-base local:beside-icon font-semibold text-foreground">{children}</h2>
       {action}
     </div>
   );

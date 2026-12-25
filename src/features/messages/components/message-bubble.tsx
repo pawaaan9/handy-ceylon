@@ -4,6 +4,7 @@ import { isImageType } from "@/features/attachments/types";
 import { formatBytes } from "@/features/requests/format";
 import { formatDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { useT } from "#i18n";
 
 import type { MessageView } from "../schemas";
 
@@ -19,6 +20,7 @@ export function MessageBubble({
   right: boolean;
   showName?: boolean;
 }) {
+  const t = useT();
   return (
     <li className={cn("flex", right ? "justify-end" : "justify-start")}>
       <div
@@ -51,7 +53,7 @@ export function MessageBubble({
           </ul>
         ) : null}
         <p className={cn("mt-1 text-[11px]", right ? "text-primary-foreground" : "text-muted-foreground")}>
-          {formatDateTime(new Date(m.at))}
+          {formatDateTime(new Date(m.at), t.locale)}
         </p>
       </div>
     </li>

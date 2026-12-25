@@ -6,6 +6,11 @@ import { after } from "next/server";
 
 import { getMessagingConfig, readyChannels } from "@/config/messaging.server";
 import { assertAdmin, type AdminActor } from "@/features/admin/server/actor";
+import { accountLanguage } from "@/features/users/server/language";
+import { defaultLocale } from "@/i18n/config";
+import { translatorFor } from "@/i18n/dictionaries";
+import { requestTranslator } from "@/i18n/request";
+import { english } from "@/i18n/translate";
 import { adminAuth, adminDb } from "@/lib/firebase/admin";
 import { collections, roleCollections } from "@/lib/firestore/collections";
 import type { NotificationDeliveryDoc } from "@/lib/firestore/models";
@@ -148,7 +153,7 @@ export async function deliver(id: string, now = Date.now()): Promise<DeliverySta
   try {
     const address = channelAddress(provider.channel, await lookUpUser(claimed.recipientId));
     if ("skip" in address) return settle({ status: "skipped", lastError: address.skip });
-    result = await provider.send({ id, to: address.to, ...renderEmail(claimed, publicUrl) });
+    result = await provider.send({ id, to: address.to, ...renderEmail(claimed, publicUrl, await translatorFor((await accountLanguage(claimed.recipientId)) ?? defaultLocale)) });
   } catch (error) {
     console.error("[notifications] provider threw", provider.name, error);
     result = { ok: false, retryable: true, error: "Something went wrong while sending." };
@@ -230,7 +235,7 @@ export async function sendTestEmail(actor: AdminActor): Promise<void> {
   const result = await provider.send({
     id: `test-${crypto.randomUUID()}`,
     to: address.to,
-    ...renderEmail({ title: "Email is working", body: "This is a test from the admin panel.", link: "/admin/delivery" }, publicUrl),
+    ...renderEmail({ title: "Email is working", body: "This is a test from the admin panel.", link: "/admin/delivery" }, publicUrl, await requestTranslator().catch(() => english)),
   });
   if (!result.ok) throw new UserFacingError(`Nothing was sent. ${result.error}`);
 }

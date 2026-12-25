@@ -11,6 +11,7 @@ import { createContext, use, useEffect, useRef, useState } from "react";
 
 import { isFirebaseClientConfigured } from "@/config/env.client";
 import { getFirebaseClient } from "@/lib/firebase/client";
+import { useT } from "#i18n";
 
 import { restoreClientSessionAction } from "../server/actions";
 import type { UserRole } from "../roles";
@@ -37,10 +38,11 @@ export function FirebaseAuthProvider({
   role: UserRole | null;
   children: React.ReactNode;
 }) {
+  const t = useT();
   const [state, setState] = useState<ClientAuthState>(() =>
     isFirebaseClientConfigured()
       ? { status: "loading", user: null }
-      : { status: "error", user: null, message: "Firebase is not configured." },
+      : { status: "error", user: null, message: t("Firebase is not configured.") },
   );
   const restoring = useRef(false);
 
@@ -63,7 +65,7 @@ export function FirebaseAuthProvider({
         setState({
           status: "error",
           user: null,
-          message: "Your session needs to be refreshed. Please log in again.",
+          message: t("Your session needs to be refreshed. Please log in again."),
         });
       } finally {
         restoring.current = false;
@@ -87,7 +89,7 @@ export function FirebaseAuthProvider({
       }
       setState({ status: "ready", user });
     });
-  }, [uid, role]);
+  }, [uid, role, t]);
 
   return <ClientAuthContext value={state}>{children}</ClientAuthContext>;
 }

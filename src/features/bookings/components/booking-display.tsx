@@ -4,6 +4,8 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { TableScroll } from "@/components/ui/table-scroll";
 import { formatDate, formatLkr, formatLocalMobile, initials } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import type { Translator } from "@/i18n/translate";
+import { useT } from "#i18n";
 
 import {
   bookingStatusLabels,
@@ -28,6 +30,7 @@ const statusTones: Partial<Record<BookingStatus, string>> = {
 };
 
 export function BookingStatusBadge({ status, className }: { status: BookingStatus; className?: string }) {
+  const t = useT();
   return (
     <span
       className={cn(
@@ -36,7 +39,7 @@ export function BookingStatusBadge({ status, className }: { status: BookingStatu
         className,
       )}
     >
-      {bookingStatusLabels[status]}
+      {t(bookingStatusLabels[status])}
     </span>
   );
 }
@@ -91,12 +94,13 @@ export function BookingProgress({
   status: BookingStatus;
   cancelledFrom?: BookingStatus;
 }) {
+  const t = useT();
   const list = stages[mode];
   const effective = status === "cancelled" ? cancelledFrom : status;
   const currentIndex = list.findIndex((p) => effective && p.statuses.includes(effective));
   return (
     // As many columns as fit, because the card is narrower than the screen.
-    <ol className="grid gap-x-2 gap-y-3 sm:grid-cols-[repeat(auto-fit,minmax(6.5rem,1fr))]" aria-label="Job progress">
+    <ol className="grid gap-x-2 gap-y-3 sm:grid-cols-[repeat(auto-fit,minmax(6.5rem,1fr))]" aria-label={t("Job progress")}>
       {list.map((p, i) => {
         const done = status === "completed" || i < currentIndex;
         const current = i === currentIndex && status !== "completed";
@@ -111,8 +115,8 @@ export function BookingProgress({
             />
             <span className={cn("flex items-center gap-1 text-xs", current ? "font-semibold text-foreground" : "text-muted-foreground")}>
               {done ? <Check className="size-3 text-primary" aria-hidden="true" /> : null}
-              {p.label}
-              {done ? <span className="sr-only"> (done)</span> : null}
+              {t(p.label)}
+              {done ? <span className="sr-only">{" "}{t("(done)")}</span> : null}
             </span>
           </li>
         );
@@ -123,6 +127,7 @@ export function BookingProgress({
 
 /** A verified technician's profile, as customers see it when comparing or booking. */
 export function TechnicianCard({ technician, compact }: { technician: TechnicianPublicView; compact?: boolean }) {
+  const t = useT();
   return (
     <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
       <Avatar className={cn("border", compact ? "size-12" : "size-16")}>
@@ -137,11 +142,11 @@ export function TechnicianCard({ technician, compact }: { technician: Technician
           {technician.verified ? (
             <span className="inline-flex items-center gap-1 rounded-sm bg-success/10 px-2.5 py-0.5 text-xs font-semibold text-success">
               <BadgeCheck className="size-3.5" aria-hidden="true" />
-              Verified by Handy Ceylon
+              {t("Verified by Handy Ceylon")}
             </span>
           ) : (
             <span className="rounded-sm bg-muted px-2.5 py-0.5 text-xs font-semibold text-muted-foreground">
-              Account not active
+              {t("Account not active")}
             </span>
           )}
         </div>
@@ -149,16 +154,16 @@ export function TechnicianCard({ technician, compact }: { technician: Technician
           <span className="inline-flex items-center gap-1.5">
             <Star className="size-4 text-clay" aria-hidden="true" />
             {technician.ratingCount > 0
-              ? `${technician.ratingAverage.toFixed(1)} (${technician.ratingCount} review${technician.ratingCount === 1 ? "" : "s"})`
-              : "No reviews yet"}
+              ? t.n(technician.ratingCount, "{ratingAverage} ({n} review)", "{ratingAverage} ({n} reviews)", { ratingAverage: technician.ratingAverage.toFixed(1) })
+              : t("No reviews yet")}
           </span>
           <span className="inline-flex items-center gap-1.5">
             <Briefcase className="size-4" aria-hidden="true" />
-            {technician.yearsOfExperience} years’ experience · {technician.completedJobs} job{technician.completedJobs === 1 ? "" : "s"} completed
+            {t.n(technician.completedJobs, "{yearsOfExperience} years’ experience · {n} job completed", "{yearsOfExperience} years’ experience · {n} jobs completed", { yearsOfExperience: technician.yearsOfExperience })}
           </span>
           <span className="inline-flex items-center gap-1.5">
             <MapPin className="size-4" aria-hidden="true" />
-            {technician.city}, {technician.district}
+            {technician.city}, {t(technician.district)}
           </span>
           {technician.phoneNumber ? (
             <a
@@ -171,7 +176,7 @@ export function TechnicianCard({ technician, compact }: { technician: Technician
           ) : null}
         </div>
         {!compact && technician.skills.length > 0 ? (
-          <ul className="flex flex-wrap gap-1.5" aria-label="Skills">
+          <ul className="flex flex-wrap gap-1.5" aria-label={t("Skills")}>
             {technician.skills.slice(0, 8).map((skill) => (
               <li key={skill} className="rounded-sm bg-brand-soft px-2.5 py-1 text-xs font-medium text-primary">
                 {skill}
@@ -180,17 +185,17 @@ export function TechnicianCard({ technician, compact }: { technician: Technician
           </ul>
         ) : null}
         {!compact && technician.approvedAt ? (
-          <p className="text-xs text-muted-foreground">Verified since {formatDate(technician.approvedAt)}</p>
+          <p className="text-xs text-muted-foreground">{t("Verified since {approvedAt}", { approvedAt: formatDate(technician.approvedAt, t.locale) })}</p>
         ) : null}
       </div>
     </div>
   );
 }
 
-function quotationTitle(q: QuotationView): string {
-  if (q.revisionOfQuotationId) return `Revised quotation (v${q.version})`;
-  if (q.mode === "quote_online") return q.version > 1 ? `Online quotation (v${q.version})` : "Online quotation";
-  return q.version > 1 ? `Quotation (revision ${q.version - 1})` : "Quotation";
+function quotationTitle(q: QuotationView, t: Translator): string {
+  if (q.revisionOfQuotationId) return t("Revised quotation (v{version})", { version: q.version });
+  if (q.mode === "quote_online") return q.version > 1 ? t("Online quotation (v{version})", { version: q.version }) : t("Online quotation");
+  return q.version > 1 ? t("Quotation (revision {number})", { number: q.version - 1 }) : t("Quotation");
 }
 
 /**
@@ -199,28 +204,29 @@ function quotationTitle(q: QuotationView): string {
  * exactly what changed from the accepted quotation.
  */
 export function QuotationCard({ quotation: q, audience }: { quotation: QuotationView; audience: "customer" | "technician" }) {
-  const status = audience === "technician" && q.status === "submitted" ? "Waiting for the customer" : quotationStatusLabels[q.status];
+  const t = useT();
+  const status = audience === "technician" && q.status === "submitted" ? t("Waiting for the customer") : t(quotationStatusLabels[q.status]);
   const repairLkr = q.labourLkr + q.materialsLkr + q.additionalLkr;
   return (
-    <article className="rounded-md border" aria-label={quotationTitle(q)}>
+    <article className="rounded-md border" aria-label={quotationTitle(q, t)}>
       <header className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3">
-        <h3 className="font-semibold text-foreground">{quotationTitle(q)}</h3>
+        <h3 className="font-semibold text-foreground">{quotationTitle(q, t)}</h3>
         <span className="text-sm text-muted-foreground">
-          {status} · {formatDate(q.createdAt)}
-          {q.status === "submitted" ? ` · valid until ${formatDate(q.validUntil)}` : ""}
+          {status} · {formatDate(q.createdAt, t.locale)}
+          {q.status === "submitted" ? t(" · valid until {validUntil}", { validUntil: formatDate(q.validUntil, t.locale) }) : ""}
         </span>
       </header>
       <div className="space-y-4 p-4 text-sm">
         {q.revisionReason ? (
           <div className="rounded-md border border-urgent/30 bg-urgent-soft px-3 py-2">
-            <p className="font-medium text-foreground">Why the price changed</p>
+            <p className="font-medium text-foreground">{t("Why the price changed")}</p>
             <p className="mt-0.5 break-words whitespace-pre-line text-foreground">{q.revisionReason}</p>
           </div>
         ) : null}
         {q.differences ? (
           <div>
             <p className="font-medium text-foreground">
-              Change from the accepted quotation:{" "}
+              {t("Change from the accepted quotation: ")}
               <span className={q.differences.totalChangeLkr > 0 ? "text-urgent" : "text-success"}>
                 {q.differences.totalChangeLkr >= 0 ? "+" : "−"}
                 {formatLkr(Math.abs(q.differences.totalChangeLkr))}
@@ -228,14 +234,14 @@ export function QuotationCard({ quotation: q, audience }: { quotation: Quotation
             </p>
             <ul className="mt-1 space-y-0.5 text-muted-foreground">
               {q.differences.added.map((l, i) => (
-                <li key={`a${i}`}>Added: {l.description} ({formatLkr(l.amountLkr)})</li>
+                <li key={`a${i}`}>{t("Added: {description} ({amount})", { description: l.description, amount: formatLkr(l.amountLkr) })}</li>
               ))}
               {q.differences.removed.map((l, i) => (
-                <li key={`r${i}`}>Removed: {l.description} ({formatLkr(l.amountLkr)})</li>
+                <li key={`r${i}`}>{t("Removed: {description} ({amount})", { description: l.description, amount: formatLkr(l.amountLkr) })}</li>
               ))}
               {q.differences.changed.map((l, i) => (
                 <li key={`c${i}`}>
-                  Changed: {l.description} ({formatLkr(l.beforeLkr)} → {formatLkr(l.afterLkr)})
+                  {t("Changed: {description} ({before} → {after})", { description: l.description, before: formatLkr(l.beforeLkr), after: formatLkr(l.afterLkr) })}
                 </li>
               ))}
             </ul>
@@ -243,27 +249,27 @@ export function QuotationCard({ quotation: q, audience }: { quotation: Quotation
         ) : null}
         {q.inspectionFindings ? (
           <div>
-            <p className="font-medium text-foreground">{q.mode === "quote_online" ? "On-site findings" : "Inspection findings"}</p>
+            <p className="font-medium text-foreground">{q.mode === "quote_online" ? t("On-site findings") : t("Inspection findings")}</p>
             <p className="mt-1 break-words whitespace-pre-line text-muted-foreground">{q.inspectionFindings}</p>
           </div>
         ) : null}
-        <TableScroll label="Quotation items">
+        <TableScroll label={t("Quotation items")}>
           <table className="w-full min-w-[24rem] text-left">
-            <caption className="sr-only">Quotation items</caption>
+            <caption className="sr-only">{t("Quotation items")}</caption>
             <thead className="text-xs text-muted-foreground">
               <tr className="border-b">
-                <th scope="col" className="py-2 pr-2 font-medium">Item</th>
-                <th scope="col" className="py-2 pr-2 font-medium">Type</th>
-                <th scope="col" className="py-2 pr-2 text-right font-medium">Qty</th>
-                <th scope="col" className="py-2 pr-2 text-right font-medium">Unit price</th>
-                <th scope="col" className="py-2 text-right font-medium">Amount</th>
+                <th scope="col" className="py-2 pr-2 font-medium">{t("Item")}</th>
+                <th scope="col" className="py-2 pr-2 font-medium">{t("Type")}</th>
+                <th scope="col" className="py-2 pr-2 text-right font-medium">{t("Qty")}</th>
+                <th scope="col" className="py-2 pr-2 text-right font-medium">{t("Unit price")}</th>
+                <th scope="col" className="py-2 text-right font-medium">{t("Amount")}</th>
               </tr>
             </thead>
             <tbody>
               {q.lineItems.map((line, i) => (
                 <tr key={i} className="border-b last:border-0">
                   <td className="py-2 pr-2 text-foreground">{line.description}</td>
-                  <td className="py-2 pr-2 text-muted-foreground">{quotationLineKindLabels[line.kind]}</td>
+                  <td className="py-2 pr-2 text-muted-foreground">{t(quotationLineKindLabels[line.kind])}</td>
                   <td className="py-2 pr-2 text-right tabular-nums">{line.quantity}</td>
                   <td className="py-2 pr-2 text-right whitespace-nowrap tabular-nums">{formatLkr(line.unitPriceLkr)}</td>
                   <td className="py-2 text-right whitespace-nowrap tabular-nums">{formatLkr(line.amountLkr)}</td>
@@ -273,31 +279,31 @@ export function QuotationCard({ quotation: q, audience }: { quotation: Quotation
           </table>
         </TableScroll>
         <dl className="ml-auto max-w-xs space-y-1.5">
-          <TotalRow label="Labour" value={q.labourLkr} />
-          <TotalRow label="Materials" value={q.materialsLkr} />
-          <TotalRow label="Additional charges" value={q.additionalLkr} />
+          <TotalRow label={t("Labour")} value={q.labourLkr} />
+          <TotalRow label={t("Materials")} value={q.materialsLkr} />
+          <TotalRow label={t("Additional charges")} value={q.additionalLkr} />
           <div className="flex justify-between border-t pt-1.5 font-medium text-foreground">
-            <dt>Repair charges</dt>
+            <dt>{t("Repair charges")}</dt>
             <dd className="tabular-nums">{formatLkr(repairLkr)}</dd>
           </div>
           {q.mode !== "quote_online" ? (
-            <TotalRow label={q.mode === "urgent" ? "Inspection fee (agreed)" : "Visit fee (agreed)"} value={q.inspectionFeeLkr} />
+            <TotalRow label={q.mode === "urgent" ? t("Inspection fee (agreed)") : t("Visit fee (agreed)")} value={q.inspectionFeeLkr} />
           ) : null}
           <div className="flex justify-between border-t pt-2 text-base font-semibold text-foreground">
-            <dt>Total price</dt>
+            <dt>{t("Total price")}</dt>
             <dd className="tabular-nums">{formatLkr(q.totalLkr)}</dd>
           </div>
         </dl>
         <dl className="grid gap-3 sm:grid-cols-2">
-          {q.estimatedDurationHours ? <Detail label="Estimated time" value={`About ${q.estimatedDurationHours} hours`} /> : null}
-          {q.exclusions ? <Detail label="Not included" value={q.exclusions} /> : null}
-          {q.assumptions ? <Detail label="Based on" value={q.assumptions} /> : null}
-          {q.notes ? <Detail label="Notes" value={q.notes} /> : null}
+          {q.estimatedDurationHours ? <Detail label={t("Estimated time")} value={t("About {estimatedDurationHours} hours", { estimatedDurationHours: q.estimatedDurationHours })} /> : null}
+          {q.exclusions ? <Detail label={t("Not included")} value={q.exclusions} /> : null}
+          {q.assumptions ? <Detail label={t("Based on")} value={q.assumptions} /> : null}
+          {q.notes ? <Detail label={t("Notes")} value={q.notes} /> : null}
         </dl>
         {q.decisionReason ? (
           <p className="rounded-md bg-sand/50 px-3 py-2 text-foreground">
             <span className="font-medium">
-              {q.status === "revision_requested" ? "Customer asked for a revision:" : "Customer's reason:"}
+              {q.status === "revision_requested" ? t("Customer asked for a revision:") : t("Customer's reason:")}
             </span>{" "}
             {q.decisionReason}
           </p>
@@ -391,10 +397,11 @@ export const nextStepText = (status: BookingStatus, audience: Audience, mode: Bo
   (mode === "quote_online" ? onlineSteps[status]?.[audience] : undefined) ?? nextSteps[status][audience];
 
 export function NextSteps({ status, audience, mode }: { status: BookingStatus; audience: Audience; mode: BookingMode }) {
+  const t = useT();
   return (
     <p className="rounded-md bg-sand/50 px-4 py-3 text-sm text-foreground">
-      <span className="font-semibold">Next: </span>
-      {nextStepText(status, audience, mode)}
+      <span className="font-semibold">{t("Next:")}{" "}</span>
+      {t(nextStepText(status, audience, mode))}
     </p>
   );
 }

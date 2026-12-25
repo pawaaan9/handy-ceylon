@@ -16,11 +16,12 @@ import { routes } from "@/config/site";
 import { CategoryMedia } from "@/features/catalogue/components/category-media";
 import type { CategoryView } from "@/features/catalogue/types";
 import { cn } from "@/lib/utils";
+import { useT } from "#i18n";
 
 export type HeaderLink = { href: string; label: string };
 
 const itemClass =
-  "relative z-10 inline-flex h-9 items-center rounded-md px-4 text-sm font-medium text-white/70 transition-colors hover:text-white focus-visible:ring-3 focus-visible:ring-white/30 focus-visible:outline-none";
+  "relative z-10 inline-flex h-9 items-center rounded-md px-4 text-sm font-medium whitespace-nowrap local:px-2.5 text-white/70 transition-colors hover:text-white focus-visible:ring-3 focus-visible:ring-white/30 focus-visible:outline-none";
 
 /**
  * Desktop navigation on the navy capsule: items sit in a recessed track and a
@@ -34,6 +35,7 @@ export function ServicesMenu({
   categories: CategoryView[];
   links: readonly HeaderLink[];
 }) {
+  const t = useT();
   const trackRef = useRef<HTMLDivElement>(null);
   const [glow, setGlow] = useState<{ left: number; width: number } | null>(
     null,
@@ -65,7 +67,7 @@ export function ServicesMenu({
         )}
         style={glow ? { left: glow.left, width: glow.width } : undefined}
       />
-      <NavigationMenu viewport={false} aria-label="Main">
+      <NavigationMenu viewport={false} aria-label={t("Main")}>
         <NavigationMenuList className="gap-0.5">
           <NavigationMenuItem>
             <NavigationMenuTrigger
@@ -75,7 +77,7 @@ export function ServicesMenu({
                 "bg-transparent hover:bg-transparent focus:bg-transparent data-open:bg-transparent data-open:text-white data-open:hover:bg-transparent",
               )}
             >
-              Services
+              {t("Services")}
             </NavigationMenuTrigger>
             <NavigationMenuContent className="text-foreground group-data-[viewport=false]/navigation-menu:mt-4 group-data-[viewport=false]/navigation-menu:rounded-lg">
               <div className="grid w-[46rem] grid-cols-[1fr_15rem] gap-2 p-2">
@@ -95,10 +97,10 @@ export function ServicesMenu({
                             />
                             <span className="min-w-0">
                               <span className="block font-semibold text-foreground">
-                                {category.name}
+                                {t(category.name)}
                               </span>
                               <span className="line-clamp-2 text-xs leading-relaxed text-muted-foreground">
-                                {category.description}
+                                {t(category.description)}
                               </span>
                             </span>
                           </Link>
@@ -108,18 +110,17 @@ export function ServicesMenu({
                   </ul>
                 ) : (
                   <p className="flex items-center rounded-lg bg-muted/50 p-6 text-sm text-muted-foreground">
-                    Our service catalogue is being updated.
+                    {t("Our service catalogue is being updated.")}
                   </p>
                 )}
                 <div className="flex flex-col justify-between rounded-lg bg-navy p-5 text-navy-foreground">
                   <div>
                     <Search className="size-5 text-urgent" aria-hidden="true" />
                     <p className="mt-3 font-semibold">
-                      Not sure what you need?
+                      {t("Not sure what you need?")}
                     </p>
                     <p className="mt-1 text-sm text-white/70">
-                      Search every service, or describe the job and compare
-                      quotations.
+                      {t("Search every service, or describe the job and compare quotations.")}
                     </p>
                   </div>
                   <div className="mt-5 space-y-2">
@@ -128,7 +129,7 @@ export function ServicesMenu({
                         href={routes.services}
                         className="flex items-center justify-between rounded-md bg-white px-3 py-2 text-sm font-semibold text-navy hover:bg-white/90"
                       >
-                        All services{" "}
+                        {t("All services")}
                         <ArrowRight className="size-4" aria-hidden="true" />
                       </Link>
                     </NavigationMenuLink>
@@ -137,8 +138,8 @@ export function ServicesMenu({
                         href={routes.getAQuote}
                         className="flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium text-white/85 hover:bg-white/10"
                       >
-                        <FileText className="size-4" aria-hidden="true" /> Get a
-                        Quote
+                        <FileText className="size-4" aria-hidden="true" />
+                        {t("Get a Quote")}
                       </Link>
                     </NavigationMenuLink>
                   </div>
@@ -154,10 +155,10 @@ export function ServicesMenu({
                   {...hover}
                   className={cn(
                     itemClass,
-                    "p-0 px-4 hover:bg-transparent focus:bg-transparent",
+                    "p-0 px-4 local:px-2.5 hover:bg-transparent focus:bg-transparent",
                   )}
                 >
-                  {link.label}
+                  {t(link.label)}
                 </Link>
               </NavigationMenuLink>
             </NavigationMenuItem>

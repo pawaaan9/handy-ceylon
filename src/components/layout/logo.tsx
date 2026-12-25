@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import { cn } from "@/lib/utils";
+import { useT } from "#i18n";
 
 export function LogoMark({ className }: { className?: string }) {
   return (
@@ -40,6 +41,7 @@ export function Logo({
   /** Signed-in areas point the logo at the user's own dashboard. */
   href?: string;
 }) {
+  const t = useT();
   return (
     <Link
       href={href}
@@ -53,7 +55,7 @@ export function Logo({
         )}
       >
         Handy<span className={inverted ? "text-[oklch(0.82_0.11_180)]" : "text-primary"}>Ceylon</span>
-        <span className="sr-only"> home</span>
+        <span className="sr-only"> {t("Home#page")}</span>
       </span>
     </Link>
   );

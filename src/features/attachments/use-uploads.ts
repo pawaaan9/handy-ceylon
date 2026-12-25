@@ -3,6 +3,7 @@
 import { useState } from "react";
 
 import { deleteFile, safeObjectName, uploadFile } from "@/lib/firebase/upload";
+import { useT } from "#i18n";
 
 import { attachmentProblem } from "./types";
 
@@ -14,6 +15,7 @@ export type Upload = { id: string; name: string; progress: number; storagePath: 
  * straight away; the server checks it again when the form is sent.
  */
 export function useUploads({ draftPrefix, max, photosOnly = false }: { draftPrefix: string; max: number; photosOnly?: boolean }) {
+  const t = useT();
   const [uploads, setUploads] = useState<Upload[]>([]);
   const [problems, setProblems] = useState<string[]>([]);
 
@@ -22,8 +24,8 @@ export function useUploads({ draftPrefix, max, photosOnly = false }: { draftPref
     const accepted: { id: string; file: File }[] = [];
     for (const file of Array.from(list ?? [])) {
       const problem =
-        uploads.length + accepted.length >= max ? `Attach up to ${max} files.` : attachmentProblem(file, photosOnly);
-      if (problem) found.push(`"${file.name}": ${problem}`);
+        uploads.length + accepted.length >= max ? t("Attach up to {max} files.", { max }) : attachmentProblem(file, photosOnly);
+      if (problem) found.push(`"${file.name}": ${t(problem)}`);
       else accepted.push({ id: crypto.randomUUID(), file });
     }
     setProblems(found);
@@ -37,7 +39,7 @@ export function useUploads({ draftPrefix, max, photosOnly = false }: { draftPref
           update(id, { storagePath: await uploadFile(path, file, (progress) => update(id, { progress })) });
         } catch {
           setUploads((u) => u.filter((x) => x.id !== id));
-          setProblems((p) => [...p, `"${file.name}" failed to upload. Check your connection and try again.`]);
+          setProblems((p) => [...p, t('"{name}" failed to upload. Check your connection and try again.', { name: file.name })]);
         }
       }),
     );

@@ -15,6 +15,7 @@ import { photos } from "@/assets/photos";
 import { Container } from "@/components/layout/container";
 import { Button } from "@/components/ui/button";
 import { routes } from "@/config/site";
+import { useT } from "#i18n";
 
 const pillars = [
   {
@@ -56,6 +57,7 @@ const pillars = [
 ] as const;
 
 export function TrustSection() {
+  const t = useT();
   return (
     <section
       id="why-handy-ceylon"
@@ -68,18 +70,18 @@ export function TrustSection() {
           <div className="lg:sticky lg:top-28 lg:self-start">
             <p className="inline-flex items-center gap-2 rounded-sm bg-white/10 px-3 py-1 text-xs font-semibold tracking-wide uppercase">
               <span className="size-1.5 rounded-[2px] bg-urgent" aria-hidden="true" />
-              Why Handy Ceylon
+              {t("Why Handy Ceylon")}
             </p>
             <h2 id="trust-title" className="mt-5 text-3xl font-semibold sm:text-4xl sm:leading-tight">
-              Built on trust, for every home in Sri Lanka
+              {t("Built on trust, for every home in Sri Lanka")}
             </h2>
             <p className="mt-4 text-base leading-relaxed text-white/70 sm:text-lg">
-              Letting someone into your home takes confidence. These safeguards are built into every booking.
+              {t("Letting someone into your home takes confidence. These safeguards are built into every booking.")}
             </p>
             <div className="relative mt-8 hidden aspect-[4/3] overflow-hidden rounded-lg lg:block">
               <Image
                 src={photos.technicianPortrait.src}
-                alt={photos.technicianPortrait.alt}
+                alt={t(photos.technicianPortrait.alt)}
                 fill
                 placeholder="blur"
                 sizes="30vw"
@@ -94,8 +96,8 @@ export function TrustSection() {
                 <span className="flex size-11 items-center justify-center rounded-md bg-white/10 text-white">
                   <Icon className="size-5" aria-hidden="true" />
                 </span>
-                <h3 className="mt-5 text-lg font-semibold">{title}</h3>
-                <p className="mt-2 text-sm leading-relaxed text-white/65">{description}</p>
+                <h3 className="mt-5 text-lg font-semibold">{t(title)}</h3>
+                <p className="mt-2 text-sm leading-relaxed text-white/65">{t(description)}</p>
               </li>
             ))}
           </ul>
@@ -117,16 +119,15 @@ export function TrustSection() {
               />
             </div>
             <div className="max-w-xl">
-              <h3 className="text-xl font-semibold">Are you a skilled technician?</h3>
+              <h3 className="text-xl font-semibold">{t("Are you a skilled technician?")}</h3>
               <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
-                Receive job requests in your area, send quotations in LKR and build your reputation through verified
-                reviews.
+                {t("Receive job requests in your area, send quotations in LKR and build your reputation through verified reviews.")}
               </p>
             </div>
           </div>
           <Button asChild size="xl" className="h-12 shrink-0 px-6">
             <Link href={routes.becomeATechnician}>
-              Become a technician
+              {t("Become a technician")}
               <ArrowRight data-icon="inline-end" aria-hidden="true" />
             </Link>
           </Button>

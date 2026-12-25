@@ -1,5 +1,7 @@
+import { defaultLocale, type Locale } from "@/i18n/config";
+
 import { addDays, colomboToday, isRealDate } from "./dates";
-import { formatDate } from "./format";
+import { formatDate, formatHour, formatShortDay, formatStamp } from "./format";
 
 /**
  * The dates a report covers. Days are Sri Lankan calendar days: the first one
@@ -74,12 +76,10 @@ export function customRange(from: string, to: string, today = colomboToday()): D
 
 export type TrendStep = { start: Date; end: Date; label: string };
 
-const shortDay = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "Asia/Colombo" });
-const shortHour = new Intl.DateTimeFormat("en-US", { hour: "numeric", timeZone: "Asia/Colombo" });
 const HOUR = 3_600_000;
 
 /** Cuts a range into at most `most` equal steps of whole days (three-hour steps for a single day), for a chart over time. */
-export function trendSteps(range: Pick<DateRange, "start" | "end">, most = 15): TrendStep[] {
+export function trendSteps(range: Pick<DateRange, "start" | "end">, most = 15, locale: Locale = defaultLocale): TrendStep[] {
   const [start, end] = [range.start.getTime(), range.end.getTime()];
   const days = Math.round((end - start) / (24 * HOUR));
   const size = days <= 1 ? 3 * HOUR : Math.ceil(days / most) * 24 * HOUR;
@@ -87,7 +87,8 @@ export function trendSteps(range: Pick<DateRange, "start" | "end">, most = 15): 
     const from = new Date(start + i * size);
     const to = new Date(Math.min(end, from.getTime() + size));
     const last = new Date(to.getTime() - 1);
-    const label = days <= 1 ? shortHour.format(from) : size === 24 * HOUR || shortDay.format(from) === shortDay.format(last) ? shortDay.format(from) : `${shortDay.format(from)} – ${shortDay.format(last)}`;
+    const [first, final] = [from, last].map((d) => formatShortDay(colomboToday(d), locale));
+    const label = days <= 1 ? formatHour(Number(formatStamp(from).slice(11, 13)), locale) : first === final ? first : `${first} – ${final}`;
     return { start: from, end: to, label };
   });
 }
@@ -109,7 +110,7 @@ export function parseDateRange(params: Params, now = new Date()): DateRange {
 }
 
 /** "1 Dec 2026 to 24 Dec 2026", or one date for a single day. */
-export function rangeText({ from, to }: Pick<DateRange, "from" | "to">): string {
-  const day = (d: string) => formatDate(midnight(d).toISOString());
-  return from === to ? day(from) : `${day(from)} to ${day(to)}`;
+export function rangeText({ from, to }: Pick<DateRange, "from" | "to">, locale: Locale = defaultLocale): string {
+  const day = (d: string) => formatDate(midnight(d).toISOString(), locale);
+  return from === to ? day(from) : locale === "en" ? `${day(from)} to ${day(to)}` : `${day(from)} – ${day(to)}`;
 }

@@ -19,8 +19,8 @@ import { markConversationRead, sendMessage } from "./repository";
 const participants = ["customer", "technician"] as const;
 
 function refreshPages() {
-  revalidatePath("/customer", "layout");
-  revalidatePath("/technician", "layout");
+  revalidatePath("/[lang]/customer", "layout");
+  revalidatePath("/[lang]/technician", "layout");
 }
 
 export async function sendMessageAction(values: unknown): Promise<ActionResult> {
@@ -62,7 +62,7 @@ export async function decideReportAction(values: unknown): Promise<ActionResult>
   return runAction(async () => {
     const admin = await requireActionUser(["admin"]);
     await decideReport(admin, decideReportSchema.parse(values));
-    revalidatePath("/admin", "layout");
+    revalidatePath("/[lang]/admin", "layout");
     return undefined;
   });
 }

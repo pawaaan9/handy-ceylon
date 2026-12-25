@@ -8,17 +8,22 @@ import { adminAuth, adminDb } from "@/lib/firebase/admin";
  * call the real Server Actions with real session cookies. Use with:
  *   vi.mock("next/headers", async () => (await import("./sessions")).nextHeaders);
  */
-export const browser = { cookie: null as string | null, headers: new Headers() };
+export const browser = { cookie: null as string | null, /** Every cookie but the session. */ jar: new Map<string, string>(), headers: new Headers() };
 
 export const nextHeaders = {
   headers: async () => browser.headers,
   cookies: async () => ({
-    get: (name: string) => (name === SESSION_COOKIE_NAME && browser.cookie ? { name, value: browser.cookie } : undefined),
+    get: (name: string) => {
+      const value = name === SESSION_COOKIE_NAME ? browser.cookie : browser.jar.get(name);
+      return value ? { name, value } : undefined;
+    },
     set: (name: string, value: string) => {
       if (name === SESSION_COOKIE_NAME) browser.cookie = value;
+      else browser.jar.set(name, value);
     },
     delete: (name: string) => {
       if (name === SESSION_COOKIE_NAME) browser.cookie = null;
+      else browser.jar.delete(name);
     },
   }),
 };

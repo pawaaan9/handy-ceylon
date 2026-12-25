@@ -2,6 +2,7 @@ import { CircleCheck, CircleDot, CircleX, Clock, FilePlus2, Search } from "lucid
 
 import { cn } from "@/lib/utils";
 import { formatDate } from "@/lib/format";
+import { useT } from "#i18n";
 
 import { applicationStatusLabels, type TechnicianApplicationStatus } from "../types";
 
@@ -28,11 +29,12 @@ const icons = {
 } as const;
 
 export function ApplicationStatusBadge({ status }: { status: TechnicianApplicationStatus }) {
+  const t = useT();
   const Icon = icons[status];
   return (
     <span className={cn("inline-flex items-center gap-1.5 rounded-sm px-2.5 py-1 text-xs font-semibold", tone[status])}>
       <Icon className="size-3.5" aria-hidden="true" />
-      {applicationStatusLabels[status]}
+      {t(applicationStatusLabels[status])}
     </span>
   );
 }
@@ -46,25 +48,26 @@ export function ApplicationTimeline({
   submittedAt: string;
   reviewedAt: string | null;
 }) {
+  const t = useT();
   const reached = {
     submitted: true,
     review: status !== "pending",
     decision: status === "approved" || status === "rejected",
   };
   const detail = {
-    submitted: formatDate(submittedAt),
+    submitted: formatDate(submittedAt, t.locale),
     review:
       status === "pending"
-        ? "Waiting for a reviewer"
+        ? t("Waiting for a reviewer")
         : status === "info_requested"
-          ? `More documents requested${reviewedAt ? ` · ${formatDate(reviewedAt)}` : ""}`
-          : "Documents and details checked",
+          ? t("More documents requested{value}", { value: reviewedAt ? ` · ${formatDate(reviewedAt, t.locale)}` : "" })
+          : t("Documents and details checked"),
     decision:
       status === "approved" || status === "rejected"
-        ? `${applicationStatusLabels[status]}${reviewedAt ? ` · ${formatDate(reviewedAt)}` : ""}`
+        ? `${t(applicationStatusLabels[status])}${reviewedAt ? ` · ${formatDate(reviewedAt, t.locale)}` : ""}`
         : status === "info_requested"
-          ? "Waiting for your updated application"
-          : "Waiting for a decision",
+          ? t("Waiting for your updated application")
+          : t("Waiting for a decision"),
   };
   return (
     <ol className="space-y-4">
@@ -83,7 +86,7 @@ export function ApplicationTimeline({
             />
             <div>
               <p className={cn("text-sm font-medium", done ? "text-foreground" : "text-muted-foreground")}>
-                {step.label}
+                {t(step.label)}
               </p>
               <p className="text-sm text-muted-foreground">{detail[step.key]}</p>
             </div>

@@ -43,6 +43,7 @@ export const navByRole: Record<UserRole, NavItem[]> = {
     },
     { href: "/customer/addresses", label: "Addresses", icon: "addresses", section: "Account" },
     { href: "/customer/profile", label: "Profile", icon: "profile", section: "Account" },
+    { href: "/customer/settings", label: "Settings", icon: "settings", section: "Account" },
   ],
   technician: [
     { href: "/technician/dashboard", label: "Dashboard", icon: "dashboard", section: "Work" },
@@ -90,6 +91,7 @@ export const navByRole: Record<UserRole, NavItem[]> = {
     { href: "/admin/delivery", label: "Email delivery", icon: "delivery", section: "Operations" },
     { href: "/admin/catalogue", label: "Service catalogue", icon: "catalogue", section: "Platform" },
     { href: "/admin/audit", label: "Audit log", icon: "audit", section: "Platform" },
+    { href: "/admin/settings", label: "Settings", icon: "settings", section: "Platform" },
   ],
 };
 

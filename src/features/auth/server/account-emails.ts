@@ -7,6 +7,9 @@ import type { UserRecord } from "firebase-admin/auth";
 import { getMessagingConfig } from "@/config/messaging.server";
 import type { RenderedMessage } from "@/features/notifications/email";
 import { getChannelProvider } from "@/features/notifications/server/channels";
+import { accountLanguage } from "@/features/users/server/language";
+import { defaultLocale, type Locale } from "@/i18n/config";
+import { translatorFor } from "@/i18n/dictionaries";
 import { adminAuth, adminDb } from "@/lib/firebase/admin";
 import { UserFacingError } from "@/lib/errors";
 import { countAgainstLimit, rateLimitRef, type RateRule } from "@/lib/rate-limit";
@@ -56,10 +59,10 @@ const count = (action: string, key: string, rules: RateRule[], message: string) 
 const hashed = (value: string) => createHash("sha256").update(value).digest("base64url").slice(0, 22);
 
 /** This site's page for a link Firebase made. Only the one-time code is taken from it. */
-export function accountLink(firebaseLink: string, publicUrl: string, mode: "verifyEmail" | "resetPassword", continuePath?: string): string {
+export function accountLink(firebaseLink: string, publicUrl: string, mode: "verifyEmail" | "resetPassword", continuePath?: string, locale: Locale = defaultLocale): string {
   const code = new URL(firebaseLink).searchParams.get("oobCode");
   if (!code) throw new Error("Firebase's link has no code");
-  const url = new URL(authRoutes.authAction, publicUrl);
+  const url = new URL(`${locale === defaultLocale ? "" : `/${locale}`}${authRoutes.authAction}`, publicUrl);
   url.searchParams.set("mode", mode);
   url.searchParams.set("oobCode", code);
   if (continuePath) url.searchParams.set("continueUrl", new URL(continuePath, publicUrl).href);
@@ -82,7 +85,7 @@ async function sendNow({ provider }: Mailer, to: string, make: () => Promise<Ren
  * Sends the signed-in person a verification link, to the address on their own
  * sign-in record. False means nothing was sent and Firebase should send its own.
  */
-export async function sendVerificationEmail(uid: string, next: string | null | undefined): Promise<boolean> {
+export async function sendVerificationEmail(uid: string, next: string | null | undefined, locale: Locale = defaultLocale): Promise<boolean> {
   const mail = mailer();
   if (!mail) return false;
   const user = await adminAuth().getUser(uid);
@@ -94,7 +97,11 @@ export async function sendVerificationEmail(uid: string, next: string | null | u
   const path = safeNextPath(next);
   const back = path ? `${authRoutes.verifyEmail}?next=${encodeURIComponent(path)}` : authRoutes.verifyEmail;
   return sendNow(mail, email, async () =>
-    renderVerificationEmail(user.displayName, accountLink(await adminAuth().generateEmailVerificationLink(email), mail.publicUrl, "verifyEmail", back)),
+    renderVerificationEmail(
+      user.displayName,
+      accountLink(await adminAuth().generateEmailVerificationLink(email), mail.publicUrl, "verifyEmail", back, locale),
+      await translatorFor(locale),
+    ),
   );
 }
 
@@ -105,10 +112,11 @@ export async function countPasswordReset(email: string, address: string | null):
 }
 
 /**
- * Sends a password reset link if the account exists. Run it after the
- * response: how long it takes would otherwise reveal whether it does.
+ * Sends a password reset link if the account exists, in the account's language
+ * or else the asker's. Run it after the response: how long it takes would
+ * otherwise reveal whether it does.
  */
-export async function sendPasswordReset(email: string): Promise<void> {
+export async function sendPasswordReset(email: string, askedIn: Locale = defaultLocale): Promise<void> {
   const mail = mailer();
   let user: UserRecord;
   try {
@@ -118,10 +126,15 @@ export async function sendPasswordReset(email: string): Promise<void> {
     throw error;
   }
   if (user.disabled) return;
+  const locale = (await accountLanguage(user.uid)) ?? askedIn;
   const sent =
     mail !== null &&
     (await sendNow(mail, email, async () =>
-      renderPasswordResetEmail(user.displayName, accountLink(await adminAuth().generatePasswordResetLink(email), mail.publicUrl, "resetPassword")),
+      renderPasswordResetEmail(
+        user.displayName,
+        accountLink(await adminAuth().generatePasswordResetLink(email), mail.publicUrl, "resetPassword", undefined, locale),
+        await translatorFor(locale),
+      ),
     ));
   if (!sent) await sendFirebaseReset(email);
 }

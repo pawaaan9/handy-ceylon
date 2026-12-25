@@ -18,6 +18,7 @@ import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Spinner } from "@/components/ui/spinner";
 import { getFirebaseClient } from "@/lib/firebase/client";
+import { useT } from "#i18n";
 
 import { authErrorMessage } from "../client/errors";
 import { authRoutes, safeNextPath } from "../redirects";
@@ -66,8 +67,9 @@ function sameOriginPath(url: string | null): string | null {
  * before anything is shown or changed.
  */
 export function AuthActionHandler({ mode, oobCode, continueUrl }: Props) {
+  const t = useT();
   if (!oobCode || !mode) {
-    return <InvalidLink message="This link is incomplete. Please request a new one." />;
+    return <InvalidLink message={t("This link is incomplete. Please request a new one.")} />;
   }
   switch (mode) {
     case "resetPassword":
@@ -77,40 +79,41 @@ export function AuthActionHandler({ mode, oobCode, continueUrl }: Props) {
     case "recoverEmail":
       return <RecoverEmail oobCode={oobCode} />;
     default:
-      return <InvalidLink message="This link isn't supported. Please request a new one." />;
+      return <InvalidLink message={t("This link isn't supported. Please request a new one.")} />;
   }
 }
 
 function InvalidLink({ message, verifying = false }: { message: string; verifying?: boolean }) {
+  const t = useT();
   if (message === SLOW_MESSAGE) {
     return (
       <div className="space-y-5">
-        <FormAlert tone="info" title="Still working on it">
-          {message}
+        <FormAlert tone="info" title={t("Still working on it")}>
+          {t(message)}
         </FormAlert>
         <Button size="xl" className="w-full" onClick={() => window.location.reload()}>
-          Try again
+          {t("Try again")}
         </Button>
       </div>
     );
   }
   return (
     <div className="space-y-5">
-      <FormAlert tone="error" title="Link can't be used">
+      <FormAlert tone="error" title={t("Link can't be used")}>
         {message}
       </FormAlert>
       {verifying ? (
         // Often opened a second time: that page says if the address is confirmed, or sends a new link.
         <Button asChild size="xl" className="w-full">
-          <Link href={authRoutes.verifyEmail}>Check my email or get a new link</Link>
+          <Link href={authRoutes.verifyEmail}>{t("Check my email or get a new link")}</Link>
         </Button>
       ) : (
         <div className="flex flex-col gap-2 sm:flex-row">
           <Button asChild size="xl" variant="outline" className="flex-1">
-            <Link href={authRoutes.forgotPassword}>Reset password</Link>
+            <Link href={authRoutes.forgotPassword}>{t("Reset password")}</Link>
           </Button>
           <Button asChild size="xl" className="flex-1">
-            <Link href={authRoutes.login}>Log in</Link>
+            <Link href={authRoutes.login}>{t("Log in")}</Link>
           </Button>
         </div>
       )}
@@ -127,6 +130,7 @@ function Checking({ label }: { label: string }) {
 }
 
 function ResetPassword({ oobCode }: { oobCode: string }) {
+  const t = useT();
   const [state, setState] = useState<
     { step: "checking" } | { step: "form"; email: string } | { step: "done" } | { step: "invalid"; message: string }
   >({ step: "checking" });
@@ -153,16 +157,16 @@ function ResetPassword({ oobCode }: { oobCode: string }) {
     }
   }
 
-  if (state.step === "checking") return <Checking label="Checking your reset link…" />;
+  if (state.step === "checking") return <Checking label={t("Checking your reset link…")} />;
   if (state.step === "invalid") return <InvalidLink message={state.message} />;
   if (state.step === "done") {
     return (
       <div className="space-y-5">
-        <FormAlert tone="success" title="Password updated">
-          You can now log in with your new password.
+        <FormAlert tone="success" title={t("Password updated")}>
+          {t("You can now log in with your new password.")}
         </FormAlert>
         <Button asChild size="xl" className="w-full">
-          <Link href={authRoutes.login}>Log in</Link>
+          <Link href={authRoutes.login}>{t("Log in")}</Link>
         </Button>
       </div>
     );
@@ -172,7 +176,7 @@ function ResetPassword({ oobCode }: { oobCode: string }) {
     <form onSubmit={form.handleSubmit(onSubmit)} noValidate>
       <FieldGroup className="gap-5">
         <p className="text-sm text-muted-foreground">
-          Choose a new password for <strong className="text-foreground">{state.email}</strong>.
+          {t.rich("Choose a new password for <b>{email}</b>.", { b: (text) => <strong className="text-foreground">{text}</strong> }, { email: state.email })}
         </p>
         {formError ? <FormAlert tone="error">{formError}</FormAlert> : null}
         <Controller
@@ -180,7 +184,7 @@ function ResetPassword({ oobCode }: { oobCode: string }) {
           name="password"
           render={({ field, fieldState }) => (
             <Field data-invalid={fieldState.invalid}>
-              <FieldLabel htmlFor="password">New password</FieldLabel>
+              <FieldLabel htmlFor="password">{t("New password")}</FieldLabel>
               <PasswordInput
                 {...field}
                 id="password"
@@ -189,7 +193,7 @@ function ResetPassword({ oobCode }: { oobCode: string }) {
                 aria-describedby="password-hint"
               />
               <FieldDescription id="password-hint">
-                At least 8 characters with uppercase, lowercase and a number.
+                {t("At least 8 characters with uppercase, lowercase and a number.")}
               </FieldDescription>
               <FieldError errors={[fieldState.error]} />
             </Field>
@@ -200,7 +204,7 @@ function ResetPassword({ oobCode }: { oobCode: string }) {
           name="confirmPassword"
           render={({ field, fieldState }) => (
             <Field data-invalid={fieldState.invalid}>
-              <FieldLabel htmlFor="confirmPassword">Confirm new password</FieldLabel>
+              <FieldLabel htmlFor="confirmPassword">{t("Confirm new password")}</FieldLabel>
               <PasswordInput
                 {...field}
                 id="confirmPassword"
@@ -211,8 +215,8 @@ function ResetPassword({ oobCode }: { oobCode: string }) {
             </Field>
           )}
         />
-        <SubmitButton pending={form.formState.isSubmitting} pendingLabel="Saving…" className="w-full">
-          Save new password
+        <SubmitButton pending={form.formState.isSubmitting} pendingLabel={t("Saving…")} className="w-full">
+          {t("Save new password")}
         </SubmitButton>
       </FieldGroup>
     </form>
@@ -220,6 +224,7 @@ function ResetPassword({ oobCode }: { oobCode: string }) {
 }
 
 function VerifyEmail({ oobCode, continueUrl }: { oobCode: string; continueUrl: string | null }) {
+  const t = useT();
   const [state, setState] = useState<"checking" | "done" | { error: string }>("checking");
 
   useEffect(() => {
@@ -236,23 +241,24 @@ function VerifyEmail({ oobCode, continueUrl }: { oobCode: string; continueUrl: s
       .catch((error) => setState({ error: messageFor(error) }));
   }, [oobCode, continueUrl]);
 
-  if (state === "checking") return <Checking label="Verifying your email…" />;
+  if (state === "checking") return <Checking label={t("Verifying your email…")} />;
   if (typeof state === "object") return <InvalidLink message={state.error} verifying />;
   // Only reached after the client-side effect, so `window` is available.
   const next = sameOriginPath(continueUrl) ?? authRoutes.verifyEmail;
   return (
     <div className="space-y-5">
-      <FormAlert tone="success" title="Email verified">
-        Thanks — your email address is confirmed.
+      <FormAlert tone="success" title={t("Email verified")}>
+        {t("Thanks — your email address is confirmed.")}
       </FormAlert>
       <Button asChild size="xl" className="w-full">
-        <Link href={next}>Continue</Link>
+        <Link href={next}>{t("Continue")}</Link>
       </Button>
     </div>
   );
 }
 
 function RecoverEmail({ oobCode }: { oobCode: string }) {
+  const t = useT();
   const [state, setState] = useState<"checking" | { email: string } | { error: string }>("checking");
 
   useEffect(() => {
@@ -260,22 +266,21 @@ function RecoverEmail({ oobCode }: { oobCode: string }) {
     once(oobCode, async () => {
       const info = await checkActionCode(auth, oobCode);
       await applyActionCode(auth, oobCode);
-      return info.data.email ?? "your previous address";
+      return info.data.email ?? t("your previous address");
     })
       .then((email) => setState({ email }))
       .catch((error) => setState({ error: authErrorMessage(error) }));
-  }, [oobCode]);
+  }, [oobCode, t]);
 
-  if (state === "checking") return <Checking label="Restoring your email address…" />;
+  if (state === "checking") return <Checking label={t("Restoring your email address…")} />;
   if ("error" in state) return <InvalidLink message={state.error} />;
   return (
     <div className="space-y-5">
-      <FormAlert tone="success" title="Email address restored">
-        Your sign-in email has been changed back to {state.email}. If you didn&apos;t request the
-        change, reset your password now.
+      <FormAlert tone="success" title={t("Email address restored")}>
+        {t("Your sign-in email has been changed back to {email}. If you didn't request the change, reset your password now.", { email: state.email })}
       </FormAlert>
       <Button asChild size="xl" className="w-full">
-        <Link href={authRoutes.forgotPassword}>Reset password</Link>
+        <Link href={authRoutes.forgotPassword}>{t("Reset password")}</Link>
       </Button>
     </div>
   );

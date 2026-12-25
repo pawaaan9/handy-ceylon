@@ -17,12 +17,14 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
+import { useT } from "#i18n";
 
 import type { AddressView } from "../schemas";
 import { deleteAddressAction, setDefaultAddressAction } from "../server/actions";
 import { EditAddressDialog } from "./address-dialog";
 
 export function AddressActions({ address }: { address: AddressView }) {
+  const t = useT();
   const { id, label, isDefault } = address;
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -51,32 +53,32 @@ export function AddressActions({ address }: { address: AddressView }) {
       <div className="flex flex-wrap gap-2">
         <EditAddressDialog address={address} />
         {!isDefault ? (
-          <Button variant="ghost" size="lg" disabled={pending} onClick={() => run("default")} aria-label={`Set as default: ${label}`}>
+          <Button variant="ghost" size="lg" disabled={pending} onClick={() => run("default")} aria-label={t("Set as default: {label}", { label })}>
             {busy === "default" ? <Spinner data-icon="inline-start" aria-hidden="true" /> : <Star data-icon="inline-start" aria-hidden="true" />}
-            Set as default
+            {t("Set as default")}
           </Button>
         ) : null}
         <AlertDialog open={open} onOpenChange={setOpen}>
           <AlertDialogTrigger asChild>
-            <Button variant="ghost" size="lg" className="text-destructive hover:text-destructive" aria-label={`Delete ${label}`}>
+            <Button variant="ghost" size="lg" className="text-destructive hover:text-destructive" aria-label={t("Delete {label}", { label })}>
               <Trash2 data-icon="inline-start" aria-hidden="true" />
-              Delete
+              {t("Delete")}
             </Button>
           </AlertDialogTrigger>
           <AlertDialogContent>
             <AlertDialogHeader>
-              <AlertDialogTitle>Delete “{label}”?</AlertDialogTitle>
+              <AlertDialogTitle>{t("Delete “{label}”?", { label })}</AlertDialogTitle>
               <AlertDialogDescription>
                 {isDefault
-                  ? "This is your default address. Your most recently used address will become the default."
-                  : "You can add it again later if you need it."}
+                  ? t("This is your default address. Your most recently used address will become the default.")
+                  : t("You can add it again later if you need it.")}
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
-              <AlertDialogCancel disabled={pending}>Keep address</AlertDialogCancel>
+              <AlertDialogCancel disabled={pending}>{t("Keep address")}</AlertDialogCancel>
               <Button variant="destructive" disabled={pending} onClick={() => run("delete")}>
                 {busy === "delete" ? <Spinner data-icon="inline-start" aria-hidden="true" /> : null}
-                Delete address
+                {t("Delete address")}
               </Button>
             </AlertDialogFooter>
           </AlertDialogContent>

@@ -61,6 +61,7 @@ export const weekdayLabels: Record<Weekday, string> = {
   sat: "Saturday",
   sun: "Sunday",
 };
+export const shortWeekdayLabels: Record<Weekday, string> = { mon: "Mon", tue: "Tue", wed: "Wed", thu: "Thu", fri: "Fri", sat: "Sat", sun: "Sun" };
 
 export const languages = ["sinhala", "tamil", "english"] as const;
 export type Language = (typeof languages)[number];

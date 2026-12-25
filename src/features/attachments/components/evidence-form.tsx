@@ -9,6 +9,7 @@ import { FormDialog, FormDialogFooter, useFormDialog } from "@/components/forms/
 import { Button } from "@/components/ui/button";
 import type { ActionResult } from "@/lib/action-result";
 import { storagePaths } from "@/lib/firestore/collections";
+import { useT } from "#i18n";
 
 import { useUploads } from "../use-uploads";
 import { AttachButton, UploadList } from "./upload-controls";
@@ -84,6 +85,7 @@ function EvidenceFormBody({
   photosOnly = false,
   note,
 }: EvidenceFormProps & { note?: React.ReactNode }) {
+  const t = useT();
   const router = useRouter();
   const dialog = useFormDialog();
   const formId = useId();
@@ -127,9 +129,9 @@ function EvidenceFormBody({
       <div className="space-y-2">
         <div className="flex flex-wrap items-center gap-3">
           <AttachButton uploads={uploads} disabled={pending}>
-            {photosOnly ? "Choose a photo" : "Add photos or PDFs"}
+            {photosOnly ? t("Choose a photo") : t("Add photos or PDFs")}
           </AttachButton>
-          <span className="text-sm text-muted-foreground">{photosOnly ? "JPG, PNG or WebP, up to 10 MB." : `Optional. Up to ${maxFiles} files, 10 MB each.`}</span>
+          <span className="text-sm text-muted-foreground">{photosOnly ? t("JPG, PNG or WebP, up to 10 MB.") : t("Optional. Up to {maxFiles} files, 10 MB each.", { maxFiles })}</span>
         </div>
         <UploadList uploads={uploads} disabled={pending} />
       </div>

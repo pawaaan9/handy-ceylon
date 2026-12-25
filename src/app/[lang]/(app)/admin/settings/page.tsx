@@ -1,0 +1,46 @@
+import type { Metadata } from "next";
+import { Suspense } from "react";
+
+import { Facts } from "@/components/app-shell/facts";
+import { PageHeader, PageSkeleton, Panel } from "@/components/app-shell/page-header";
+import { notificationPaths, roleLabels } from "@/components/app-shell/nav-config";
+import { requireRole } from "@/features/auth/server/dal";
+import { countUnreadNotifications } from "@/features/notifications/server/notify";
+import { EmailStatus, LanguagePanel, NotificationsPanel, SecurityPanel } from "@/features/users/components/settings-panels";
+import { getT } from "@/i18n/server";
+
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return { title: t("Account settings") };
+}
+
+export default function AdminSettingsPage() {
+  return (
+    <Suspense fallback={<PageSkeleton />}>
+      <Content />
+    </Suspense>
+  );
+}
+
+async function Content() {
+  const t = await getT();
+  const user = await requireRole(["admin"], { from: "/admin/settings" });
+  const unread = await countUnreadNotifications(user.uid).catch(() => null);
+  return (
+    <div className="mx-auto max-w-3xl space-y-6">
+      <PageHeader title={t("Account settings")} description={t("Language, sign-in and notifications.")} />
+      <LanguagePanel />
+      <Panel title={t("Account")}>
+        <Facts
+          items={[
+            [t("Name"), user.displayName || "—"],
+            [t("Email"), <EmailStatus key="email" email={user.email} verified={user.emailVerified} />],
+            [t("Role"), t(roleLabels.admin)],
+          ]}
+        />
+      </Panel>
+      <SecurityPanel />
+      <NotificationsPanel unread={unread} href={notificationPaths.admin} />
+    </div>
+  );
+}

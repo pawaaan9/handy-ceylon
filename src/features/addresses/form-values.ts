@@ -2,10 +2,10 @@ import { formatLocalMobile } from "@/lib/format";
 
 import type { AddressFormValues, AddressView } from "./schemas";
 
-/** An empty address form, with the customer's own name and number filled in. */
-export function newAddressValues(user: { displayName: string; phoneNumber: string | null }, isFirst: boolean): AddressFormValues {
+/** An empty address form, with a name for it and the customer's own name and number filled in. */
+export function newAddressValues(user: { displayName: string; phoneNumber: string | null }, label: string): AddressFormValues {
   return {
-    label: isFirst ? "Home" : "",
+    label,
     recipientName: user.displayName,
     contactNumber: formatLocalMobile(user.phoneNumber),
     houseOrBuilding: "",

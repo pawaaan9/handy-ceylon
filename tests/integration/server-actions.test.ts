@@ -16,6 +16,7 @@ import * as reviews from "@/features/reviews/server/actions";
 import * as support from "@/features/support/server/actions";
 import * as technicians from "@/features/technicians/server/actions";
 import * as users from "@/features/users/server/actions";
+import * as language from "@/i18n/actions";
 import { reviewApplication } from "@/features/technicians/server/applications";
 import type { ActionResult } from "@/lib/action-result";
 import { adminAuth, adminDb } from "@/lib/firebase/admin";
@@ -81,10 +82,10 @@ const allowed: Record<string, readonly Who[]> = {
   createServiceAction: [A], updateServiceAction: [A], setCatalogueActiveAction: [A],
   setCategoryImageAction: [A], removeCategoryImageAction: [A],
 };
-const publicActions = ["signUpAction", "createSessionAction", "signOutAction", "requestPasswordResetAction"];
+const publicActions = ["signUpAction", "createSessionAction", "signOutAction", "requestPasswordResetAction", "setLanguageAction"];
 
 type Action = (...args: unknown[]) => Promise<ActionResult<unknown>>;
-const modules = [addresses, admin, auth, bookings, catalogue, customers, messages, notifications, payments, requests, reviews, support, technicians, users];
+const modules = [addresses, admin, auth, bookings, catalogue, customers, language, messages, notifications, payments, requests, reviews, support, technicians, users];
 const actions = Object.assign({}, ...modules) as Record<string, Action>;
 
 const REFUSED = /do not have permission|session has expired|Finish setting up your account|account is already set up/;
@@ -99,6 +100,7 @@ async function signIn(email: string): Promise<string> {
 
 beforeEach(() => {
   browser.cookie = null;
+  browser.jar.clear();
   browser.headers = new Headers();
 });
 

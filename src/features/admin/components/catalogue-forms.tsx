@@ -1,5 +1,5 @@
 import { ActionForm, type ActionField } from "@/components/forms/action-form";
-import { categoryIconNames } from "@/features/catalogue/icons";
+import { categoryIconLabels, categoryIconNames } from "@/features/catalogue/icons";
 import {
   createCategoryAction,
   createServiceAction,
@@ -8,9 +8,11 @@ import {
   updateServiceAction,
 } from "@/features/catalogue/server/actions";
 import type { AdminCategory, AdminService, Usage } from "@/features/catalogue/server/admin";
+import type { Translator } from "@/i18n/translate";
+import { useT } from "#i18n";
 
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
-export const usageText = (u: Usage) => `${plural(u.openRequests, "open request", "open requests")}, ${plural(u.activeJobs, "job in progress", "jobs in progress")}`;
+export const usageText = (u: Usage, t: Translator) =>
+  `${t.n(u.openRequests, "{n} open request", "{n} open requests")}, ${t.n(u.activeJobs, "{n} job in progress", "{n} jobs in progress")}`;
 
 const orderField = (value: number): ActionField => ({
   name: "sortOrder",
@@ -20,40 +22,44 @@ const orderField = (value: number): ActionField => ({
   description: "Lower numbers come first.",
 });
 
-const iconLabel = (name: string) => name.replaceAll("-", " ").replace(/^./, (c) => c.toUpperCase());
-
 function categoryFields(c: Pick<AdminCategory, "name" | "description" | "icon" | "keywords" | "sortOrder">): ActionField[] {
   return [
     { name: "name", label: "Name", defaultValue: c.name },
     { name: "description", label: "Description", type: "textarea", rows: 2, maxLength: 300, defaultValue: c.description },
-    { name: "icon", label: "Icon", type: "select", defaultValue: c.icon, description: "Shown when there is no picture.", options: categoryIconNames.map((value) => ({ value, label: iconLabel(value) })) },
+    { name: "icon", label: "Icon", type: "select", defaultValue: c.icon, description: "Shown when there is no picture.", options: categoryIconNames.map((value) => ({ value, label: categoryIconLabels[value] })) },
     { name: "keywords", label: "Search words", type: "textarea", rows: 2, maxLength: 1000, defaultValue: c.keywords.join(", "), description: "Other words customers might type, separated by commas." },
     orderField(c.sortOrder),
   ];
 }
 
-export const NewCategoryForm = ({ nextOrder }: { nextOrder: number }) => (
+export const NewCategoryForm = ({ nextOrder }: { nextOrder: number }) => {
+  const t = useT();
+  return (
   <ActionForm
     action={createCategoryAction}
     fields={categoryFields({ name: "", description: "", icon: categoryIconNames[0], keywords: [], sortOrder: nextOrder })}
-    openLabel="New category"
-    submitLabel="Create category"
-    intro="It starts hidden, so you can add its services first."
+    openLabel={t("New category")}
+    submitLabel={t("Create category")}
+    intro={t("It starts hidden, so you can add its services first.")}
   />
 );
+};
 
-export const EditCategoryForm = ({ category }: { category: AdminCategory }) => (
+export const EditCategoryForm = ({ category }: { category: AdminCategory }) => {
+  const t = useT();
+  return (
   <ActionForm
     action={updateCategoryAction}
     values={{ categoryId: category.id }}
     fields={categoryFields(category)}
-    openLabel="Edit details"
-    title={`Edit ${category.name}`}
-    submitLabel="Save category"
+    openLabel={t("Edit details")}
+    title={t("Edit {name}", { name: category.name })}
+    submitLabel={t("Save category")}
     tone="outline"
-    intro="The new name shows on the public pages and on new requests. Existing requests and jobs keep the name they were made with."
+    intro={t("The new name shows on the public pages and on new requests. Existing requests and jobs keep the name they were made with.")}
   />
 );
+};
 
 function serviceFields(category: AdminCategory, s: Pick<AdminService, "name" | "description" | "requirements" | "subcategoryId" | "sortOrder">): ActionField[] {
   return [
@@ -83,7 +89,9 @@ function serviceFields(category: AdminCategory, s: Pick<AdminService, "name" | "
   ];
 }
 
-export const NewServiceForm = ({ category }: { category: AdminCategory }) => (
+export const NewServiceForm = ({ category }: { category: AdminCategory }) => {
+  const t = useT();
+  return (
   <ActionForm
     action={createServiceAction}
     values={{ categoryId: category.id }}
@@ -94,24 +102,28 @@ export const NewServiceForm = ({ category }: { category: AdminCategory }) => (
       subcategoryId: null,
       sortOrder: Math.max(0, ...category.services.map((s) => s.sortOrder)) + 10,
     })}
-    openLabel="Add a service"
-    submitLabel="Create service"
-    intro="It starts hidden. Make it live when it's ready."
+    openLabel={t("Add a service")}
+    submitLabel={t("Create service")}
+    intro={t("It starts hidden. Make it live when it's ready.")}
   />
 );
+};
 
-export const EditServiceForm = ({ category, service }: { category: AdminCategory; service: AdminService }) => (
+export const EditServiceForm = ({ category, service }: { category: AdminCategory; service: AdminService }) => {
+  const t = useT();
+  return (
   <ActionForm
     action={updateServiceAction}
     values={{ serviceId: service.id }}
     fields={serviceFields(category, service)}
-    openLabel="Edit"
-    title={`Edit ${service.name}`}
+    openLabel={t("Edit")}
+    title={t("Edit {name}", { name: service.name })}
     openSize="sm"
-    submitLabel="Save service"
+    submitLabel={t("Save service")}
     tone="outline"
   />
 );
+};
 
 /** Shows or hides a category, subcategory or service. Hiding one that's in use has to be confirmed. */
 export function VisibilityForm({
@@ -133,18 +145,19 @@ export function VisibilityForm({
   openSize?: "sm" | "lg";
   note?: string;
 }) {
+  const t = useT();
   const values = { type, id, active: !active, ...(categoryId ? { categoryId } : {}) };
   if (!active) {
     return (
       <ActionForm
         action={setCatalogueActiveAction}
         values={values}
-        openLabel="Make live"
-        title={`Make live: ${name}`}
+        openLabel={t("Make live")}
+        title={t("Make live: {name}", { name })}
         openSize={openSize}
-        submitLabel="Make live"
+        submitLabel={t("Make live")}
         tone="outline"
-        intro={note ?? "Customers can choose it straight away."}
+        intro={note ?? t("Customers can choose it straight away.")}
       />
     );
   }
@@ -154,18 +167,17 @@ export function VisibilityForm({
       action={setCatalogueActiveAction}
       values={values}
       fields={[
-        { name: "reason", label: "Why is it being hidden?", type: "textarea", rows: 2 },
-        ...(busy ? [{ name: "acknowledged", label: "Hide it although it's still in use", type: "checkbox" as const }] : []),
+        { name: "reason", label: t("Why is it being hidden?"), type: "textarea", rows: 2 },
+        ...(busy ? [{ name: "acknowledged", label: t("Hide it although it's still in use"), type: "checkbox" as const }] : []),
       ]}
-      openLabel="Hide"
-      title={`Hide ${name}`}
+      openLabel={t("Hide")}
+      title={t("Hide {name}", { name })}
       openSize={openSize}
-      submitLabel={`Hide this ${type}`}
+      submitLabel={t("Hide this {type}", { type })}
       tone="destructive"
       intro={
         <>
-          Customers can&apos;t choose it any more. Requests and jobs that already use it carry on, and keep its name.{" "}
-          <strong className="text-foreground">{busy ? `In use now: ${usageText(usage)}.` : "Nothing uses it now."}</strong>
+          {t.rich("Customers can't choose it any more. Requests and jobs that already use it carry on, and keep its name. <b>{value}</b>", { b: (text) => <strong className="text-foreground">{text}</strong> }, { value: busy ? t("In use now: {usage}.", { usage: usageText(usage, t) }) : t("Nothing uses it now.") })}
         </>
       }
     />

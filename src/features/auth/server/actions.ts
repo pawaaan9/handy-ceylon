@@ -6,6 +6,8 @@ import { after } from "next/server";
 import { z } from "zod";
 
 import { accountRef, resolveAccount } from "@/features/users/server/account-store";
+import { applyAccountLanguage } from "@/features/users/server/language";
+import { requestLocale } from "@/i18n/request";
 import { adminAuth } from "@/lib/firebase/admin";
 import { runAction, type ActionResult } from "@/lib/action-result";
 import { clientAddress } from "@/lib/client-address";
@@ -31,7 +33,7 @@ export async function signUpAction(values: unknown): Promise<ActionResult> {
   return runAction(async () => {
     const input = signUpSchema.parse(values);
     await countSignUpAttempt(clientAddress(await headers()));
-    await createCustomerAccount(input);
+    await createCustomerAccount(input, await requestLocale());
     return undefined;
   });
 }
@@ -69,6 +71,9 @@ export async function createSessionAction(
         "This account has been suspended. Please contact Handy Ceylon support.",
       );
     }
+
+    // A nicety: nobody should be kept out because it failed.
+    if (account) await applyAccountLanguage(account).catch((error) => console.error("[auth] language not applied", decoded.uid, error));
 
     // Keep Security Rules claims aligned with the authoritative role collection.
     let refreshToken = false;
@@ -130,6 +135,7 @@ export async function completeProfileAction(
     await completeCustomerProfile(user.uid, {
       fullName: input.fullName,
       phoneNumber: input.phoneNumber || undefined,
+      language: await requestLocale(),
     });
     return { redirectTo: postLoginPath({ role: "customer" }, null) };
   });
@@ -145,7 +151,7 @@ export async function requestVerificationEmailAction(values: unknown): Promise<A
   return runAction(async () => {
     const { next } = verificationSchema.parse(values);
     const user = await requireActionUser(undefined, { allowIncomplete: true });
-    return { sent: await sendVerificationEmail(user.uid, next) };
+    return { sent: await sendVerificationEmail(user.uid, next, await requestLocale()) };
   });
 }
 
@@ -159,7 +165,8 @@ export async function requestPasswordResetAction(values: unknown): Promise<Actio
     const { email } = forgotPasswordSchema.parse(values);
     if (!canSendAccountEmails()) return { accepted: false };
     await countPasswordReset(email, clientAddress(await headers()));
-    after(() => sendPasswordReset(email).catch((error) => console.error("[account email] reset failed", (error as Error).message)));
+    const language = await requestLocale();
+    after(() => sendPasswordReset(email, language).catch((error) => console.error("[account email] reset failed", (error as Error).message)));
     return { accepted: true };
   });
 }

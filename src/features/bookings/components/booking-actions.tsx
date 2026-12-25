@@ -22,6 +22,7 @@ import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import { formatLkr } from "@/lib/format";
+import { useT } from "#i18n";
 
 import type { BookingStep } from "../schemas";
 import { bookingStepAction, cancelBookingAction, decideQuotationAction } from "../server/actions";
@@ -40,6 +41,7 @@ const stepButtons: Record<BookingStep, { label: string; icon: typeof Navigation 
  * the server re-checks each one, so a stale page can't skip a step.
  */
 export function BookingActions({ booking, audience }: { booking: BookingView; audience: "customer" | "technician" }) {
+  const t = useT();
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [busy, setBusy] = useState<string | null>(null);
@@ -54,11 +56,11 @@ export function BookingActions({ booking, audience }: { booking: BookingView; au
       try {
         result = await action();
       } catch {
-        result = { ok: false, error: "We couldn't reach Handy Ceylon. Check your connection and try again." };
+        result = { ok: false, error: t("We couldn't reach Handy Ceylon. Check your connection and try again.") };
       }
       setBusy(null);
       if (!result.ok) {
-        setError(result.error ?? "Something went wrong.");
+        setError(result.error ?? t("Something went wrong."));
         router.refresh();
         return;
       }
@@ -75,13 +77,17 @@ export function BookingActions({ booking, audience }: { booking: BookingView; au
         <div className="rounded-md border border-primary/30 bg-brand-soft p-4">
           <p className="font-semibold text-foreground">
             {booking.inspectionFeeLkr > 0
-              ? `Inspection fee: ${formatLkr(booking.inspectionFeeLkr)}`
-              : "Free inspection — no visit fee"}
+              ? t("Inspection fee: {inspectionFee}", { inspectionFee: formatLkr(booking.inspectionFeeLkr) })
+              : t("Free inspection — no visit fee")}
           </p>
           <p className="mt-1 text-sm text-muted-foreground">
-            {booking.etaMinutes ? `The technician can arrive in about ${booking.etaMinutes} minutes. ` : ""}
-            They&apos;ll inspect and send you an itemized quotation. No repair work starts until you approve it
-            {booking.inspectionFeeLkr > 0 ? "; if you don't, you pay only the inspection fee" : ""}.
+            {[
+              booking.etaMinutes ? t("The technician can arrive in about {etaMinutes} minutes.", { etaMinutes: booking.etaMinutes }) : null,
+              t("They'll inspect and send you an itemized quotation. No repair work starts until you approve it."),
+              booking.inspectionFeeLkr > 0 ? t("If you don't approve it, you pay only the inspection fee.") : null,
+            ]
+              .filter(Boolean)
+              .join(" ")}
           </p>
           <Button className="mt-4" size="lg" disabled={pending} onClick={() => step("confirm_visit")}>
             {busy === "confirm_visit" ? (
@@ -89,7 +95,7 @@ export function BookingActions({ booking, audience }: { booking: BookingView; au
             ) : (
               <CheckCircle2 data-icon="inline-start" aria-hidden="true" />
             )}
-            {booking.inspectionFeeLkr > 0 ? `Confirm visit and ${formatLkr(booking.inspectionFeeLkr)} fee` : "Confirm visit"}
+            {booking.inspectionFeeLkr > 0 ? t("Confirm visit and {inspectionFee} fee", { inspectionFee: formatLkr(booking.inspectionFeeLkr) }) : t("Confirm visit")}
           </Button>
         </div>
       ) : null}
@@ -97,13 +103,12 @@ export function BookingActions({ booking, audience }: { booking: BookingView; au
       {allowed.decideQuotationId ? (
         <div className="rounded-md border border-urgent/30 bg-urgent-soft p-4">
           <p className="font-semibold text-foreground">
-            {allowed.quotationIsPriceChange ? "Approve the revised price?" : "Approve this quotation?"}
+            {allowed.quotationIsPriceChange ? t("Approve the revised price?") : t("Approve this quotation?")}
           </p>
           <p className="mt-1 text-sm text-muted-foreground">
-            Approving confirms the job at {formatLkr(booking.quotations[0]?.totalLkr ?? 0)}.{" "}
-            {allowed.quotationIsPriceChange
-              ? "Until you approve, the technician may not do the extra work; your earlier approved quotation stays on record."
-              : "The technician starts paid work only after you approve."}
+            {t("Approving confirms the job at {total}. {value}", { total: formatLkr(booking.quotations[0]?.totalLkr ?? 0), value: allowed.quotationIsPriceChange
+              ? t("Until you approve, the technician may not do the extra work; your earlier approved quotation stays on record.")
+              : t("The technician starts paid work only after you approve.") })}
           </p>
           <div className="mt-4 flex flex-wrap gap-2">
             <Button
@@ -120,7 +125,7 @@ export function BookingActions({ booking, audience }: { booking: BookingView; au
               ) : (
                 <ThumbsUp data-icon="inline-start" aria-hidden="true" />
               )}
-              Approve and confirm
+              {t("Approve and confirm")}
             </Button>
             <ActionForm
               action={decideQuotationAction}
@@ -128,14 +133,14 @@ export function BookingActions({ booking, audience }: { booking: BookingView; au
               fields={[
                 {
                   name: "reason",
-                  label: "What should the technician change?",
+                  label: t("What should the technician change?"),
                   type: "textarea",
-                  placeholder: "e.g. Can you use a local brand of pipe to bring the materials cost down?",
+                  placeholder: t("e.g. Can you use a local brand of pipe to bring the materials cost down?"),
                 },
               ]}
-              openLabel="Request a revision"
+              openLabel={t("Request a revision")}
               openIcon={<PencilLine data-icon="inline-start" aria-hidden="true" />}
-              submitLabel="Ask for a revision"
+              submitLabel={t("Ask for a revision")}
               tone="outline"
             />
             <ActionForm
@@ -144,21 +149,19 @@ export function BookingActions({ booking, audience }: { booking: BookingView; au
               fields={[
                 {
                   name: "reason",
-                  label: "Why are you rejecting it?",
+                  label: t("Why are you rejecting it?"),
                   type: "textarea",
-                  placeholder: "e.g. The price is more than I can spend right now.",
+                  placeholder: t("e.g. The price is more than I can spend right now."),
                 },
               ]}
-              openLabel="Reject"
+              openLabel={t("Reject")}
               openIcon={<ThumbsDown data-icon="inline-start" aria-hidden="true" />}
-              title="Reject this quotation"
-              submitLabel="Reject and cancel job"
+              title={t("Reject this quotation")}
+              submitLabel={t("Reject and cancel job")}
               tone="destructive"
-              intro={`Rejecting cancels the job.${
-                allowed.cancel?.inspectionFeeDue
-                  ? ` The agreed visit fee of ${formatLkr(booking.inspectionFeeLkr)} is still due because the technician has inspected.`
-                  : ""
-              }`}
+              intro={t("Rejecting cancels the job.{value}", { value: allowed.cancel?.inspectionFeeDue
+                  ? t(" The agreed visit fee of {inspectionFee} is still due because the technician has inspected.", { inspectionFee: formatLkr(booking.inspectionFeeLkr) })
+                  : "" })}
             />
           </div>
         </div>
@@ -168,27 +171,27 @@ export function BookingActions({ booking, audience }: { booking: BookingView; au
         <div className="rounded-md border p-4">
           <p className="font-semibold text-foreground">
             {allowed.quotationIsPriceChange
-              ? "Scope or price changed? Send a revised quotation"
+              ? t("Scope or price changed? Send a revised quotation")
               : booking.status === "quote_rejected"
-                ? "Send a revised quotation"
-                : "Inspection findings and quotation"}
+                ? t("Send a revised quotation")
+                : t("Inspection findings and quotation")}
           </p>
           <p className="mt-1 mb-4 text-sm text-muted-foreground">
             {allowed.quotationIsPriceChange
-              ? "The accepted quotation stays on record. Explain what's different on site and itemize the full revised price; the customer must approve it before you do any extra paid work."
-              : "Itemize labour, materials and any additional charges. Don't start repairs until the customer approves."}
+              ? t("The accepted quotation stays on record. Explain what's different on site and itemize the full revised price; the customer must approve it before you do any extra paid work.")
+              : t("Itemize labour, materials and any additional charges. Don't start repairs until the customer approves.")}
             {booking.inspectionFeeLkr > 0
-              ? ` The agreed visit fee (${formatLkr(booking.inspectionFeeLkr)}) is added automatically.`
+              ? t(" The agreed visit fee ({inspectionFee}) is added automatically.", { inspectionFee: formatLkr(booking.inspectionFeeLkr) })
               : ""}
           </p>
           <FormDialog
             size="xl"
-            title={allowed.quotationIsPriceChange || booking.status === "quote_rejected" ? "Revised quotation" : "Findings and quotation"}
-            description="The customer sees this and has to approve it before any paid work."
+            title={allowed.quotationIsPriceChange || booking.status === "quote_rejected" ? t("Revised quotation") : t("Findings and quotation")}
+            description={t("The customer sees this and has to approve it before any paid work.")}
             trigger={
               <Button size="lg" variant={allowed.quotationIsPriceChange ? "outline" : "default"}>
                 <PencilLine data-icon="inline-start" aria-hidden="true" />
-                {allowed.quotationIsPriceChange || booking.status === "quote_rejected" ? "Write a revised quotation" : "Write the quotation"}
+                {allowed.quotationIsPriceChange || booking.status === "quote_rejected" ? t("Write a revised quotation") : t("Write the quotation")}
               </Button>
             }
           >
@@ -208,7 +211,7 @@ export function BookingActions({ booking, audience }: { booking: BookingView; au
             return (
               <Button key={s} size="lg" disabled={pending} onClick={() => step(s)}>
                 {busy === s ? <Spinner data-icon="inline-start" aria-hidden="true" /> : <Icon data-icon="inline-start" aria-hidden="true" />}
-                {label}
+                {t(label)}
               </Button>
             );
           })}
@@ -239,6 +242,7 @@ function CancelBookingDialog({
   disabled: boolean;
   onCancelled: () => void;
 }) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   const [pending, startTransition] = useTransition();
   const [reason, setReason] = useState("");
@@ -248,13 +252,13 @@ function CancelBookingDialog({
   function confirm() {
     setError(null);
     if (reason.trim().length < 5) {
-      setError("Tell us briefly why (at least 5 characters)");
+      setError(t("Tell us briefly why (at least 5 characters)"));
       return;
     }
     startTransition(async () => {
       const result = await cancelBookingAction({ bookingId: booking.id, reason }).catch(() => ({
         ok: false as const,
-        error: "We couldn't reach Handy Ceylon. Check your connection and try again.",
+        error: t("We couldn't reach Handy Ceylon. Check your connection and try again."),
       }));
       if (!result.ok) {
         setError(result.error);
@@ -270,28 +274,27 @@ function CancelBookingDialog({
       <AlertDialogTrigger asChild>
         <Button variant="outline" size="lg" className="text-destructive hover:text-destructive" disabled={disabled}>
           <XCircle data-icon="inline-start" aria-hidden="true" />
-          {audience === "technician" && outcome.reopensRequest ? "Withdraw from job" : "Cancel job"}
+          {audience === "technician" && outcome.reopensRequest ? t("Withdraw from job") : t("Cancel job")}
         </Button>
       </AlertDialogTrigger>
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>
-            {audience === "technician" && outcome.reopensRequest ? "Withdraw from this job?" : "Cancel this job?"}
+            {audience === "technician" && outcome.reopensRequest ? t("Withdraw from this job?") : t("Cancel this job?")}
           </AlertDialogTitle>
           <AlertDialogDescription>
             {outcome.reopensRequest
-              ? "The request reopens so another available technician can accept it."
-              : "This closes the job and its request. It can't be undone."}
+              ? t("The request reopens so another available technician can accept it.")
+              : t("This closes the job and its request. It can't be undone.")}
           </AlertDialogDescription>
         </AlertDialogHeader>
         {outcome.inspectionFeeDue ? (
           <FormAlert tone="info">
-            The inspection has been done, so the agreed inspection fee of {formatLkr(booking.inspectionFeeLkr)} is
-            still due.
+            {t("The inspection has been done, so the agreed inspection fee of {inspectionFee} is still due.", { inspectionFee: formatLkr(booking.inspectionFeeLkr) })}
           </FormAlert>
         ) : null}
         <Field data-invalid={Boolean(error)}>
-          <FieldLabel htmlFor="cancel-booking-reason">Reason</FieldLabel>
+          <FieldLabel htmlFor="cancel-booking-reason">{t("Reason")}</FieldLabel>
           <Textarea
             id="cancel-booking-reason"
             rows={3}
@@ -303,10 +306,10 @@ function CancelBookingDialog({
           {error ? <FieldError>{error}</FieldError> : null}
         </Field>
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={pending}>Keep job</AlertDialogCancel>
+          <AlertDialogCancel disabled={pending}>{t("Keep job")}</AlertDialogCancel>
           <Button variant="destructive" disabled={pending} onClick={confirm} aria-busy={pending}>
             {pending ? <Spinner data-icon="inline-start" aria-hidden="true" /> : null}
-            {audience === "technician" && outcome.reopensRequest ? "Withdraw" : "Cancel job"}
+            {audience === "technician" && outcome.reopensRequest ? t("Withdraw") : t("Cancel job")}
           </Button>
         </AlertDialogFooter>
       </AlertDialogContent>

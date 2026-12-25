@@ -10,6 +10,7 @@ import { SubmitButton } from "@/components/forms/submit-button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { useT } from "#i18n";
 
 import {
   completeProfileSchema,
@@ -27,6 +28,7 @@ export function CompleteProfileForm({
   /** Set when the account signed in with a mobile number (already verified by SMS). */
   verifiedPhone: string | null;
 }) {
+  const t = useT();
   const [formError, setFormError] = useState<string | null>(null);
   const form = useForm<CompleteProfileFormValues, unknown, CompleteProfileInput>({
     resolver: zodResolver(completeProfileSchema),
@@ -56,7 +58,7 @@ export function CompleteProfileForm({
           name="fullName"
           render={({ field, fieldState }) => (
             <Field data-invalid={fieldState.invalid}>
-              <FieldLabel htmlFor="fullName">Full name</FieldLabel>
+              <FieldLabel htmlFor="fullName">{t("Full name")}</FieldLabel>
               <Input {...field} id="fullName" autoComplete="name" aria-invalid={fieldState.invalid} />
               <FieldError errors={[fieldState.error]} />
             </Field>
@@ -64,9 +66,9 @@ export function CompleteProfileForm({
         />
         {verifiedPhone ? (
           <Field>
-            <FieldLabel htmlFor="verifiedPhone">Mobile number</FieldLabel>
+            <FieldLabel htmlFor="verifiedPhone">{t("Mobile number")}</FieldLabel>
             <Input id="verifiedPhone" value={verifiedPhone} readOnly disabled />
-            <FieldDescription>Verified by SMS.</FieldDescription>
+            <FieldDescription>{t("Verified by SMS.")}</FieldDescription>
           </Field>
         ) : (
           <Controller
@@ -74,7 +76,7 @@ export function CompleteProfileForm({
           name="phoneNumber"
           render={({ field, fieldState }) => (
             <Field data-invalid={fieldState.invalid}>
-              <FieldLabel htmlFor="phoneNumber">Mobile number</FieldLabel>
+              <FieldLabel htmlFor="phoneNumber">{t("Mobile number")}</FieldLabel>
               <Input
                 {...field}
                 id="phoneNumber"
@@ -103,15 +105,7 @@ export function CompleteProfileForm({
                 />
                 <FieldLabel htmlFor="acceptTerms" className="leading-relaxed font-normal">
                   <span>
-                    I agree to the{" "}
-                    <Link href="/terms" target="_blank" className="font-medium text-primary hover:underline">
-                      Terms of Service
-                    </Link>{" "}
-                    and{" "}
-                    <Link href="/privacy" target="_blank" className="font-medium text-primary hover:underline">
-                      Privacy Policy
-                    </Link>
-                    .
+                    {t.rich("I agree to the <a>Terms of Service</a> and <a2>Privacy Policy</a2>.", { a: (text) => <Link href="/terms" target="_blank" className="font-medium text-primary hover:underline">{text}</Link>, a2: (text) => <Link href="/privacy" target="_blank" className="font-medium text-primary hover:underline">{text}</Link> })}
                   </span>
                 </FieldLabel>
               </div>
@@ -119,8 +113,8 @@ export function CompleteProfileForm({
             </Field>
           )}
         />
-        <SubmitButton pending={form.formState.isSubmitting} pendingLabel="Saving…" className="w-full">
-          Finish setting up
+        <SubmitButton pending={form.formState.isSubmitting} pendingLabel={t("Saving…")} className="w-full">
+          {t("Finish setting up")}
         </SubmitButton>
       </FieldGroup>
     </form>

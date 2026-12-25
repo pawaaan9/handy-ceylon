@@ -1,10 +1,12 @@
 import { MapPin, Phone, UserRound } from "lucide-react";
+import { useT } from "#i18n";
 
 import { addressLines, formatPhone } from "../format";
 import type { AddressView } from "../schemas";
 import { AddressActions } from "./address-actions";
 
 export function AddressCard({ address }: { address: AddressView }) {
+  const t = useT();
   return (
     <article
       aria-labelledby={`address-${address.id}`}
@@ -13,11 +15,11 @@ export function AddressCard({ address }: { address: AddressView }) {
     >
       <div className="flex items-start justify-between gap-3">
         <h2 id={`address-${address.id}`} className="font-semibold text-foreground">
-          {address.label}
+          {t(address.label)}
         </h2>
         {address.isDefault ? (
           <span className="rounded-sm bg-brand-soft px-2.5 py-0.5 text-xs font-semibold text-primary">
-            Default
+            {t("Default")}
           </span>
         ) : null}
       </div>
@@ -25,7 +27,7 @@ export function AddressCard({ address }: { address: AddressView }) {
         <p className="flex gap-2">
           <MapPin className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
           <span>
-            {addressLines(address).map((line) => (
+            {addressLines(address, t).map((line) => (
               <span key={line} className="block">
                 {line}
               </span>

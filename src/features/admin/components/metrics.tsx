@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { IconTile, type TileTone } from "@/components/app-shell/dashboard-kit";
 import { SectionError } from "@/components/app-shell/states";
 import { UserFacingError } from "@/lib/errors";
+import { useT } from "#i18n";
 
 /** One figure, and in one line how it is counted. */
 export function Metric({
@@ -24,14 +25,14 @@ export function Metric({
 }) {
   return (
     <div className="relative rounded-lg border bg-card p-4 transition-colors has-[a]:hover:border-primary/50 has-[a]:hover:bg-brand-soft/50 has-[a:focus-visible]:ring-3 has-[a:focus-visible]:ring-ring/50">
-      <dt className="flex items-center gap-2.5 text-sm font-medium text-muted-foreground">
+      <dt className="flex items-center gap-x-2.5 gap-y-1.5 local:flex-wrap text-sm font-medium text-muted-foreground">
         <IconTile icon={icon} tone={tone} />
         {href ? (
-          <Link href={href} className="after:absolute after:inset-0 after:rounded-lg focus-visible:outline-none">
+          <Link href={href} className="local:beside-icon after:absolute after:inset-0 after:rounded-lg focus-visible:outline-none">
             {label}
           </Link>
         ) : (
-          label
+          <span className="local:beside-icon">{label}</span>
         )}
       </dt>
       <dd>
@@ -48,15 +49,16 @@ export const MetricGrid = ({ children }: { children: React.ReactNode }) => (
 
 /** Named counts with a bar each, in the order given. The figures are always printed, so the bars never carry the meaning alone. */
 export function BarList({ caption, rows }: { caption: string; rows: { key: string; label: string; value: number }[] }) {
+  const t = useT();
   const largest = Math.max(1, ...rows.map((r) => r.value));
   return (
     <table className="w-full text-sm">
       <caption className="sr-only">{caption}</caption>
       <tbody>
         {rows.map((r) => (
-          <tr key={r.key} title={`${r.label}: ${r.value}`} className="group">
+          <tr key={r.key} title={`${t(r.label)}: ${r.value}`} className="group">
             <th scope="row" className="w-[45%] py-1.5 pr-3 text-left font-normal text-muted-foreground group-hover:text-foreground">
-              {r.label}
+              {t(r.label)}
             </th>
             <td aria-hidden="true" className="py-1.5">
               <span className="block h-3 overflow-hidden rounded-sm bg-muted">
@@ -76,8 +78,9 @@ export function BarList({ caption, rows }: { caption: string; rows: { key: strin
  * if it fails says so without taking the rest of the page with it.
  */
 export function LoadedSection<T>({ name, load, children }: { name: string; load: () => Promise<T>; children: (data: T) => React.ReactNode }) {
+  const t = useT();
   return (
-    <Suspense fallback={<div role="status" aria-label={`Loading ${name}`} className="h-40 animate-pulse rounded-lg bg-muted" />}>
+    <Suspense fallback={<div role="status" aria-label={t("Loading")} className="h-40 animate-pulse rounded-lg bg-muted" />}>
       <Loaded name={name} load={load}>
         {children}
       </Loaded>

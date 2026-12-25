@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/sheet";
 import { LinePattern } from "@/components/illustrations/line-pattern";
 import { cn } from "@/lib/utils";
+import { useT } from "#i18n";
 
 import { Logo } from "./logo";
 
@@ -37,6 +38,7 @@ export function HeaderFrame({
   mobileActions: React.ReactNode;
   mobileMenu: React.ReactNode;
 }) {
+  const t = useT();
   const scrolled = useSyncExternalStore(
     subscribe,
     () => window.scrollY > 24,
@@ -49,19 +51,19 @@ export function HeaderFrame({
       <div
         className={cn(
           "pointer-events-auto mx-auto transition-[max-width] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]",
-          scrolled ? "max-w-6xl" : "max-w-7xl",
+          scrolled ? "max-w-6xl local:max-w-7xl" : "max-w-7xl",
         )}
       >
         <div
           className={cn(
-            "flex items-center justify-between gap-4 rounded-lg border border-white/10 bg-navy pr-2 pl-4 text-navy-foreground transition-[height] duration-300",
+            "flex items-center justify-between gap-4 local:gap-2 local:sm:gap-4 rounded-lg border border-white/10 bg-navy pr-2 pl-4 text-navy-foreground transition-[height] duration-300",
             scrolled
               ? "h-14"
               : "h-16",
           )}
         >
           <Logo inverted />
-          <div className="hidden flex-1 justify-center lg:flex">{nav}</div>
+          <div className="hidden flex-1 justify-center menu-fits:flex">{nav}</div>
           <div className="flex items-center gap-1.5">
             <div className="hidden items-center gap-1.5 sm:flex">{actions}</div>
             <div className="flex items-center gap-1.5 sm:hidden">
@@ -72,8 +74,8 @@ export function HeaderFrame({
                 <Button
                   variant="ghost"
                   size="icon-lg"
-                  className="rounded-lg text-white hover:bg-white/10 hover:text-white lg:hidden"
-                  aria-label="Open menu"
+                  className="rounded-lg text-white hover:bg-white/10 hover:text-white menu-fits:hidden"
+                  aria-label={t("Open menu")}
                 >
                   <Menu aria-hidden="true" />
                 </Button>
@@ -91,14 +93,14 @@ export function HeaderFrame({
                     </div>
                   </SheetTitle>
                   <SheetDescription className="sr-only">
-                    Site navigation
+                    {t("Site navigation")}
                   </SheetDescription>
                   <SheetClose asChild>
                     <Button
                       variant="ghost"
                       size="icon-lg"
                       className="rounded-lg text-white hover:bg-white/10 hover:text-white"
-                      aria-label="Close menu"
+                      aria-label={t("Close menu")}
                     >
                       <X aria-hidden="true" />
                     </Button>

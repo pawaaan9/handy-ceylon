@@ -5,6 +5,7 @@ import { useState } from "react";
 import { FormAlert } from "@/components/forms/form-alert";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
+import { useT } from "#i18n";
 
 import { authErrorCode, authErrorMessage } from "../client/errors";
 import { establishServerSession, navigateAfterAuthChange, signInWithGoogle } from "../client/session";
@@ -22,7 +23,7 @@ function GoogleMark() {
 }
 
 export function GoogleButton({
-  label = "Continue with Google",
+  label,
   next,
   remember = false,
 }: {
@@ -30,6 +31,7 @@ export function GoogleButton({
   next: string | null;
   remember?: boolean;
 }) {
+  const t = useT();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -53,7 +55,7 @@ export function GoogleButton({
     <div className="space-y-3">
       <Button type="button" variant="outline" size="xl" className="w-full bg-background" onClick={onClick} disabled={pending}>
         {pending ? <Spinner data-icon="inline-start" aria-hidden="true" /> : <GoogleMark />}
-        {label}
+        {label ?? t("Continue with Google")}
       </Button>
       {error ? <FormAlert tone="error">{error}</FormAlert> : null}
     </div>

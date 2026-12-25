@@ -12,12 +12,12 @@ import { describe, expect, it } from "vitest";
 const app = fileURLToPath(new URL(".", import.meta.url));
 const files = (readdirSync(app, { recursive: true }) as string[]).map((f) => f.replaceAll("\\", "/"));
 const source = (file: string) => readFileSync(join(app, file), "utf8");
-const pages = files.filter((f) => f.endsWith("/page.tsx") && f.startsWith("(app)/"));
+const pages = files.filter((f) => f.endsWith("/page.tsx") && f.startsWith("[lang]/(app)/"));
 
 /** Open to people without the technician role, because that's what they're for. */
 const forApplicants: Record<string, RegExp> = {
-  "(app)/technician/register/page.tsx": /getCurrentUser\(/,
-  "(app)/technician/application/page.tsx": /requireUser\(/,
+  "[lang]/(app)/technician/register/page.tsx": /getCurrentUser\(/,
+  "[lang]/(app)/technician/application/page.tsx": /requireUser\(/,
 };
 
 describe("page protection", () => {
@@ -25,7 +25,7 @@ describe("page protection", () => {
 
   it.each(pages)("%s checks who is asking", (page) => {
     if (forApplicants[page]) return expect(source(page)).toMatch(forApplicants[page]);
-    const area = page.split("/")[1];
+    const area = page.split("/")[2];
     expect(["admin", "customer", "technician"]).toContain(area);
     const checks = source(page).match(/await requireRole\([^)]{0,20}/g) ?? [];
     expect(checks.length, "no requireRole call").toBeGreaterThan(0);

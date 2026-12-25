@@ -4,6 +4,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { routes } from "@/config/site";
 import { getCurrentUser, homePathForUser } from "@/features/auth/server/dal";
+import { getT } from "@/i18n/server";
 import { initials } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -16,7 +17,7 @@ const onNavySolid = "border-white bg-white text-navy hover:bg-white/90 hover:tex
  * Both variants sit on navy: the header capsule and the mobile menu.
  */
 export async function HeaderAccount({ variant = "desktop" }: { variant?: "desktop" | "mobile" }) {
-  const user = await getCurrentUser();
+  const [user, t] = await Promise.all([getCurrentUser(), getT()]);
   const mobile = variant === "mobile";
 
   if (user) {
@@ -35,7 +36,7 @@ export async function HeaderAccount({ variant = "desktop" }: { variant?: "deskto
               {initials(user.displayName || user.email || "?")}
             </AvatarFallback>
           </Avatar>
-          Dashboard
+          {t("Dashboard")}
         </Link>
       </Button>
     );
@@ -52,7 +53,7 @@ export async function HeaderAccount({ variant = "desktop" }: { variant?: "deskto
           mobile ? cn("h-12", onNavyOutline) : "h-10 px-4 text-white/80 hover:bg-white/10 hover:text-white",
         )}
       >
-        <Link href={routes.login}>Log in</Link>
+        <Link href={routes.login}>{t("Log in")}</Link>
       </Button>
       <Button
         asChild
@@ -60,7 +61,7 @@ export async function HeaderAccount({ variant = "desktop" }: { variant?: "deskto
         size="lg"
         className={cn("rounded-md", onNavySolid, mobile ? "h-12" : "hidden h-10 px-4 md:inline-flex")}
       >
-        <Link href={routes.signUp}>Sign up</Link>
+        <Link href={routes.signUp}>{t("Sign up")}</Link>
       </Button>
     </div>
   );

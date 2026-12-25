@@ -2,13 +2,15 @@
 
 import { ArrowRight, Search, SearchX, X } from "lucide-react";
 import Link from "next/link";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useDeferredValue, useEffect, useId, useMemo, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { SlidingGroup, slidingItem } from "@/components/ui/sliding-group";
+import { usePathname } from "@/i18n/navigation";
 import { cn } from "@/lib/utils";
+import { useT } from "#i18n";
 
 import { searchCatalogue } from "../search";
 import type { Catalogue } from "../types";
@@ -19,6 +21,7 @@ import { CategoryMedia } from "./category-media";
  * catalogue. State is mirrored to ?q= and ?category= so results are shareable.
  */
 export function CatalogueBrowser({ catalogue }: { catalogue: Catalogue }) {
+  const t = useT();
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
@@ -31,8 +34,8 @@ export function CatalogueBrowser({ catalogue }: { catalogue: Catalogue }) {
   const deferredQuery = useDeferredValue(query);
 
   const results = useMemo(
-    () => searchCatalogue(catalogue, deferredQuery, category),
-    [catalogue, deferredQuery, category],
+    () => searchCatalogue(catalogue, deferredQuery, category, t),
+    [catalogue, deferredQuery, category, t],
   );
   const serviceCount = results.reduce((n, r) => n + r.services.length, 0);
 
@@ -55,7 +58,7 @@ export function CatalogueBrowser({ catalogue }: { catalogue: Catalogue }) {
       <div className="space-y-4">
         <div className="relative max-w-xl">
           <label htmlFor={searchId} className="sr-only">
-            Search services
+            {t("Search services")}
           </label>
           <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
           <Input
@@ -63,7 +66,7 @@ export function CatalogueBrowser({ catalogue }: { catalogue: Catalogue }) {
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search, e.g. leaking tap, AC service, sofa cleaning"
+            placeholder={t("Search, e.g. leaking tap, AC service, sofa cleaning")}
             className="h-11 pr-10 pl-10 text-base [&::-webkit-search-cancel-button]:appearance-none"
             autoComplete="off"
           />
@@ -71,7 +74,7 @@ export function CatalogueBrowser({ catalogue }: { catalogue: Catalogue }) {
             <button
               type="button"
               onClick={() => setQuery("")}
-              aria-label="Clear search"
+              aria-label={t("Clear search")}
               className="absolute top-1/2 right-2 flex size-7 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground hover:text-foreground"
             >
               <X className="size-4" aria-hidden="true" />
@@ -80,7 +83,7 @@ export function CatalogueBrowser({ catalogue }: { catalogue: Catalogue }) {
         </div>
 
         <div className="-mx-1 overflow-x-auto px-1">
-          <SlidingGroup active={category ?? "all"} role="group" aria-label="Filter by category">
+          <SlidingGroup active={category ?? "all"} role="group" aria-label={t("Filter by category")}>
             {[{ id: null, name: "All services" }, ...catalogue.categories].map((c) => (
               <button
                 key={c.id ?? "all"}
@@ -90,7 +93,7 @@ export function CatalogueBrowser({ catalogue }: { catalogue: Catalogue }) {
                 onClick={() => setCategory(c.id)}
                 className={cn(slidingItem(category === c.id), "h-9 px-3.5 text-sm")}
               >
-                {c.name}
+                {t(c.name)}
               </button>
             ))}
           </SlidingGroup>
@@ -99,17 +102,20 @@ export function CatalogueBrowser({ catalogue }: { catalogue: Catalogue }) {
 
       <p className="text-sm text-muted-foreground" aria-live="polite">
         {results.length === 0
-          ? "No matching services"
-          : `${serviceCount} service${serviceCount === 1 ? "" : "s"} in ${results.length} categor${results.length === 1 ? "y" : "ies"}`}
+          ? t("No matching services")
+          : t("{services} in {categories}", {
+              services: t.n(serviceCount, "{n} service", "{n} services"),
+              categories: t.n(results.length, "{n} category", "{n} categories"),
+            })}
       </p>
 
       {results.length === 0 ? (
         <div className="flex flex-col items-center rounded-lg border border-dashed bg-card px-6 py-14 text-center">
           <SearchX className="size-8 text-muted-foreground" aria-hidden="true" />
-          <p className="mt-3 font-semibold text-foreground">No services match “{query}”</p>
-          <p className="mt-1 text-sm text-muted-foreground">Try a different word, or browse all categories.</p>
+          <p className="mt-3 font-semibold text-foreground">{t("No services match “{query}”", { query })}</p>
+          <p className="mt-1 text-sm text-muted-foreground">{t("Try a different word, or browse all categories.")}</p>
           <Button variant="outline" size="lg" className="mt-5" onClick={clear}>
-            Clear search and filters
+            {t("Clear search and filters")}
           </Button>
         </div>
       ) : (
@@ -121,25 +127,25 @@ export function CatalogueBrowser({ catalogue }: { catalogue: Catalogue }) {
                 <div className="min-w-0 flex-1">
                   <h2 className="text-base font-semibold text-foreground">
                     <Link href={`/services/${c.id}`} className="hover:text-primary">
-                      {c.name}
+                      {t(c.name)}
                     </Link>
                   </h2>
-                  <p className="mt-0.5 text-sm text-muted-foreground">{c.description}</p>
+                  <p className="mt-0.5 text-sm text-muted-foreground">{t(c.description)}</p>
                 </div>
                 <Link
                   href={`/services/${c.id}`}
                   className="hidden shrink-0 items-center gap-1 text-sm font-medium text-primary hover:underline sm:inline-flex"
-                  aria-label={`View all ${c.name} services`}
+                  aria-label={t("View all {name} services", { name: t(c.name) })}
                 >
-                  View all <ArrowRight className="size-4" aria-hidden="true" />
+                  {t("View all")}{" "}<ArrowRight className="size-4" aria-hidden="true" />
                 </Link>
               </div>
               {services.length > 0 ? (
                 <ul className="mt-4 grid gap-x-6 gap-y-2 border-t pt-4 sm:grid-cols-2">
                   {services.map((s) => (
                     <li key={s.id} className="text-sm">
-                      <span className="font-medium text-foreground">{s.name}</span>
-                      <span className="block text-muted-foreground">{s.description}</span>
+                      <span className="font-medium text-foreground">{t(s.name)}</span>
+                      <span className="block text-muted-foreground">{t(s.description)}</span>
                     </li>
                   ))}
                 </ul>

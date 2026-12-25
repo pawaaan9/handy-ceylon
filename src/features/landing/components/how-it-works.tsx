@@ -2,6 +2,7 @@ import { CircleCheck, ClipboardList, Receipt, UserCheck } from "lucide-react";
 
 import { Container } from "@/components/layout/container";
 import { SectionHeading } from "@/components/layout/section-heading";
+import { useT } from "#i18n";
 
 const steps = [
   {
@@ -27,13 +28,14 @@ const steps = [
 ] as const;
 
 export function HowItWorks() {
+  const t = useT();
   return (
     <section id="how-it-works" aria-labelledby="how-it-works-title" className="py-20 sm:py-28">
       <Container>
         <SectionHeading
           id="how-it-works-title"
-          eyebrow="How it works"
-          title="From request to repair in four clear steps"
+          eyebrow={t("How it works")}
+          title={t("From request to repair in four clear steps")}
           align="center"
         />
         <ol className="relative mt-16 grid gap-10 sm:grid-cols-2 lg:grid-cols-4 lg:gap-6">
@@ -46,8 +48,8 @@ export function HowItWorks() {
                   {index + 1}
                 </span>
               </span>
-              <h3 className="mt-6 text-lg font-semibold text-foreground">{title}</h3>
-              <p className="mt-2 max-w-[16rem] text-sm leading-relaxed text-muted-foreground">{description}</p>
+              <h3 className="mt-6 text-lg font-semibold text-foreground">{t(title)}</h3>
+              <p className="mt-2 max-w-[16rem] text-sm leading-relaxed text-muted-foreground">{t(description)}</p>
             </li>
           ))}
         </ol>

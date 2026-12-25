@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { routes } from "@/config/site";
 import type { BookingMode } from "@/features/bookings/types";
 import { cn } from "@/lib/utils";
+import { useT } from "#i18n";
 
 export type BookingEntryOption = {
   mode: BookingMode;
@@ -37,6 +38,7 @@ export function BookingEntry({
   options: BookingEntryOption[];
   steps: readonly string[];
 }) {
+  const t = useT();
   const single = options.length === 1 ? options[0] : null;
   return (
     <>
@@ -60,7 +62,7 @@ export function BookingEntry({
                 </span>
                 <h2 className="mt-5 text-xl font-semibold text-foreground">{optionTitle}</h2>
                 <p className="mt-2 text-muted-foreground">{text}</p>
-                <p className="mt-3 text-sm font-medium text-foreground">Best for: {bestFor}</p>
+                <p className="mt-3 text-sm font-medium text-foreground">{t("Best for: {bestFor}", { bestFor })}</p>
                 <div className="mt-6 pt-1 md:mt-auto">
                   <Button asChild size="xl" className="w-full sm:w-auto">
                     <Link href={`${routes.newRequest}?mode=${mode}`}>
@@ -76,7 +78,7 @@ export function BookingEntry({
 
         <section aria-labelledby="booking-steps">
           <h2 id="booking-steps" className="text-xl font-semibold text-foreground">
-            What happens next
+            {t("What happens next")}
           </h2>
           <ol className={cn("mt-5 grid gap-4", steps.length > 3 ? "sm:grid-cols-2 lg:grid-cols-4" : "sm:grid-cols-3")}>
             {steps.map((step, i) => (
@@ -89,8 +91,7 @@ export function BookingEntry({
             ))}
           </ol>
           <p className="mt-5 text-sm text-muted-foreground">
-            Your exact address is shared only with the technician you choose, and you approve every price in LKR
-            before work starts.
+            {t("Your exact address is shared only with the technician you choose, and you approve every price in LKR before work starts.")}
           </p>
         </section>
       </Container>

@@ -33,6 +33,7 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
 import { MAX_INSPECTION_FEE_LKR, sriLankaDistricts } from "@/features/bookings/schemas";
 import type { ActionResult } from "@/lib/action-result";
+import { useT } from "#i18n";
 
 import {
   technicianAboutSchema,
@@ -62,6 +63,7 @@ function toggle<T>(list: readonly T[], item: T): T[] {
 
 /** Calls the action, maps field errors back onto the form, and closes the pop-up on success. */
 function useSectionSubmit<V extends FieldValues>(form: UseFormReturn<V, unknown, unknown>) {
+  const t = useT();
   const router = useRouter();
   const dialog = useFormDialog();
   const [error, setError] = useState<string | null>(null);
@@ -71,7 +73,7 @@ function useSectionSubmit<V extends FieldValues>(form: UseFormReturn<V, unknown,
     try {
       result = await run();
     } catch {
-      result = { ok: false, error: "We couldn't reach Handy Ceylon. Check your connection and try again." };
+      result = { ok: false, error: t("We couldn't reach Handy Ceylon. Check your connection and try again.") };
     }
     if (!result.ok) {
       setError(result.error);
@@ -81,23 +83,25 @@ function useSectionSubmit<V extends FieldValues>(form: UseFormReturn<V, unknown,
       return;
     }
     dialog?.close();
-    toast.success("Your profile has been saved.");
+    toast.success(t("Your profile has been saved."));
     router.refresh();
   }
   return { error, submit };
 }
 
 function SectionFooter({ error, pending }: { error: string | null; pending: boolean }) {
+  const t = useT();
   return (
     <>
       {error ? <FormAlert tone="error">{error}</FormAlert> : null}
-      <FormDialogFooter pending={pending}>Save changes</FormDialogFooter>
+      <FormDialogFooter pending={pending}>{t("Save changes")}</FormDialogFooter>
     </>
   );
 }
 
 /** An "Edit" button beside a section of the profile, opening its form in a pop-up. */
 function EditSection({ title, description, size, children }: { title: string; description?: string; size?: "default" | "lg" | "xl"; children: React.ReactNode }) {
+  const t = useT();
   return (
     <FormDialog
       title={title}
@@ -106,7 +110,7 @@ function EditSection({ title, description, size, children }: { title: string; de
       trigger={
         <Button type="button" variant="outline" size="lg" aria-label={title}>
           <Pencil data-icon="inline-start" aria-hidden="true" />
-          Edit
+          {t("Edit")}
         </Button>
       }
     >
@@ -118,14 +122,16 @@ function EditSection({ title, description, size, children }: { title: string; de
 // ── Personal and contact details ────────────────────────────────────────────
 
 export function EditContact({ defaultValues }: { defaultValues: TechnicianContactFormValues }) {
+  const t = useT();
   return (
-    <EditSection title="Edit contact details">
+    <EditSection title={t("Edit contact details")}>
       <ContactForm defaultValues={defaultValues} />
     </EditSection>
   );
 }
 
 function ContactForm({ defaultValues }: { defaultValues: TechnicianContactFormValues }) {
+  const t = useT();
   const form = useForm<TechnicianContactFormValues, unknown, TechnicianContactInput>({
     resolver: zodResolver(technicianContactSchema),
     defaultValues,
@@ -140,7 +146,7 @@ function ContactForm({ defaultValues }: { defaultValues: TechnicianContactFormVa
           name="fullName"
           render={({ field, fieldState }) => (
             <Field data-invalid={fieldState.invalid}>
-              <FieldLabel htmlFor="fullName">Full name</FieldLabel>
+              <FieldLabel htmlFor="fullName">{t("Full name")}</FieldLabel>
               <Input {...field} id="fullName" autoComplete="name" aria-invalid={fieldState.invalid} />
               <FieldError errors={[fieldState.error]} />
             </Field>
@@ -151,9 +157,9 @@ function ContactForm({ defaultValues }: { defaultValues: TechnicianContactFormVa
           name="phoneNumber"
           render={({ field, fieldState }) => (
             <Field data-invalid={fieldState.invalid}>
-              <FieldLabel htmlFor="phoneNumber">Mobile number</FieldLabel>
+              <FieldLabel htmlFor="phoneNumber">{t("Mobile number")}</FieldLabel>
               <Input {...field} id="phoneNumber" type="tel" autoComplete="tel" aria-invalid={fieldState.invalid} />
-              <FieldDescription>Shared with a customer only while you&apos;re assigned to their job.</FieldDescription>
+              <FieldDescription>{t("Shared with a customer only while you're assigned to their job.")}</FieldDescription>
               <FieldError errors={[fieldState.error]} />
             </Field>
           )}
@@ -167,14 +173,16 @@ function ContactForm({ defaultValues }: { defaultValues: TechnicianContactFormVa
 // ── About you ───────────────────────────────────────────────────────────────
 
 export function EditAbout({ defaultValues }: { defaultValues: TechnicianAboutFormValues }) {
+  const t = useT();
   return (
-    <EditSection title="Edit about you" description="Customers see this when they compare technicians." size="lg">
+    <EditSection title={t("Edit about you")} description={t("Customers see this when they compare technicians.")} size="lg">
       <AboutForm defaultValues={defaultValues} />
     </EditSection>
   );
 }
 
 function AboutForm({ defaultValues }: { defaultValues: TechnicianAboutFormValues }) {
+  const t = useT();
   const form = useForm<TechnicianAboutFormValues, unknown, TechnicianAboutInput>({
     resolver: zodResolver(technicianAboutSchema),
     defaultValues,
@@ -192,11 +200,10 @@ function AboutForm({ defaultValues }: { defaultValues: TechnicianAboutFormValues
         name="bio"
         render={({ field, fieldState }) => (
           <Field data-invalid={fieldState.invalid}>
-            <FieldLabel htmlFor="bio">Biography</FieldLabel>
+            <FieldLabel htmlFor="bio">{t("Biography")}</FieldLabel>
             <Textarea {...field} id="bio" rows={5} aria-invalid={fieldState.invalid} aria-describedby="bio-hint" />
             <FieldDescription id="bio-hint">
-              What you do and the jobs you&apos;re best at. Customers see this when comparing technicians (50–1000
-              characters).
+              {t("What you do and the jobs you're best at. Customers see this when comparing technicians (50–1000 characters).")}
             </FieldDescription>
             <FieldError errors={[fieldState.error]} />
           </Field>
@@ -208,7 +215,7 @@ function AboutForm({ defaultValues }: { defaultValues: TechnicianAboutFormValues
           name="yearsOfExperience"
           render={({ field, fieldState }) => (
             <Field data-invalid={fieldState.invalid}>
-              <FieldLabel htmlFor="years">Years of experience</FieldLabel>
+              <FieldLabel htmlFor="years">{t("Years of experience")}</FieldLabel>
               <Input
                 {...field}
                 value={String(field.value ?? "")}
@@ -226,14 +233,14 @@ function AboutForm({ defaultValues }: { defaultValues: TechnicianAboutFormValues
           name="district"
           render={({ field, fieldState }) => (
             <Field data-invalid={fieldState.invalid}>
-              <FieldLabel htmlFor="district">Home district</FieldLabel>
+              <FieldLabel htmlFor="district">{t("Home district")}</FieldLabel>
               <NativeSelect {...field} id="district" aria-invalid={fieldState.invalid}>
                 <option value="" disabled>
-                  Select a district
+                  {t("Select a district")}
                 </option>
                 {sriLankaDistricts.map((d) => (
                   <option key={d} value={d}>
-                    {d}
+                    {t(d)}
                   </option>
                 ))}
               </NativeSelect>
@@ -246,7 +253,7 @@ function AboutForm({ defaultValues }: { defaultValues: TechnicianAboutFormValues
           name="city"
           render={({ field, fieldState }) => (
             <Field data-invalid={fieldState.invalid}>
-              <FieldLabel htmlFor="city">City or town</FieldLabel>
+              <FieldLabel htmlFor="city">{t("City or town")}</FieldLabel>
               <Input {...field} id="city" autoComplete="address-level2" aria-invalid={fieldState.invalid} />
               <FieldError errors={[fieldState.error]} />
             </Field>
@@ -258,11 +265,11 @@ function AboutForm({ defaultValues }: { defaultValues: TechnicianAboutFormValues
         name="languages"
         render={({ field, fieldState }) => (
           <FieldSet data-invalid={fieldState.invalid}>
-            <FieldLegend variant="label">Languages you speak with customers</FieldLegend>
+            <FieldLegend variant="label">{t("Languages you speak with customers")}</FieldLegend>
             <div className="flex flex-wrap gap-2">
               {languages.map((lang) => (
                 <CheckTile key={lang} id={`lang-${lang}`} checked={field.value.includes(lang)} onCheckedChange={() => field.onChange(toggle(field.value, lang))}>
-                  {languageLabels[lang]}
+                  {t(languageLabels[lang])}
                 </CheckTile>
               ))}
             </div>
@@ -275,16 +282,16 @@ function AboutForm({ defaultValues }: { defaultValues: TechnicianAboutFormValues
         name="skills"
         render={({ field, fieldState }) => (
           <Field data-invalid={fieldState.invalid}>
-            <FieldLabel htmlFor="skills">Skills</FieldLabel>
+            <FieldLabel htmlFor="skills">{t("Skills")}</FieldLabel>
             <Input
               {...field}
               value={typeof field.value === "string" ? field.value : ""}
               id="skills"
-              placeholder="e.g. PPR pipe fitting, inverter AC servicing"
+              placeholder={t("e.g. PPR pipe fitting, inverter AC servicing")}
               aria-invalid={fieldState.invalid}
               aria-describedby="skills-hint"
             />
-            <FieldDescription id="skills-hint">Separate skills with commas.</FieldDescription>
+            <FieldDescription id="skills-hint">{t("Separate skills with commas.")}</FieldDescription>
             <FieldError errors={[fieldState.error]} />
           </Field>
         )}
@@ -305,14 +312,16 @@ type ServicesFormProps = {
 };
 
 export function EditServices(props: ServicesFormProps) {
+  const t = useT();
   return (
-    <EditSection title="Edit services and area" description="Requests are matched on these categories, services and districts." size="xl">
+    <EditSection title={t("Edit services and area")} description={t("Requests are matched on these categories, services and districts.")} size="xl">
       <ServicesForm {...props} />
     </EditSection>
   );
 }
 
 function ServicesForm({ categories, defaultValues }: ServicesFormProps) {
+  const t = useT();
   const form = useForm<TechnicianServicesFormValues, unknown, TechnicianServicesInput>({
     resolver: zodResolver(technicianServicesSchema),
     defaultValues,
@@ -336,12 +345,12 @@ function ServicesForm({ categories, defaultValues }: ServicesFormProps) {
         name="categoryIds"
         render={({ field, fieldState }) => (
           <FieldSet data-invalid={fieldState.invalid}>
-            <FieldLegend variant="label">Service categories</FieldLegend>
-            <FieldDescription>You receive requests in these categories only.</FieldDescription>
+            <FieldLegend variant="label">{t("Service categories")}</FieldLegend>
+            <FieldDescription>{t("You receive requests in these categories only.")}</FieldDescription>
             <div className="mt-2 grid gap-2 sm:grid-cols-2">
               {categories.map((c) => (
                 <CheckTile key={c.id} id={`category-${c.id}`} checked={field.value.includes(c.id)} onCheckedChange={() => field.onChange(toggle(field.value, c.id))}>
-                  {c.name}
+                  {t(c.name)}
                 </CheckTile>
               ))}
             </div>
@@ -356,9 +365,9 @@ function ServicesForm({ categories, defaultValues }: ServicesFormProps) {
           name="serviceIds"
           render={({ field, fieldState }) => (
             <FieldSet data-invalid={fieldState.invalid}>
-              <FieldLegend variant="label">Specific services (optional)</FieldLegend>
+              <FieldLegend variant="label">{t("Specific services (optional)")}</FieldLegend>
               <FieldDescription>
-                Leave a category with nothing ticked to receive all of its requests. Tick services to receive only those.
+                {t("Leave a category with nothing ticked to receive all of its requests. Tick services to receive only those.")}
               </FieldDescription>
               <div className="mt-2 space-y-4">
                 {categories
@@ -368,15 +377,15 @@ function ServicesForm({ categories, defaultValues }: ServicesFormProps) {
                     return (
                       <fieldset key={c.id} className="rounded-md border p-4">
                         <legend className="px-1 text-sm font-semibold text-foreground">
-                          {c.name}{" "}
+                          {t(c.name)}{" "}
                           <span className="font-normal text-muted-foreground">
-                            · {chosen === 0 ? "all services" : `${chosen} selected`}
+                            · {chosen === 0 ? t("all services") : t("{chosen} selected", { chosen })}
                           </span>
                         </legend>
                         <div className="grid gap-2 sm:grid-cols-2">
                           {c.services.map((s) => (
                             <CheckTile key={s.id} id={`service-${s.id}`} checked={field.value.includes(s.id)} onCheckedChange={() => field.onChange(toggle(field.value, s.id))}>
-                              {s.name}
+                              {t(s.name)}
                             </CheckTile>
                           ))}
                         </div>
@@ -395,11 +404,11 @@ function ServicesForm({ categories, defaultValues }: ServicesFormProps) {
         name="serviceDistricts"
         render={({ field, fieldState }) => (
           <FieldSet data-invalid={fieldState.invalid}>
-            <FieldLegend variant="label">Service area: districts you travel to</FieldLegend>
+            <FieldLegend variant="label">{t("Service area: districts you travel to")}</FieldLegend>
             <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
               {sriLankaDistricts.map((d) => (
                 <CheckTile key={d} id={`area-${d}`} checked={field.value.includes(d)} onCheckedChange={() => field.onChange(toggle(field.value, d))}>
-                  {d}
+                  {t(d)}
                 </CheckTile>
               ))}
             </div>
@@ -415,7 +424,7 @@ function ServicesForm({ categories, defaultValues }: ServicesFormProps) {
           render={({ field, fieldState }) => (
             <Field data-invalid={fieldState.invalid}>
               <FieldLabel htmlFor="travelRadius">
-                Travel radius (km) <span className="font-normal text-muted-foreground">(optional)</span>
+                {t("Travel radius (km)")}{" "}<span className="font-normal text-muted-foreground">{t("(optional)")}</span>
               </FieldLabel>
               <Input
                 id="travelRadius"
@@ -428,7 +437,7 @@ function ServicesForm({ categories, defaultValues }: ServicesFormProps) {
                 aria-invalid={fieldState.invalid}
                 aria-describedby="travel-hint"
               />
-              <FieldDescription id="travel-hint">How far from your home town you travel (1–{MAX_TRAVEL_RADIUS_KM} km).</FieldDescription>
+              <FieldDescription id="travel-hint">{t("How far from your home town you travel (1–{MAX_TRAVEL_RADIUS_KM} km).", { MAX_TRAVEL_RADIUS_KM })}</FieldDescription>
               <FieldError errors={[fieldState.error]} />
             </Field>
           )}
@@ -439,7 +448,7 @@ function ServicesForm({ categories, defaultValues }: ServicesFormProps) {
           render={({ field, fieldState }) => (
             <Field data-invalid={fieldState.invalid}>
               <FieldLabel htmlFor="baseFee">
-                Usual visit fee (LKR) <span className="font-normal text-muted-foreground">(optional)</span>
+                {t("Usual visit fee (LKR)")}{" "}<span className="font-normal text-muted-foreground">{t("(optional)")}</span>
               </FieldLabel>
               <Input
                 id="baseFee"
@@ -453,8 +462,7 @@ function ServicesForm({ categories, defaultValues }: ServicesFormProps) {
                 aria-describedby="fee-hint"
               />
               <FieldDescription id="fee-hint">
-                Whole rupees, 0 for free visits, up to {MAX_INSPECTION_FEE_LKR.toLocaleString("en-LK")}. Pre-fills your
-                offers; you can change it per job. Repair charges are always quoted separately.
+                {t("Whole rupees, 0 for free visits, up to {MAX_INSPECTION_FEE_LKR}. Pre-fills your offers; you can change it per job. Repair charges are always quoted separately.", { MAX_INSPECTION_FEE_LKR: MAX_INSPECTION_FEE_LKR.toLocaleString("en-LK") })}
               </FieldDescription>
               <FieldError errors={[fieldState.error]} />
             </Field>
@@ -469,14 +477,16 @@ function ServicesForm({ categories, defaultValues }: ServicesFormProps) {
 // ── Qualifications and certifications ───────────────────────────────────────
 
 export function EditCredentials({ defaultValues }: { defaultValues: TechnicianCredentialsFormValues }) {
+  const t = useT();
   return (
-    <EditSection title="Edit qualifications and certifications" size="xl">
+    <EditSection title={t("Edit qualifications and certifications")} size="xl">
       <CredentialsForm defaultValues={defaultValues} />
     </EditSection>
   );
 }
 
 function CredentialsForm({ defaultValues }: { defaultValues: TechnicianCredentialsFormValues }) {
+  const t = useT();
   const form = useForm<TechnicianCredentialsFormValues, unknown, TechnicianCredentialsInput>({
     resolver: zodResolver(technicianCredentialsSchema),
     defaultValues,
@@ -491,7 +501,7 @@ function CredentialsForm({ defaultValues }: { defaultValues: TechnicianCredentia
         name="qualifications"
         render={({ field, fieldState }) => (
           <Field data-invalid={fieldState.invalid}>
-            <FieldLabel htmlFor="qualifications">Qualifications</FieldLabel>
+            <FieldLabel htmlFor="qualifications">{t("Qualifications")}</FieldLabel>
             <Textarea
               id="qualifications"
               name={field.name}
@@ -500,7 +510,7 @@ function CredentialsForm({ defaultValues }: { defaultValues: TechnicianCredentia
               value={String(field.value ?? "")}
               onChange={(e) => field.onChange(e.target.value)}
               rows={3}
-              placeholder="NVQ level, VTA courses, apprenticeships, licences"
+              placeholder={t("NVQ level, VTA courses, apprenticeships, licences")}
               aria-invalid={fieldState.invalid}
             />
             <FieldError errors={[fieldState.error]} />
@@ -508,13 +518,13 @@ function CredentialsForm({ defaultValues }: { defaultValues: TechnicianCredentia
         )}
       />
       <FieldSet>
-        <FieldLegend variant="label">Certifications</FieldLegend>
+        <FieldLegend variant="label">{t("Certifications")}</FieldLegend>
         <FieldDescription>
-          Shown as you enter them. Upload the certificate in Documents so our team can check it.
+          {t("Shown as you enter them. Upload the certificate in Documents so our team can check it.")}
         </FieldDescription>
         <FieldGroup className="mt-3 gap-4">
           {certifications.fields.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No certifications added.</p>
+            <p className="text-sm text-muted-foreground">{t("No certifications added.")}</p>
           ) : null}
           {certifications.fields.map((item, index) => (
             <div key={item.id} className="grid gap-3 rounded-md border p-4 sm:grid-cols-[2fr_1.5fr_6rem_auto] sm:items-start">
@@ -523,7 +533,7 @@ function CredentialsForm({ defaultValues }: { defaultValues: TechnicianCredentia
                 name={`certifications.${index}.name`}
                 render={({ field, fieldState }) => (
                   <Field data-invalid={fieldState.invalid}>
-                    <FieldLabel htmlFor={`cert-name-${index}`}>Certificate</FieldLabel>
+                    <FieldLabel htmlFor={`cert-name-${index}`}>{t("Certificate")}</FieldLabel>
                     <Input {...field} id={`cert-name-${index}`} aria-invalid={fieldState.invalid} />
                     <FieldError errors={[fieldState.error]} />
                   </Field>
@@ -534,7 +544,7 @@ function CredentialsForm({ defaultValues }: { defaultValues: TechnicianCredentia
                 name={`certifications.${index}.issuer`}
                 render={({ field, fieldState }) => (
                   <Field data-invalid={fieldState.invalid}>
-                    <FieldLabel htmlFor={`cert-issuer-${index}`}>Issued by</FieldLabel>
+                    <FieldLabel htmlFor={`cert-issuer-${index}`}>{t("Issued by")}</FieldLabel>
                     <Input
                       id={`cert-issuer-${index}`}
                       name={field.name}
@@ -553,7 +563,7 @@ function CredentialsForm({ defaultValues }: { defaultValues: TechnicianCredentia
                 name={`certifications.${index}.year`}
                 render={({ field, fieldState }) => (
                   <Field data-invalid={fieldState.invalid}>
-                    <FieldLabel htmlFor={`cert-year-${index}`}>Year</FieldLabel>
+                    <FieldLabel htmlFor={`cert-year-${index}`}>{t("Year")}</FieldLabel>
                     <Input
                       id={`cert-year-${index}`}
                       name={field.name}
@@ -574,7 +584,7 @@ function CredentialsForm({ defaultValues }: { defaultValues: TechnicianCredentia
                 size="icon"
                 className="sm:mt-6"
                 onClick={() => certifications.remove(index)}
-                aria-label={`Remove certification ${index + 1}`}
+                aria-label={t("Remove certification {index}", { index: index + 1 })}
               >
                 <Trash2 aria-hidden="true" />
               </Button>
@@ -589,7 +599,7 @@ function CredentialsForm({ defaultValues }: { defaultValues: TechnicianCredentia
                 onClick={() => certifications.append({ name: "", issuer: "", year: "" })}
               >
                 <Plus data-icon="inline-start" aria-hidden="true" />
-                Add certification
+                {t("Add certification")}
               </Button>
             </div>
           ) : null}

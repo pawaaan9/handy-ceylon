@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { formatLocalMobile } from "@/lib/format";
+import { useT } from "#i18n";
 
 import { authErrorMessage } from "../client/errors";
 import {
@@ -34,6 +35,7 @@ const RESEND_SECONDS = 60;
  * the code; new numbers are taken to "complete profile" afterwards.
  */
 export function PhoneAuthForm({ next, remember = false }: { next: string | null; remember?: boolean }) {
+  const t = useT();
   const recaptchaRef = useRef<HTMLDivElement>(null);
   const verifierRef = useRef<RecaptchaVerifier | null>(null);
   const [confirmation, setConfirmation] = useState<ConfirmationResult | null>(null);
@@ -54,8 +56,8 @@ export function PhoneAuthForm({ next, remember = false }: { next: string | null;
   useEffect(() => () => verifierRef.current?.clear(), []);
   useEffect(() => {
     if (cooldown <= 0) return;
-    const t = setTimeout(() => setCooldown((c) => c - 1), 1000);
-    return () => clearTimeout(t);
+    const each = setTimeout(() => setCooldown((c) => c - 1), 1000);
+    return () => clearTimeout(each);
   }, [cooldown]);
 
   async function sendCode(phoneNumber: string) {
@@ -107,11 +109,11 @@ export function PhoneAuthForm({ next, remember = false }: { next: string | null;
               name="phoneNumber"
               render={({ field, fieldState }) => (
                 <Field data-invalid={fieldState.invalid}>
-                  <FieldLabel htmlFor="mobile">Mobile number</FieldLabel>
+                  <FieldLabel htmlFor="mobile">{t("Mobile number")}</FieldLabel>
                   <div className="flex items-stretch">
                     {/* Fixed Sri Lanka prefix: kept on one line and not selectable, so it reads as part of the field. */}
                     <span
-                      title="Sri Lanka (+94)"
+                      title={t("Sri Lanka (+94)")}
                       className="inline-flex shrink-0 items-center gap-2 rounded-l-md border border-r-0 border-input bg-muted px-3.5 text-sm font-semibold whitespace-nowrap text-foreground select-none"
                     >
                       <span aria-hidden="true" className="text-lg leading-none">🇱🇰</span>
@@ -129,14 +131,14 @@ export function PhoneAuthForm({ next, remember = false }: { next: string | null;
                       aria-describedby="mobile-hint"
                     />
                   </div>
-                  <FieldDescription id="mobile-hint">We&apos;ll text you a 6-digit code. Standard SMS rates may apply.</FieldDescription>
+                  <FieldDescription id="mobile-hint">{t("We'll text you a 6-digit code. Standard SMS rates may apply.")}</FieldDescription>
                   <FieldError errors={[fieldState.error]} />
                 </Field>
               )}
             />
-            <SubmitButton pending={phoneForm.formState.isSubmitting} pendingLabel="Sending code…" className="w-full">
+            <SubmitButton pending={phoneForm.formState.isSubmitting} pendingLabel={t("Sending code…")} className="w-full">
               <MessageSquareText data-icon="inline-start" aria-hidden="true" />
-              Send code
+              {t("Send code")}
             </SubmitButton>
           </FieldGroup>
         </form>
@@ -144,14 +146,14 @@ export function PhoneAuthForm({ next, remember = false }: { next: string | null;
         <form onSubmit={(event) => void codeForm.handleSubmit(verify)(event)} noValidate>
           <FieldGroup className="gap-5">
             <p className="text-sm text-muted-foreground">
-              Enter the code we sent to <strong className="text-foreground">{formatLocalMobile(sentTo)}</strong>.
+              {t.rich("Enter the code we sent to <b>{sentTo}</b>.", { b: (text) => <strong className="text-foreground">{text}</strong> }, { sentTo: formatLocalMobile(sentTo) })}
             </p>
             <Controller
               control={codeForm.control}
               name="code"
               render={({ field, fieldState }) => (
                 <Field data-invalid={fieldState.invalid}>
-                  <FieldLabel htmlFor="otp">Verification code</FieldLabel>
+                  <FieldLabel htmlFor="otp">{t("Verification code")}</FieldLabel>
                   <Input
                     {...field}
                     id="otp"
@@ -166,13 +168,13 @@ export function PhoneAuthForm({ next, remember = false }: { next: string | null;
                 </Field>
               )}
             />
-            <SubmitButton pending={codeForm.formState.isSubmitting} pendingLabel="Verifying…" className="w-full">
-              Verify and continue
+            <SubmitButton pending={codeForm.formState.isSubmitting} pendingLabel={t("Verifying…")} className="w-full">
+              {t("Verify and continue")}
             </SubmitButton>
             <div className="flex items-center justify-between text-sm">
               <Button type="button" variant="ghost" size="sm" onClick={() => setConfirmation(null)}>
                 <ArrowLeft data-icon="inline-start" aria-hidden="true" />
-                Change number
+                {t("Change number")}
               </Button>
               <Button
                 type="button"
@@ -181,7 +183,7 @@ export function PhoneAuthForm({ next, remember = false }: { next: string | null;
                 disabled={cooldown > 0}
                 onClick={() => sendCode(sentTo)}
               >
-                {cooldown > 0 ? `Resend in ${cooldown}s` : "Resend code"}
+                {cooldown > 0 ? t("Resend in {cooldown}s", { cooldown }) : t("Resend code")}
               </Button>
             </div>
           </FieldGroup>

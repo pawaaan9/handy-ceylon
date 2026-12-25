@@ -8,11 +8,13 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Spinner } from "@/components/ui/spinner";
+import { useT } from "#i18n";
 
 import { reportDescriptions, reportKinds, reportLabels, type ReportKind } from "../reports";
 
 /** Downloads a CSV report for the dates on the page. The server records who took it and why before sending it. */
 export function ExportForm({ from, to, dates }: { from: string; to: string; dates: string }) {
+  const t = useT();
   const id = useId();
   const [kind, setKind] = useState<ReportKind>(reportKinds[0]);
   const [pending, startTransition] = useTransition();
@@ -31,7 +33,7 @@ export function ExportForm({ from, to, dates }: { from: string; to: string; date
         });
         if (!response.ok) {
           const { error } = (await response.json().catch(() => ({}))) as { error?: string };
-          setResult({ tone: "error", text: error ?? "The report couldn't be made. Please try again." });
+          setResult({ tone: "error", text: error ?? t("The report couldn't be made. Please try again.") });
           return;
         }
         const name = /filename="([^"]+)"/.exec(response.headers.get("content-disposition") ?? "")?.[1] ?? `${kind}.csv`;
@@ -40,9 +42,9 @@ export function ExportForm({ from, to, dates }: { from: string; to: string; date
         link.click();
         URL.revokeObjectURL(url);
         const rows = Number(response.headers.get("x-report-rows") ?? 0);
-        setResult({ tone: "success", text: `${name} has ${rows} ${rows === 1 ? "row" : "rows"}.` });
+        setResult({ tone: "success", text: t.n(rows, "{name} has {n} row.", "{name} has {n} rows.", { name }) });
       } catch {
-        setResult({ tone: "error", text: "You seem to be offline. Check your connection and try again." });
+        setResult({ tone: "error", text: t("You seem to be offline. Check your connection and try again.") });
       }
     });
   }
@@ -52,32 +54,32 @@ export function ExportForm({ from, to, dates }: { from: string; to: string; date
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="space-y-1.5">
           <label htmlFor={`${id}-kind`} className="font-medium text-foreground">
-            Report
+            {t("Report#finance")}
           </label>
           <NativeSelect id={`${id}-kind`} value={kind} onChange={(e) => setKind(e.target.value as ReportKind)}>
             {reportKinds.map((k) => (
               <option key={k} value={k}>
-                {reportLabels[k]}
+                {t(reportLabels[k])}
               </option>
             ))}
           </NativeSelect>
         </div>
         <div className="space-y-1.5">
           <label htmlFor={`${id}-reason`} className="font-medium text-foreground">
-            What is it for?
+            {t("What is it for?")}
           </label>
-          <Input id={`${id}-reason`} name="reason" required minLength={5} maxLength={300} placeholder="December accounts" />
+          <Input id={`${id}-reason`} name="reason" required minLength={5} maxLength={300} placeholder={t("December accounts")} />
         </div>
       </div>
       <p className="text-muted-foreground">
-        {reportDescriptions[kind]} Covers {dates}. Customers appear by ID only.
+        {t("{reportDescription} Covers {dates}. Customers appear by ID only.", { reportDescription: t(reportDescriptions[kind]), dates })}
       </p>
       <Button type="submit" size="lg" disabled={pending}>
         {pending ? <Spinner data-icon="inline-start" aria-hidden="true" /> : <Download data-icon="inline-start" aria-hidden="true" />}
-        Download CSV
+        {t("Download CSV")}
       </Button>
       <div aria-live="polite">{result ? <FormAlert tone={result.tone}>{result.text}</FormAlert> : null}</div>
-      <p className="text-xs text-muted-foreground">Every download is recorded in the audit log with your name and reason.</p>
+      <p className="text-xs text-muted-foreground">{t("Every download is recorded in the audit log with your name and reason.")}</p>
     </form>
   );
 }

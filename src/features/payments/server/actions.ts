@@ -32,9 +32,9 @@ import { recordSettlement } from "./settlements";
  * own records. The workflows re-check ownership, role and state.
  */
 function refresh() {
-  revalidatePath("/customer", "layout");
-  revalidatePath("/technician", "layout");
-  revalidatePath("/admin", "layout");
+  revalidatePath("/[lang]/customer", "layout");
+  revalidatePath("/[lang]/technician", "layout");
+  revalidatePath("/[lang]/admin", "layout");
 }
 
 const adminActor = async () => {

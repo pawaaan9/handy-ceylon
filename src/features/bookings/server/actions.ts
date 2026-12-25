@@ -54,9 +54,9 @@ import { requestReschedule, respondToReschedule, withdrawReschedule } from "./re
  */
 
 function refresh() {
-  revalidatePath("/customer", "layout");
-  revalidatePath("/technician", "layout");
-  revalidatePath("/admin", "layout");
+  revalidatePath("/[lang]/customer", "layout");
+  revalidatePath("/[lang]/technician", "layout");
+  revalidatePath("/[lang]/admin", "layout");
 }
 
 async function currentActor(roles: readonly Actor["role"][]): Promise<Actor> {

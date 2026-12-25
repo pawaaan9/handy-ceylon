@@ -2,6 +2,7 @@ import { LifeBuoy, Zap } from "lucide-react";
 import Link from "next/link";
 import { cache } from "react";
 
+import { LanguageMenu } from "@/components/layout/language-menu";
 import { Logo } from "@/components/layout/logo";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -15,6 +16,7 @@ import { countReportedReviews } from "@/features/reviews/server/moderation";
 import { countOpenCases } from "@/features/support/server/admin";
 import { countApplicationsByStatus } from "@/features/technicians/server/applications";
 import { formatLocalMobile } from "@/lib/format";
+import { getT } from "@/i18n/server";
 
 import { AppNav } from "./app-nav";
 import { MobileNav } from "./mobile-nav";
@@ -62,6 +64,7 @@ const navBadges = cache(async (user: CurrentUser | null): Promise<Partial<Record
 
 /** Navy sidebar (desktop). Reads the session, so it renders inside Suspense. */
 export async function AppSidebar() {
+  const t = await getT();
   const user = await getCurrentUser();
   const items = user?.role ? navByRole[user.role] : [];
   const badges = await navBadges(user);
@@ -72,7 +75,7 @@ export async function AppSidebar() {
         <Logo inverted href={user?.role ? roleHomes[user.role] : "/"} />
       </div>
       {user?.role === "admin" ? (
-        <p className="px-5 text-xs font-semibold tracking-wider text-sand-strong uppercase">Admin panel</p>
+        <p className="px-5 text-xs font-semibold tracking-wider text-sand-strong uppercase">{t("Admin panel")}</p>
       ) : null}
       <div className="flex-1 overflow-y-auto px-3 py-4">
         <AppNav items={items} tone="dark" badges={badges} />
@@ -80,12 +83,12 @@ export async function AppSidebar() {
       {user?.role === "customer" ? (
         <div className="mx-3 rounded-lg border border-white/10 bg-white/[0.07] p-4">
           <LifeBuoy className="size-5 text-urgent" aria-hidden="true" />
-          <p className="mt-2 text-sm font-semibold">Something broken?</p>
-          <p className="mt-1 text-xs text-white/65">Get a verified technician to your door.</p>
+          <p className="mt-2 text-sm font-semibold">{t("Something broken?")}</p>
+          <p className="mt-1 text-xs text-white/65">{t("Get a verified technician to your door.")}</p>
           <Button asChild variant="urgent" size="lg" className="mt-3 w-full">
             <Link href={routes.getHelpNow}>
               <Zap data-icon="inline-start" aria-hidden="true" />
-              Get Help Now
+              {t("Get Help Now")}
             </Link>
           </Button>
         </div>
@@ -105,6 +108,7 @@ export function AppSidebarSkeleton() {
 
 /** Top bar: mobile menu + logo on small screens (hidden on desktop for signed-in accounts with a sidebar). */
 export async function AppHeader() {
+  const t = await getT();
   const user = await getCurrentUser();
   const items = user?.role ? navByRole[user.role] : [];
   const badges = await navBadges(user);
@@ -126,16 +130,18 @@ export async function AppHeader() {
           name={user.displayName}
           contact={user.email ?? formatLocalMobile(user.phoneNumber)}
           photoURL={user.photoURL}
-          roleLabel={user.role ? roleLabels[user.role] : "Account setup incomplete"}
+          roleLabel={user.role ? t(roleLabels[user.role]) : t("Account setup incomplete")}
           items={items}
         />
       ) : (
         <div className="flex items-center gap-2">
-          <Button asChild variant="ghost" size="lg">
-            <Link href={authRoutes.login}>Log in</Link>
+          <LanguageMenu className="text-muted-foreground hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground" />
+          {/* On phones the page itself has this too. */}
+          <Button asChild variant="ghost" size="lg" className="max-sm:hidden">
+            <Link href={authRoutes.login}>{t("Log in")}</Link>
           </Button>
-          <Button asChild size="lg">
-            <Link href={authRoutes.signUp}>Sign up</Link>
+          <Button asChild size="lg" className="max-[350px]:hidden max-sm:local:hidden">
+            <Link href={authRoutes.signUp}>{t("Sign up")}</Link>
           </Button>
         </div>
       )}

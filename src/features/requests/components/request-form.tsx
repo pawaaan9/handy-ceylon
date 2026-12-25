@@ -22,6 +22,7 @@ import type { BookingMode } from "@/features/bookings/types";
 import type { ServiceView } from "@/features/catalogue/types";
 import { deleteFile } from "@/lib/firebase/upload";
 import { cn } from "@/lib/utils";
+import { useT } from "#i18n";
 
 import { formatBytes, formatSchedule } from "../format";
 import {
@@ -53,7 +54,7 @@ const steps: { id: RequestStep | "review"; title: string }[] = [
   { id: "address", title: "Address" },
   { id: "details", title: "Details" },
   { id: "attachments", title: "Photos & videos" },
-  { id: "review", title: "Review" },
+  { id: "review", title: "Review#step" },
 ];
 
 const stepFields: Record<RequestStep, FieldPath<ServiceRequestFormValues>[]> = {
@@ -136,10 +137,11 @@ const noopSubscribe = () => () => {};
 
 /** The draft lives in localStorage, so the form renders only in the browser. */
 export function RequestForm(props: Props) {
+  const t = useT();
   const isClient = useSyncExternalStore(noopSubscribe, () => true, () => false);
   if (!isClient) {
     return (
-      <div role="status" aria-label="Loading form" className="space-y-4">
+      <div role="status" aria-label={t("Loading form")} className="space-y-4">
         <div className="h-2 animate-pulse rounded-sm bg-muted" />
         <div className="h-96 animate-pulse rounded-lg bg-muted" />
       </div>
@@ -160,6 +162,7 @@ function restoreDraft({ uid, categories, services, addresses }: Props) {
 }
 
 function RequestFormSteps(props: Props) {
+  const t = useT();
   const { uid, categories, services, addresses, newAddressDefaults, initial } = props;
   const router = useRouter();
   const [restored] = useState(() => restoreDraft(props));
@@ -274,7 +277,7 @@ function RequestFormSteps(props: Props) {
     } catch {
       result = {
         ok: false,
-        error: "We couldn't reach Handy Ceylon. Check your connection and try again — your request won't be sent twice.",
+        error: t("We couldn't reach Handy Ceylon. Check your connection and try again — your request won't be sent twice."),
       };
     }
 
@@ -304,7 +307,7 @@ function RequestFormSteps(props: Props) {
 
   return (
     <div className="space-y-6">
-      <ol className="hidden gap-2 sm:flex" aria-label="Progress">
+      <ol className="hidden gap-2 sm:flex" aria-label={t("Progress")}>
         {steps.map((s, i) => (
           <li key={s.id} className="flex flex-1 flex-col gap-2" aria-current={i === step ? "step" : undefined}>
             <span className={cn("h-1.5 rounded-sm", i <= step ? "bg-primary" : "bg-muted")} aria-hidden="true" />
@@ -315,26 +318,26 @@ function RequestFormSteps(props: Props) {
               )}
             >
               {i < step ? <Check className="size-3.5 text-primary" aria-hidden="true" /> : null}
-              {s.title}
-              {i < step ? <span className="sr-only"> (completed)</span> : null}
+              {t(s.title)}
+              {i < step ? <span className="sr-only">{" "}{t("(completed)")}</span> : null}
             </span>
           </li>
         ))}
       </ol>
 
       {restoredAt ? (
-        <FormAlert tone="info" title="We restored your unfinished request">
-          <p>Pick up where you left off, or start again.</p>
+        <FormAlert tone="info" title={t("We restored your unfinished request")}>
+          <p>{t("Pick up where you left off, or start again.")}</p>
           <Button type="button" variant="link" className="h-auto p-0" onClick={startOver}>
             <RotateCcw data-icon="inline-start" aria-hidden="true" />
-            Start over
+            {t("Start over")}
           </Button>
         </FormAlert>
       ) : null}
 
       <section className="rounded-lg border bg-card p-4 sm:p-5" aria-labelledby="request-step-title">
         <p className="text-sm font-medium text-muted-foreground">
-          Step {step + 1} of {steps.length}
+          {t("Step {step} of {count}", { step: step + 1, count: steps.length })}
         </p>
         <h2
           id="request-step-title"
@@ -342,7 +345,7 @@ function RequestFormSteps(props: Props) {
           tabIndex={-1}
           className="mt-1 scroll-mt-24 text-xl font-semibold text-foreground outline-none"
         >
-          {stepHeadings[current.id]}
+          {t(stepHeadings[current.id])}
         </h2>
 
         <div className="mt-6">
@@ -353,7 +356,7 @@ function RequestFormSteps(props: Props) {
                 name="mode"
                 render={({ field, fieldState }) => (
                   <FieldSet data-invalid={fieldState.invalid}>
-                    <FieldLegend variant="label">How would you like to book?</FieldLegend>
+                    <FieldLegend variant="label">{t("How would you like to book?")}</FieldLegend>
                     <div className="grid gap-3 md:grid-cols-3">
                       {requestTypeOptions.map((option, i) => (
                         <ChoiceCard
@@ -363,9 +366,9 @@ function RequestFormSteps(props: Props) {
                           onSelect={() => changeMode(option.mode)}
                           inputRef={i === 0 ? field.ref : undefined}
                           invalid={fieldState.invalid}
-                          eyebrow={option.group ?? "Urgent"}
-                          title={option.label}
-                          description={option.description}
+                          eyebrow={t(option.group ?? "Urgent")}
+                          title={t(option.label)}
+                          description={t(option.description)}
                           tone={option.mode === "urgent" ? "urgent" : "primary"}
                         />
                       ))}
@@ -380,7 +383,7 @@ function RequestFormSteps(props: Props) {
                 name="categoryId"
                 render={({ field, fieldState }) => (
                   <Field data-invalid={fieldState.invalid} className="sm:max-w-sm">
-                    <FieldLabel htmlFor="req-category">Service category</FieldLabel>
+                    <FieldLabel htmlFor="req-category">{t("Service category")}</FieldLabel>
                     <NativeSelect
                       {...field}
                       id="req-category"
@@ -391,11 +394,11 @@ function RequestFormSteps(props: Props) {
                       }}
                     >
                       <option value="" disabled>
-                        Select a category
+                        {t("Select a category")}
                       </option>
                       {categories.map((c) => (
                         <option key={c.id} value={c.id}>
-                          {c.name}
+                          {t(c.name)}
                         </option>
                       ))}
                     </NativeSelect>
@@ -410,11 +413,10 @@ function RequestFormSteps(props: Props) {
                   name="serviceId"
                   render={({ field, fieldState }) => (
                     <FieldSet data-invalid={fieldState.invalid}>
-                      <FieldLegend variant="label">Which service do you need?</FieldLegend>
+                      <FieldLegend variant="label">{t("Which service do you need?")}</FieldLegend>
                       {categoryServices.length === 0 ? (
                         <FormAlert tone="info">
-                          No bookable services in {selectedCategory?.name ?? "this category"} yet. Please choose
-                          another category.
+                          {t("No bookable services in {name} yet. Please choose another category.", { name: selectedCategory?.name ?? t("this category") })}
                         </FormAlert>
                       ) : (
                         <div className="grid gap-3 sm:grid-cols-2">
@@ -429,15 +431,15 @@ function RequestFormSteps(props: Props) {
                               }}
                               inputRef={i === 0 ? field.ref : undefined}
                               invalid={fieldState.invalid}
-                              title={s.name}
-                              description={s.description}
+                              title={t(s.name)}
+                              description={t(s.description)}
                             />
                           ))}
                         </div>
                       )}
                       <FieldError errors={[fieldState.error]} />
                       {selectedService && selectedService.requirements.length > 0 ? (
-                        <FormAlert tone="info" title="Please have ready">
+                        <FormAlert tone="info" title={t("Please have ready")}>
                           <ul className="list-disc space-y-1 pl-4">
                             {selectedService.requirements.map((r) => (
                               <li key={r}>{r}</li>
@@ -460,7 +462,7 @@ function RequestFormSteps(props: Props) {
                   name="addressId"
                   render={({ field, fieldState }) => (
                     <FieldSet data-invalid={fieldState.invalid}>
-                      <FieldLegend variant="label">Saved addresses</FieldLegend>
+                      <FieldLegend variant="label">{t("Saved addresses")}</FieldLegend>
                       <div className="grid gap-3 sm:grid-cols-2">
                         {addresses.map((a, i) => (
                           <ChoiceCard
@@ -473,11 +475,11 @@ function RequestFormSteps(props: Props) {
                             }}
                             inputRef={i === 0 ? field.ref : undefined}
                             invalid={fieldState.invalid}
-                            eyebrow={a.isDefault ? "Default" : undefined}
-                            title={a.label}
+                            eyebrow={a.isDefault ? t("Default") : undefined}
+                            title={t(a.label)}
                             description={
                               <>
-                                {addressLines(a).map((line) => (
+                                {addressLines(a, t).map((line) => (
                                   <span key={line} className="block">
                                     {line}
                                   </span>
@@ -495,13 +497,13 @@ function RequestFormSteps(props: Props) {
                   )}
                 />
               ) : (
-                <FormAlert tone="info">Add the address where the technician should come.</FormAlert>
+                <FormAlert tone="info">{t("Add the address where the technician should come.")}</FormAlert>
               )}
 
               {addresses.length < MAX_ADDRESSES ? (
                 <AddAddressDialog
                   defaultValues={newAddressDefaults}
-                  label="Add a new address"
+                  label={t("Add a new address")}
                   tone={addresses.length > 0 ? "outline" : "default"}
                   onSaved={(id) => {
                     form.setValue("addressId", id);
@@ -511,10 +513,7 @@ function RequestFormSteps(props: Props) {
                 />
               ) : (
                 <p className="text-sm text-muted-foreground">
-                  You&apos;ve saved the maximum of {MAX_ADDRESSES} addresses.{" "}
-                  <Link href="/customer/addresses" className="font-medium text-primary hover:underline">
-                    Manage addresses
-                  </Link>
+                  {t.rich("You've saved the maximum of {MAX_ADDRESSES} addresses. <a>Manage addresses</a>", { a: (text) => <Link href="/customer/addresses" className="font-medium text-primary hover:underline">{text}</Link> }, { MAX_ADDRESSES })}
                 </p>
               )}
             </div>
@@ -527,12 +526,12 @@ function RequestFormSteps(props: Props) {
                 name="title"
                 render={({ field, fieldState }) => (
                   <Field data-invalid={fieldState.invalid}>
-                    <FieldLabel htmlFor="req-title">Job title</FieldLabel>
+                    <FieldLabel htmlFor="req-title">{t("Job title")}</FieldLabel>
                     <Input
                       {...field}
                       id="req-title"
                       maxLength={100}
-                      placeholder="e.g. Kitchen sink is leaking under the cabinet"
+                      placeholder={t("e.g. Kitchen sink is leaking under the cabinet")}
                       aria-invalid={fieldState.invalid}
                     />
                     <FieldError errors={[fieldState.error]} />
@@ -544,7 +543,7 @@ function RequestFormSteps(props: Props) {
                 name="description"
                 render={({ field, fieldState }) => (
                   <Field data-invalid={fieldState.invalid}>
-                    <FieldLabel htmlFor="req-description">Describe the problem</FieldLabel>
+                    <FieldLabel htmlFor="req-description">{t("Describe the problem")}</FieldLabel>
                     <Textarea
                       {...field}
                       id="req-description"
@@ -552,10 +551,10 @@ function RequestFormSteps(props: Props) {
                       maxLength={2000}
                       aria-invalid={fieldState.invalid}
                       aria-describedby="req-description-hint"
-                      placeholder="What's happening, when it started, what you've tried, and any brand or model details."
+                      placeholder={t("What's happening, when it started, what you've tried, and any brand or model details.")}
                     />
                     <FieldDescription id="req-description-hint">
-                      {field.value.trim().length}/2000 characters · at least 20
+                      {t("{count}/2000 characters · at least 20", { count: field.value.trim().length })}
                     </FieldDescription>
                     <FieldError errors={[fieldState.error]} />
                   </Field>
@@ -567,7 +566,7 @@ function RequestFormSteps(props: Props) {
                 name="urgency"
                 render={({ field, fieldState }) => (
                   <FieldSet data-invalid={fieldState.invalid}>
-                    <FieldLegend variant="label">How urgent is it?</FieldLegend>
+                    <FieldLegend variant="label">{t("How urgent is it?")}</FieldLegend>
                     <div className="grid gap-3 sm:grid-cols-2">
                       {urgencyLevels
                         .filter((u) => mode !== "urgent" || urgentModeUrgencies.includes(u))
@@ -582,8 +581,8 @@ function RequestFormSteps(props: Props) {
                             }}
                             inputRef={i === 0 ? field.ref : undefined}
                             invalid={fieldState.invalid}
-                            title={urgencyOptions[u].label}
-                            description={urgencyOptions[u].description}
+                            title={t(urgencyOptions[u].label)}
+                            description={t(urgencyOptions[u].description)}
                             tone={u === "emergency" ? "urgent" : "primary"}
                             compact
                           />
@@ -596,10 +595,9 @@ function RequestFormSteps(props: Props) {
 
               {mode === "urgent" ? (
                 <div>
-                  <p className="text-sm font-medium text-foreground">Preferred time</p>
+                  <p className="text-sm font-medium text-foreground">{t("Preferred time")}</p>
                   <p className="mt-1 text-sm text-muted-foreground">
-                    Get Help Now visits are as soon as possible. You&apos;ll see the technician&apos;s arrival time
-                    when they accept.
+                    {t("Get Help Now visits are as soon as possible. You'll see the technician's arrival time when they accept.")}
                   </p>
                 </div>
               ) : (
@@ -608,7 +606,7 @@ function RequestFormSteps(props: Props) {
                   name="timing"
                   render={({ field, fieldState }) => (
                     <FieldSet data-invalid={fieldState.invalid}>
-                      <FieldLegend variant="label">When would you like this done?</FieldLegend>
+                      <FieldLegend variant="label">{t("When would you like this done?")}</FieldLegend>
                       <div className="grid gap-3 sm:grid-cols-2">
                         <ChoiceCard
                           name="request-timing"
@@ -619,8 +617,8 @@ function RequestFormSteps(props: Props) {
                           }}
                           inputRef={field.ref}
                           invalid={fieldState.invalid}
-                          title="On a preferred date"
-                          description="Choose a day and time of day."
+                          title={t("On a preferred date")}
+                          description={t("Choose a day and time of day.")}
                           compact
                         />
                         <ChoiceCard
@@ -631,8 +629,8 @@ function RequestFormSteps(props: Props) {
                             form.clearErrors(["timing", "preferredDate", "preferredTimeSlot"]);
                           }}
                           invalid={fieldState.invalid}
-                          title="I'm flexible"
-                          description="Any convenient time works."
+                          title={t("I'm flexible")}
+                          description={t("Any convenient time works.")}
                           compact
                         />
                       </div>
@@ -649,7 +647,7 @@ function RequestFormSteps(props: Props) {
                     name="preferredDate"
                     render={({ field, fieldState }) => (
                       <Field data-invalid={fieldState.invalid}>
-                        <FieldLabel htmlFor="req-date">Preferred date</FieldLabel>
+                        <FieldLabel htmlFor="req-date">{t("Preferred date")}</FieldLabel>
                         <Input
                           {...field}
                           id="req-date"
@@ -667,14 +665,14 @@ function RequestFormSteps(props: Props) {
                     name="preferredTimeSlot"
                     render={({ field, fieldState }) => (
                       <Field data-invalid={fieldState.invalid}>
-                        <FieldLabel htmlFor="req-slot">Preferred time</FieldLabel>
+                        <FieldLabel htmlFor="req-slot">{t("Preferred time")}</FieldLabel>
                         <NativeSelect {...field} id="req-slot" aria-invalid={fieldState.invalid}>
                           <option value="" disabled>
-                            Select a time
+                            {t("Select a time")}
                           </option>
                           {timeSlots.map((slot) => (
                             <option key={slot} value={slot}>
-                              {timeSlotLabels[slot]}
+                              {t(timeSlotLabels[slot])}
                             </option>
                           ))}
                         </NativeSelect>
@@ -691,7 +689,7 @@ function RequestFormSteps(props: Props) {
                 render={({ field, fieldState }) => (
                   <Field data-invalid={fieldState.invalid}>
                     <FieldLabel htmlFor="req-access">
-                      Access instructions <span className="font-normal text-muted-foreground">(optional)</span>
+                      {t("Access instructions")}{" "}<span className="font-normal text-muted-foreground">{t("(optional)")}</span>
                     </FieldLabel>
                     <Textarea
                       {...field}
@@ -700,9 +698,9 @@ function RequestFormSteps(props: Props) {
                       rows={3}
                       maxLength={500}
                       aria-invalid={fieldState.invalid}
-                      placeholder="Gate code, parking, pets, who will let the technician in"
+                      placeholder={t("Gate code, parking, pets, who will let the technician in")}
                     />
-                    <FieldDescription>Shared only with the technician assigned to this job.</FieldDescription>
+                    <FieldDescription>{t("Shared only with the technician assigned to this job.")}</FieldDescription>
                     <FieldError errors={[fieldState.error]} />
                   </Field>
                 )}
@@ -715,7 +713,7 @@ function RequestFormSteps(props: Props) {
                   render={({ field, fieldState }) => (
                     <Field data-invalid={fieldState.invalid}>
                       <FieldLabel htmlFor="req-site">
-                        Site details for quoting <span className="font-normal text-muted-foreground">(optional)</span>
+                        {t("Site details for quoting")}{" "}<span className="font-normal text-muted-foreground">{t("(optional)")}</span>
                       </FieldLabel>
                       <Textarea
                         {...field}
@@ -724,11 +722,10 @@ function RequestFormSteps(props: Props) {
                         rows={3}
                         maxLength={500}
                         aria-invalid={fieldState.invalid}
-                        placeholder="e.g. 3rd-floor flat, no lift, street parking only, plastered brick walls"
+                        placeholder={t("e.g. 3rd-floor flat, no lift, street parking only, plastered brick walls")}
                       />
                       <FieldDescription>
-                        Visible to technicians who quote. Don&apos;t include gate codes — put those in access
-                        instructions, which only your chosen technician sees.
+                        {t("Visible to technicians who quote. Don't include gate codes — put those in access instructions, which only your chosen technician sees.")}
                       </FieldDescription>
                       <FieldError errors={[fieldState.error]} />
                     </Field>
@@ -743,7 +740,7 @@ function RequestFormSteps(props: Props) {
                   render={({ field, fieldState }) => (
                     <Field data-invalid={fieldState.invalid}>
                       <FieldLabel htmlFor="req-measurements">
-                        Measurements <span className="font-normal text-muted-foreground">(optional)</span>
+                        {t("Measurements")}{" "}<span className="font-normal text-muted-foreground">{t("(optional)")}</span>
                       </FieldLabel>
                       <Textarea
                         {...field}
@@ -752,9 +749,9 @@ function RequestFormSteps(props: Props) {
                         rows={3}
                         maxLength={1000}
                         aria-invalid={fieldState.invalid}
-                        placeholder="e.g. Living room walls 4.2 m × 2.7 m, two coats"
+                        placeholder={t("e.g. Living room walls 4.2 m × 2.7 m, two coats")}
                       />
-                      <FieldDescription>Sizes and quantities help technicians quote accurately.</FieldDescription>
+                      <FieldDescription>{t("Sizes and quantities help technicians quote accurately.")}</FieldDescription>
                       <FieldError errors={[fieldState.error]} />
                     </Field>
                   )}
@@ -771,17 +768,17 @@ function RequestFormSteps(props: Props) {
                 <FieldSet data-invalid={fieldState.invalid}>
                   <FieldLegend variant="label">
                     {mode === "quote_online" ? (
-                      "Photos or videos of the job"
+                      t("Photos or videos of the job")
                     ) : (
                       <>
-                        Photos or videos <span className="font-normal text-muted-foreground">(optional)</span>
+                        {t("Photos or videos")}{" "}<span className="font-normal text-muted-foreground">{t("(optional)")}</span>
                       </>
                     )}
                   </FieldLegend>
                   <FieldDescription id="req-attachments-hint">
                     {mode === "quote_online"
-                      ? "Technicians price the job from these, so show the whole area and any damage clearly."
-                      : "A quick photo helps the technician bring the right tools and parts."}
+                      ? t("Technicians price the job from these, so show the whole area and any damage clearly.")
+                      : t("A quick photo helps the technician bring the right tools and parts.")}
                   </FieldDescription>
                   <AttachmentUploader
                     uid={uid}
@@ -803,45 +800,42 @@ function RequestFormSteps(props: Props) {
 
           {current.id === "review" ? (
             <div className="space-y-4">
-              <ReviewSection title="Service" onEdit={() => goTo(0)}>
-                <ReviewRow label="Booking type" value={mode ? requestTypeLabel(mode) : "—"} />
-                <ReviewRow label="Category" value={selectedCategory?.name ?? "—"} />
-                <ReviewRow label="Service" value={selectedService?.name ?? "—"} />
+              <ReviewSection title={t("Service")} onEdit={() => goTo(0)}>
+                <ReviewRow label={t("Booking type")} value={mode ? requestTypeLabel(mode, t) : "—"} />
+                <ReviewRow label={t("Category")} value={selectedCategory ? t(selectedCategory.name) : "—"} />
+                <ReviewRow label={t("Service")} value={selectedService ? t(selectedService.name) : "—"} />
               </ReviewSection>
-              <ReviewSection title="Address" onEdit={() => goTo(1)}>
+              <ReviewSection title={t("Address")} onEdit={() => goTo(1)}>
                 {selectedAddress ? (
                   <>
-                    <ReviewRow label="Address" value={[selectedAddress.label, ...addressLines(selectedAddress)].join(", ")} />
+                    <ReviewRow label={t("Address")} value={[t(selectedAddress.label), ...addressLines(selectedAddress, t)].join(", ")} />
                     <ReviewRow
-                      label="Contact"
+                      label={t("Contact")}
                       value={`${selectedAddress.recipientName} · ${formatPhone(selectedAddress.contactNumber)}`}
                     />
                   </>
                 ) : (
-                  <ReviewRow label="Address" value="—" />
+                  <ReviewRow label={t("Address")} value="—" />
                 )}
               </ReviewSection>
-              <ReviewSection title="Details" onEdit={() => goTo(2)}>
+              <ReviewSection title={t("Details")} onEdit={() => goTo(2)}>
                 <ReviewValues values={form.getValues()} />
               </ReviewSection>
-              <ReviewSection title="Photos & videos" onEdit={() => goTo(3)}>
+              <ReviewSection title={t("Photos & videos")} onEdit={() => goTo(3)}>
                 <ReviewRow
-                  label="Attached"
-                  value={
-                    attachments.length === 0
-                      ? "None"
+                  label={t("Attached")}
+                  value={attachments.length === 0
+                      ? t("None")
                       : attachments
                           .map(
                             (a) =>
-                              `${a.name} (${attachmentKind(a.contentType) === "video" ? "video" : "photo"}, ${formatBytes(a.sizeBytes)})`,
+                              `${a.name} (${attachmentKind(a.contentType) === "video" ? t("video") : t("photo")}, ${formatBytes(a.sizeBytes)})`,
                           )
-                          .join(", ")
-                  }
+                          .join(", ")}
                 />
               </ReviewSection>
               <p className="text-sm text-muted-foreground">
-                Your exact address and access instructions are shared only with the technician you choose. You
-                approve any price in LKR before work starts.
+                {t("Your exact address and access instructions are shared only with the technician you choose. You approve any price in LKR before work starts.")}
               </p>
             </div>
           ) : null}
@@ -854,7 +848,7 @@ function RequestFormSteps(props: Props) {
         {step > 0 ? (
           <Button type="button" variant="ghost" size="xl" onClick={() => goTo(step - 1)} disabled={pending}>
             <ArrowLeft data-icon="inline-start" aria-hidden="true" />
-            Back
+            {t("Back")}
           </Button>
         ) : (
           <span />
@@ -864,12 +858,12 @@ function RequestFormSteps(props: Props) {
             {pending ? (
               <>
                 <Spinner data-icon="inline-start" aria-hidden="true" />
-                Sending request…
+                {t("Sending request…")}
               </>
             ) : (
               <>
                 <Send data-icon="inline-start" aria-hidden="true" />
-                Submit request
+                {t("Submit request")}
               </>
             )}
           </Button>
@@ -880,7 +874,7 @@ function RequestFormSteps(props: Props) {
             onClick={next}
             disabled={uploading || (current.id === "address" && addresses.length === 0)}
           >
-            {uploading ? "Waiting for uploads…" : "Continue"}
+            {uploading ? t("Waiting for uploads…") : t("Continue")}
             <ArrowRight data-icon="inline-end" aria-hidden="true" />
           </Button>
         )}
@@ -949,13 +943,14 @@ function ChoiceCard({
 }
 
 function ReviewSection({ title, onEdit, children }: { title: string; onEdit: () => void; children: React.ReactNode }) {
+  const t = useT();
   return (
     <div className="rounded-md border p-4">
       <div className="flex items-center justify-between gap-3">
         <h3 className="font-semibold text-foreground">{title}</h3>
-        <Button type="button" variant="ghost" size="sm" onClick={onEdit} aria-label={`Edit ${title.toLowerCase()}`}>
+        <Button type="button" variant="ghost" size="sm" onClick={onEdit} aria-label={t("Edit {title}", { title: title.toLowerCase() })}>
           <Pencil data-icon="inline-start" aria-hidden="true" />
-          Edit
+          {t("Edit")}
         </Button>
       </div>
       <dl className="mt-3 space-y-2 text-sm">{children}</dl>
@@ -973,24 +968,25 @@ function ReviewRow({ label, value }: { label: string; value: React.ReactNode }) 
 }
 
 function ReviewValues({ values }: { values: ServiceRequestFormValues }) {
+  const t = useT();
   const schedule =
     values.timing === "scheduled" && values.preferredDate && values.preferredTimeSlot
-      ? formatSchedule({ kind: "scheduled", date: values.preferredDate, timeSlot: values.preferredTimeSlot })
+      ? formatSchedule({ kind: "scheduled", date: values.preferredDate, timeSlot: values.preferredTimeSlot }, t)
       : values.timing === "asap" || values.timing === "flexible"
-        ? formatSchedule({ kind: values.timing })
+        ? formatSchedule({ kind: values.timing }, t)
         : "—";
   return (
     <>
-      <ReviewRow label="Title" value={values.title || "—"} />
-      <ReviewRow label="Description" value={values.description || "—"} />
-      <ReviewRow label="Urgency" value={values.urgency ? urgencyOptions[values.urgency].label : "—"} />
-      <ReviewRow label="Preferred time" value={schedule} />
-      <ReviewRow label="Access instructions" value={values.accessInstructions || "None"} />
+      <ReviewRow label={t("Title")} value={values.title || "—"} />
+      <ReviewRow label={t("Description")} value={values.description || "—"} />
+      <ReviewRow label={t("Urgency")} value={values.urgency ? t(urgencyOptions[values.urgency].label) : "—"} />
+      <ReviewRow label={t("Preferred time")} value={schedule} />
+      <ReviewRow label={t("Access instructions")} value={values.accessInstructions || t("None")} />
       {values.mode === "quote_online" ? (
-        <ReviewRow label="Measurements" value={values.measurements || "None"} />
+        <ReviewRow label={t("Measurements")} value={values.measurements || t("None")} />
       ) : null}
       {values.mode && values.mode !== "urgent" ? (
-        <ReviewRow label="Site details" value={values.siteConditions || "None"} />
+        <ReviewRow label={t("Site details")} value={values.siteConditions || t("None")} />
       ) : null}
     </>
   );

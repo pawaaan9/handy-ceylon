@@ -7,12 +7,14 @@ import { useState } from "react";
 import { FormAlert } from "@/components/forms/form-alert";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
+import { useT } from "#i18n";
 
 import { authErrorMessage } from "../client/errors";
 import { sendVerification } from "../client/emails";
 import { useClientAuth } from "./firebase-auth-provider";
 
 export function VerifyEmailPanel({ email, next }: { email: string; next: string | null }) {
+  const t = useT();
   const router = useRouter();
   const clientAuth = useClientAuth();
   const [busy, setBusy] = useState<"resend" | "check" | null>(null);
@@ -28,7 +30,7 @@ export function VerifyEmailPanel({ email, next }: { email: string; next: string 
       const result = await sendVerification(clientAuth.user, next);
       setMessage(
         result.ok
-          ? { tone: "success", text: `We've sent a new verification link to ${email}.` }
+          ? { tone: "success", text: t("We've sent a new verification link to {email}.", { email }) }
           : { tone: "error", text: result.error },
       );
     } catch (error) {
@@ -51,7 +53,7 @@ export function VerifyEmailPanel({ email, next }: { email: string; next: string 
       } else {
         setMessage({
           tone: "info",
-          text: "We haven't received your confirmation yet. Open the link in the email, then try again.",
+          text: t("We haven't received your confirmation yet. Open the link in the email, then try again."),
         });
       }
     } catch (error) {
@@ -66,8 +68,7 @@ export function VerifyEmailPanel({ email, next }: { email: string; next: string 
       <div className="flex gap-3 rounded-md border bg-muted/50 p-4 text-sm">
         <MailCheck className="mt-0.5 size-5 shrink-0 text-primary" aria-hidden="true" />
         <p className="leading-relaxed text-muted-foreground">
-          We sent a verification link to <strong className="text-foreground">{email}</strong>. Open
-          it on any device, then come back here.
+          {t.rich("We sent a verification link to <b>{email}</b>. Open it on any device, then come back here.", { b: (text) => <strong className="text-foreground">{text}</strong> }, { email })}
         </p>
       </div>
       {clientAuth.status === "error" ? <FormAlert tone="error">{clientAuth.message}</FormAlert> : null}
@@ -75,11 +76,11 @@ export function VerifyEmailPanel({ email, next }: { email: string; next: string 
       <div className="flex flex-col gap-2 sm:flex-row">
         <Button size="xl" className="flex-1" onClick={check} disabled={!ready || busy !== null}>
           {busy === "check" ? <Spinner data-icon="inline-start" aria-hidden="true" /> : null}
-          I&apos;ve verified my email
+          {t("I've verified my email")}
         </Button>
         <Button size="xl" variant="outline" className="flex-1" onClick={resend} disabled={!ready || busy !== null}>
           {busy === "resend" ? <Spinner data-icon="inline-start" aria-hidden="true" /> : null}
-          Resend email
+          {t("Resend email")}
         </Button>
       </div>
     </div>
