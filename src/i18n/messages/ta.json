@@ -3371,5 +3371,9 @@
  "“{title}” is at “{label}”.": "“{title}” இப்போது “{label}” நிலையில் உள்ளது.",
  "Morning": "காலை",
  "Afternoon": "மதியம்",
- "Evening": "மாலை"
+ "Evening": "மாலை",
+ "Administrators use the Handy Ceylon website.": "நிர்வாகிகள் Handy Ceylon இணையதளத்தைப் பயன்படுத்துகிறார்கள்.",
+ "That's too much to send at once.": "ஒரே நேரத்தில் அனுப்ப இது மிகவும் அதிகம்.",
+ "This page could not be found.": "இந்தப் பக்கத்தைக் கண்டுபிடிக்க முடியவில்லை.",
+ "Take back your completion request first.": "முதலில் உங்கள் முடிவுக் கோரிக்கையைத் திரும்பப் பெறுங்கள்."
 }

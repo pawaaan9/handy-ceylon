@@ -36,11 +36,14 @@ describe("page protection", () => {
     const guards: Record<string, RegExp> = {
       "api/admin/reports/[report]/route.ts": /user\.role !== "admin"/,
       "api/admin/technicians/[uid]/documents/[file]/route.ts": /user\.role !== "admin"/,
-      "api/bookings/[bookingId]/completions/[completionId]/[index]/route.ts": /getCurrentUser\(/,
-      "api/messages/[conversationId]/[messageId]/[index]/route.ts": /getCurrentUser\(/,
+      // The phone apps. Who may use each action and screen is listed beside it, and tested in tests/integration/apps.test.ts.
+      "api/apps/v1/actions/[name]/route.ts": /const refused = await turnAway\(access\);\s+if \(refused\) return refused;[^]*run\(values\)/,
+      "api/apps/v1/screens/[...screen]/route.ts": /const refused = await turnAway\(access\);\s+if \(refused\) return refused;[^]*read\(asked\)/,
+      "api/bookings/[bookingId]/completions/[completionId]/[index]/route.ts": /await asEither\(request, getCurrentUser\);\s+if \(!user\?\.role\) return loginToSeeFile/,
+      "api/messages/[conversationId]/[messageId]/[index]/route.ts": /await asEither\(request, getCurrentUser\);\s+if \(!user\?\.role\) return loginToSeeFile/,
       // Only ever the visitor's own: the address names nobody.
-      "api/profile-photo/route.ts": /ownProfilePhoto\(user\.uid\)/,
-      "api/support/[caseId]/[eventId]/[index]/route.ts": /getCurrentUser\(/,
+      "api/profile-photo/route.ts": /if \(!user\) return loginToSeeFile[^]*ownProfilePhoto\(user\.uid\)/,
+      "api/support/[caseId]/[eventId]/[index]/route.ts": /await asEither\(request, getCurrentUser\);\s+if \(!user\?\.role\) return loginToSeeFile/,
       // No session: a scheduler's secret and PayHere's signature.
       "api/notifications/deliver/route.ts": /dispatchSecret/,
       "api/payments/payhere/notify/route.ts": /parseNotification\(/,

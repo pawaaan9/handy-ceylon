@@ -1,10 +1,12 @@
 import "server-only";
 
+import type { DecodedIdToken } from "firebase-admin/auth";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { cache } from "react";
 
+import { appCaller, type AppCaller } from "@/features/apps/server/caller";
 import { resolveAccount } from "@/features/users/server/account-store";
 import { adminAuth, adminDb } from "@/lib/firebase/admin";
 import { collections } from "@/lib/firestore/collections";
@@ -17,7 +19,8 @@ import type { AccountStatus, UserRole } from "../roles";
 
 /**
  * Data Access Layer for identity. Every protected page and Server Action goes
- * through here: the session cookie proves *who* the caller is, and which role
+ * through here: the session cookie (or, from the phone apps, a Firebase ID
+ * token) proves *who* the caller is, and which role
  * collection (customers / technicians / admins, all server-written) holds
  * their account says *what* they may do. Token claims are never trusted for
  * authorization on the server.
@@ -41,19 +44,15 @@ const ENDED_SESSION = new Set([
   "auth/user-disabled",
   "auth/user-not-found",
   "auth/argument-error", // not one of our session cookies at all
+  "auth/id-token-expired",
+  "auth/id-token-revoked",
+  "auth/invalid-id-token",
 ]);
 
-export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
-  // Session checks depend on the current time (cookie expiry, revocation), so
-  // they must never run during a prerender or prefetch — only per request.
-  await connection();
-  const sessionCookie = (await cookies()).get(SESSION_COOKIE_NAME)?.value;
-  if (!sessionCookie) return null;
-
-  let decoded;
+/** Null when the sign-in is over. */
+async function signIn(verify: () => Promise<DecodedIdToken>): Promise<DecodedIdToken | null> {
   try {
-    // checkRevoked: disabled users and revoked sessions are rejected immediately.
-    decoded = await adminAuth().verifySessionCookie(sessionCookie, true);
+    return await verify();
   } catch (error) {
     // Signed out either way. But an outage or a wrong key signs everyone out,
     // so that must not pass silently.
@@ -61,8 +60,28 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
     if (!ENDED_SESSION.has(code)) console.error("[auth] sessions can't be checked", code, error);
     return null;
   }
+}
 
-  // The cookie's verification flag is a snapshot from sign-in; unverified users
+export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
+  // Session checks depend on the current time (cookie expiry, revocation), so
+  // they must never run during a prerender or prefetch — only per request.
+  await connection();
+  const caller = appCaller() as AppCaller<CurrentUser> | null;
+  if (caller) return (caller.user ??= userOfToken(caller.idToken));
+  const sessionCookie = (await cookies()).get(SESSION_COOKIE_NAME)?.value;
+  if (!sessionCookie) return null;
+  // checkRevoked: disabled users and revoked sessions are rejected immediately.
+  return userBehind(await signIn(() => adminAuth().verifySessionCookie(sessionCookie, true)));
+});
+
+const userOfToken = async (idToken: string | null) =>
+  idToken ? userBehind(await signIn(() => adminAuth().verifyIdToken(idToken, true))) : null;
+
+/** The account a verified sign-in belongs to; null if it has been suspended. */
+async function userBehind(decoded: DecodedIdToken | null): Promise<CurrentUser | null> {
+  if (!decoded) return null;
+
+  // The verification flag is a snapshot from sign-in; unverified users
   // re-check Firebase Auth so verifying takes effect without a new session.
   let emailVerified = decoded.email_verified === true;
   if (!emailVerified && decoded.email) {
@@ -96,7 +115,7 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
     phoneNumber: data.phoneNumber ?? null,
     photoURL: data.photoURL ?? null,
   };
-});
+}
 
 export const getApplicationStatus = cache(
   async (uid: string): Promise<TechnicianApplicationStatus | null> => {

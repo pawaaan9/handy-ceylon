@@ -811,6 +811,26 @@ direct access to the Firebase project can still change the database, so keep tha
 
 **Not included:** different levels of administrator (every administrator can do everything) and suspending customers.
 
+### Phone apps
+
+The customer app and the technician app (their own repositories, Flutter) use this website as their server, so prices, commission,
+approvals and payments follow one set of rules. Administrators work on the website only.
+
+| Address | What it does |
+|---|---|
+| `POST /api/apps/v1/actions/{name}` | Runs one Server Action with the JSON body as its input |
+| `GET /api/apps/v1/screens/{name}` | Reads what one screen shows |
+
+- **Who is asking:** each request carries the person's Firebase ID token (`Authorization: Bearer …`), checked on every request, including
+  for revoked sign-ins and suspended accounts. Cookies are ignored there, so another website can't make a visitor's browser use it.
+- **What is open:** only what is listed in `src/features/apps/server/actions.ts` and `screens.ts`, each with the roles that may use it.
+  Nothing for administrators is listed. Every action and read still makes its own checks, as it does for the website.
+- **Answers** are `{ ok: true, data }` or `{ ok: false, error, fieldErrors?, code? }`, in the language of the `Accept-Language` header.
+- Photos and files go straight to Cloud Storage under the same Storage Rules. Files shown in messages, support cases and completed
+  jobs open at the same addresses as on the website, with the token instead of the cookie.
+- The apps already on people's phones keep calling these addresses: add to an answer freely, but don't rename or remove anything in `v1`.
+- The list of conversations uses an index in `firestore.indexes.json`: run `firebase deploy --only firestore:indexes` once.
+
 ## Security model
 
 No set of checks makes an application certainly secure. This is what is in place and tested; [Still open](#still-open) lists

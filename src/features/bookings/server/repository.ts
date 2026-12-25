@@ -421,6 +421,12 @@ const stepDefinitions: Record<
 };
 
 /**
+ * After asking the customer to confirm, going back to work means taking that
+ * request back (completion.ts), which also closes it — never "Start work" again.
+ */
+const stepApplies = (step: BookingStep, status: BookingStatus) => !(step === "start_work" && status === "completion_requested");
+
+/**
  * Moves a booking one named step forward. A retried step that already happened
  * is a no-op. Finishing isn't a step: see completion.ts.
  */
@@ -432,6 +438,7 @@ export async function runBookingStep(actor: Actor, bookingId: string, step: Book
     if (actor.role !== def.role) throw new UserFacingError("Only the other party can do that step.");
     if (booking.status === def.to) return;
     assertBookingStep(booking, def.to, actor.role);
+    if (!stepApplies(step, booking.status)) throw new UserFacingError("Take back your completion request first.");
     if (actor.role === "technician") await assertTechnicianActive(tx, actor.uid);
     // Defence in depth: paid work always rests on an accepted quotation.
     if (def.to === "work_in_progress" && !booking.acceptedQuotationId) {
@@ -1075,7 +1082,7 @@ export async function getBookingView(viewer: Actor, bookingId: string): Promise<
     allowed: {
       steps: bookingSteps.filter((step) => {
         const def = stepDefinitions[step];
-        if (def.role !== role || !can(def.to)) return false;
+        if (def.role !== role || !can(def.to) || !stepApplies(step, booking.status)) return false;
         return def.to !== "work_in_progress" || Boolean(booking.acceptedQuotationId);
       }),
       submitQuotation:

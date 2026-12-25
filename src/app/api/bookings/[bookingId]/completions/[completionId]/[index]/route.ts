@@ -1,11 +1,12 @@
+import { asEither } from "@/features/apps/server/caller";
 import { fileResponse, loginToSeeFile } from "@/features/attachments/server/store";
 import { getCurrentUser } from "@/features/auth/server/dal";
 import { bookingIdSchema, completionIdSchema } from "@/features/bookings/schemas";
 import { openCompletionPhoto } from "@/features/bookings/server/completion";
 
 /** A photo from a completion request. Only the job's customer and technician, and administrators, can open it. */
-export async function GET(_request: Request, { params }: RouteContext<"/api/bookings/[bookingId]/completions/[completionId]/[index]">) {
-  const user = await getCurrentUser();
+export async function GET(request: Request, { params }: RouteContext<"/api/bookings/[bookingId]/completions/[completionId]/[index]">) {
+  const user = await asEither(request, getCurrentUser);
   if (!user?.role) return loginToSeeFile();
   const raw = await params;
   const bookingId = bookingIdSchema.safeParse(raw.bookingId);

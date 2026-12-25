@@ -12,7 +12,7 @@ import {
   withdrawCompletion,
 } from "@/features/bookings/server/completion";
 import { remindUnansweredCompletions } from "@/features/bookings/server/reminders";
-import { cancelBooking, getBookingView, submitQuotation } from "@/features/bookings/server/repository";
+import { cancelBooking, getBookingView, runBookingStep, submitQuotation } from "@/features/bookings/server/repository";
 import { listNotifications } from "@/features/notifications/server/notify";
 import { getCase } from "@/features/support/server/repository";
 import { adminDb, adminStorage } from "@/lib/firebase/admin";
@@ -87,7 +87,7 @@ describe("asking for completion", () => {
   });
 
   it("can be taken back to carry on, and a price change still needs that first", async () => {
-    const { bookingId, completionId, quotationId } = await askedJob();
+    const { tom, bookingId, completionId, quotationId } = await askedJob();
     const revise = () =>
       submitQuotation("tom", {
         bookingId,
@@ -99,6 +99,9 @@ describe("asking for completion", () => {
         revisionReason: "More corrosion was found behind the wall",
       });
     await expect(revise()).rejects.toThrow(/isn't available/);
+    // "Start work" can't leave the request hanging: it has to be taken back.
+    await expect(runBookingStep(tom, bookingId, "start_work")).rejects.toThrow(/Take back your completion request/);
+    expect((await booking(bookingId)).status).toBe("completion_requested");
     await withdrawCompletion("tom", { bookingId, completionId });
     await withdrawCompletion("tom", { bookingId, completionId }); // a retry
     expect((await booking(bookingId)).status).toBe("work_in_progress");
@@ -147,7 +150,7 @@ describe("the customer's answer", () => {
     const customer = (await getBookingView({ uid: alice, role: "customer" }, bookingId))!;
     expect(customer.allowed).toMatchObject({ answerCompletionId: completionId, withdrawCompletionId: null, requestCompletion: false, decideCompletion: false, cancel: null });
     const technician = (await getBookingView(tom, bookingId))!;
-    expect(technician.allowed).toMatchObject({ answerCompletionId: null, withdrawCompletionId: completionId, requestCompletion: false, decideCompletion: false, cancel: null });
+    expect(technician.allowed).toMatchObject({ steps: [], answerCompletionId: null, withdrawCompletionId: completionId, requestCompletion: false, decideCompletion: false, cancel: null });
     const admin = (await getBookingView(root, bookingId))!;
     expect(admin.allowed).toMatchObject({ answerCompletionId: null, withdrawCompletionId: null, decideCompletion: true, cancel: null });
   });
