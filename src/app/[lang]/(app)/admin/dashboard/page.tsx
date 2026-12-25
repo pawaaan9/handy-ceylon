@@ -170,7 +170,7 @@ async function Content({ searchParams }: PageProps<"/[lang]/admin/dashboard">) {
         </LoadedSection>
       </section>
 
-      <section className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+      <section className="grid grid-cols-1 gap-5 min-[70rem]:grid-cols-2">
         <Panel title={t("Service requests")} description={t("Requests made in these dates, by booking method and where they stand now.")}>
           <LoadedSection name="requests" load={() => getRequestMetrics(user, range)}>
             {(counts) => <RequestTable counts={counts} />}

@@ -147,7 +147,7 @@ async function TechnicianProfileContent() {
           <Facts
             items={[
               [t("Experience"), t.n(profile.yearsOfExperience, "{n} year", "{n} years")],
-              [t("Home base"), [profile.city, profile.district].filter(Boolean).join(", ") || t("Not added")],
+              [t("Home base"), [profile.city, profile.district && t(profile.district)].filter(Boolean).join(", ") || t("Not added")],
               [t("Languages"), profile.languages.map((l) => t(languageLabels[l])).join(", ") || t("Not added")],
               [t("Skills"), profile.skills.join(", ") || t("Not added")],
             ]}

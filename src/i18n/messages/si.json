@@ -3368,5 +3368,8 @@
  "{yearsOfExperience} years’ experience · {value}": "වසර {yearsOfExperience}ක පළපුරුද්ද · {value}",
  "· Ref {reference}": "· යොමුව {reference}",
  "“Technician assigned” includes jobs that have since been completed. “Expired” means nobody took the request in time.": "“කාර්මිකයා පවරා ඇත” තුළ පසුව අවසන් කළ වැඩත් ඇතුළත්. “කල් ඉකුත්” යනු නියමිත වේලාවට කිසිවෙක් ඉල්ලීම භාරගෙන නැති බවයි.",
- "“{title}” is at “{label}”.": "“{title}” දැන් “{label}” අදියරේ."
+ "“{title}” is at “{label}”.": "“{title}” දැන් “{label}” අදියරේ.",
+ "Morning": "උදේ",
+ "Afternoon": "දවල්",
+ "Evening": "හවස"
 }

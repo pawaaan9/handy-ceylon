@@ -125,7 +125,7 @@ async function TechnicianApplicationPageContent() {
               {application.city}, {t(application.district)}
             </dd>
             <dt className="text-muted-foreground">{t("Service areas")}</dt>
-            <dd className="text-foreground">{application.serviceAreas.join(", ")}</dd>
+            <dd className="text-foreground">{application.serviceAreas.map((area) => t(area)).join(", ")}</dd>
             <dt className="text-muted-foreground">{t("Documents")}</dt>
             <dd className="text-foreground">{t("{count} attached", { count: application.qualificationDocumentPaths.length })}</dd>
           </dl>

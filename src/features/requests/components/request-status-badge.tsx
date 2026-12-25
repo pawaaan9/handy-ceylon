@@ -16,7 +16,7 @@ export function RequestStatusBadge({ status, className }: { status: ServiceReque
   return (
     <span
       className={cn(
-        "inline-flex shrink-0 items-center rounded-sm px-2 py-0.5 text-xs font-semibold whitespace-nowrap",
+        "inline-flex shrink-0 items-center rounded-sm px-2 py-0.5 text-xs font-semibold whitespace-nowrap as-cards:shrink as-cards:whitespace-normal",
         tones[status],
         className,
       )}

@@ -34,7 +34,7 @@ export function BookingStatusBadge({ status, className }: { status: BookingStatu
   return (
     <span
       className={cn(
-        "inline-flex shrink-0 items-center rounded-sm px-2 py-0.5 text-xs font-semibold whitespace-nowrap",
+        "inline-flex shrink-0 items-center rounded-sm px-2 py-0.5 text-xs font-semibold whitespace-nowrap as-cards:shrink as-cards:whitespace-normal",
         statusTones[status] ?? "bg-brand-soft text-primary",
         className,
       )}
@@ -253,25 +253,30 @@ export function QuotationCard({ quotation: q, audience }: { quotation: Quotation
             <p className="mt-1 break-words whitespace-pre-line text-muted-foreground">{q.inspectionFindings}</p>
           </div>
         ) : null}
-        <TableScroll label={t("Quotation items")}>
-          <table className="w-full min-w-[24rem] text-left">
+        <TableScroll label={t("Quotation items")} className="@container">
+          <table className="w-full text-left">
             <caption className="sr-only">{t("Quotation items")}</caption>
             <thead className="text-xs text-muted-foreground">
               <tr className="border-b">
                 <th scope="col" className="py-2 pr-2 font-medium">{t("Item")}</th>
-                <th scope="col" className="py-2 pr-2 font-medium">{t("Type")}</th>
-                <th scope="col" className="py-2 pr-2 text-right font-medium">{t("Qty")}</th>
-                <th scope="col" className="py-2 pr-2 text-right font-medium">{t("Unit price")}</th>
+                <th scope="col" className="py-2 pr-2 font-medium @max-sm:hidden">{t("Type")}</th>
+                <th scope="col" className="py-2 pr-2 text-right font-medium @max-sm:hidden">{t("Qty")}</th>
+                <th scope="col" className="py-2 pr-2 text-right font-medium @max-sm:hidden">{t("Unit price")}</th>
                 <th scope="col" className="py-2 text-right font-medium">{t("Amount")}</th>
               </tr>
             </thead>
             <tbody>
               {q.lineItems.map((line, i) => (
-                <tr key={i} className="border-b last:border-0">
-                  <td className="py-2 pr-2 text-foreground">{line.description}</td>
-                  <td className="py-2 pr-2 text-muted-foreground">{t(quotationLineKindLabels[line.kind])}</td>
-                  <td className="py-2 pr-2 text-right tabular-nums">{line.quantity}</td>
-                  <td className="py-2 pr-2 text-right whitespace-nowrap tabular-nums">{formatLkr(line.unitPriceLkr)}</td>
+                <tr key={i} className="border-b align-top last:border-0">
+                  <td className="py-2 pr-2 text-foreground">
+                    {line.description}
+                    <span className="mt-0.5 block text-xs text-muted-foreground tabular-nums @sm:hidden">
+                      {t(quotationLineKindLabels[line.kind])} · {line.quantity} × {formatLkr(line.unitPriceLkr)}
+                    </span>
+                  </td>
+                  <td className="py-2 pr-2 text-muted-foreground @max-sm:hidden">{t(quotationLineKindLabels[line.kind])}</td>
+                  <td className="py-2 pr-2 text-right tabular-nums @max-sm:hidden">{line.quantity}</td>
+                  <td className="py-2 pr-2 text-right whitespace-nowrap tabular-nums @max-sm:hidden">{formatLkr(line.unitPriceLkr)}</td>
                   <td className="py-2 text-right whitespace-nowrap tabular-nums">{formatLkr(line.amountLkr)}</td>
                 </tr>
               ))}

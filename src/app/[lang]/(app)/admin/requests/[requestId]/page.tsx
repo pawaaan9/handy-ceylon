@@ -8,7 +8,7 @@ import { PageHeader, PageSkeleton, Panel } from "@/components/app-shell/page-hea
 import { SectionError } from "@/components/app-shell/states";
 import { ActionForm } from "@/components/forms/action-form";
 import { TableScroll } from "@/components/ui/table-scroll";
-import { Pill } from "@/features/admin/components/admin-ui";
+import { cardCell, cardRow, Pill } from "@/features/admin/components/admin-ui";
 import { AuditList } from "@/features/admin/components/audit-list";
 import { ContactReveal } from "@/features/admin/components/contact-reveal";
 import { adminLinks } from "@/features/admin/links";
@@ -24,6 +24,7 @@ import { requestIdSchema } from "@/features/requests/schemas";
 import { cancellationReasonLabels, requestStatusLabels, requestTypeLabel, urgencyOptions } from "@/features/requests/types";
 import { adminCancelRequestAction } from "@/features/requests/server/actions";
 import { formatDateTime, formatLkr } from "@/lib/format";
+import { cn } from "@/lib/utils";
 import { getT } from "@/i18n/server";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -152,33 +153,33 @@ async function Content({ params }: PageProps<"/[lang]/admin/requests/[requestId]
             {quotations.length === 0 ? (
               <p className="text-sm text-muted-foreground">{t("No quotations yet.")}</p>
             ) : (
-              <TableScroll label={t("Quotations for this request")}>
-                <table className="w-full min-w-[32rem] text-left text-sm">
+              <TableScroll label={t("Quotations for this request")} className="@container/small-table">
+                <table role="table" className="w-full text-left text-sm as-cards:block">
                   <caption className="sr-only">{t("Quotations for this request")}</caption>
-                  <thead className="text-muted-foreground">
-                    <tr className="border-b">
-                      <th scope="col" className="py-2 pr-3 font-medium">{t("Technician")}</th>
-                      <th scope="col" className="py-2 pr-3 font-medium">{t("Version")}</th>
-                      <th scope="col" className="py-2 pr-3 text-right font-medium">{t("Total")}</th>
-                      <th scope="col" className="py-2 pr-3 font-medium">{t("Status")}</th>
-                      <th scope="col" className="py-2 font-medium">{t("Sent")}</th>
+                  <thead role="rowgroup" className="text-muted-foreground as-cards:sr-only">
+                    <tr role="row" className="border-b">
+                      <th role="columnheader" scope="col" className="py-2 pr-3 font-medium">{t("Technician")}</th>
+                      <th role="columnheader" scope="col" className="py-2 pr-3 font-medium">{t("Version")}</th>
+                      <th role="columnheader" scope="col" className="py-2 pr-3 text-right font-medium">{t("Total")}</th>
+                      <th role="columnheader" scope="col" className="py-2 pr-3 font-medium">{t("Status")}</th>
+                      <th role="columnheader" scope="col" className="py-2 font-medium">{t("Sent")}</th>
                     </tr>
                   </thead>
-                  <tbody>
+                  <tbody role="rowgroup" className="as-cards:block">
                     {quotations.map((q) => (
-                      <tr key={q.id} className="border-b align-top last:border-0">
-                        <td className="py-2.5 pr-3 text-foreground">{q.technicianName}</td>
-                        <td className="py-2.5 pr-3 text-muted-foreground">
+                      <tr key={q.id} role="row" className={cn("border-b align-top last:border-0 as-cards:py-3", cardRow)}>
+                        <td role="cell" className={cn("py-2.5 pr-3 text-foreground", cardCell)}>{q.technicianName}</td>
+                        <td role="cell" data-label={t("Version")} className={cn("py-2.5 pr-3 text-muted-foreground", cardCell)}>
                           v{q.version}
                           {q.isRevision ? t(" · price change") : ""}
                           {q.revisionReason ? <span className="block text-xs">“{q.revisionReason}”</span> : null}
                         </td>
-                        <td className="py-2.5 pr-3 text-right text-foreground tabular-nums">{formatLkr(q.totalLkr)}</td>
-                        <td className="py-2.5 pr-3 text-muted-foreground">
+                        <td role="cell" data-label={t("Total")} className={cn("py-2.5 pr-3 text-right text-foreground tabular-nums", cardCell)}>{formatLkr(q.totalLkr)}</td>
+                        <td role="cell" data-label={t("Status")} className={cn("py-2.5 pr-3 text-muted-foreground", cardCell)}>
                           {t(quotationStatusLabels[q.status])}
                           {q.decisionReason ? <span className="block text-xs">“{q.decisionReason}”</span> : null}
                         </td>
-                        <td className="py-2.5 text-muted-foreground">{q.createdAt ? formatDateTime(new Date(q.createdAt), t.locale) : "—"}</td>
+                        <td role="cell" data-label={t("Sent")} className={cn("py-2.5 text-muted-foreground", cardCell)}>{q.createdAt ? formatDateTime(new Date(q.createdAt), t.locale) : "—"}</td>
                       </tr>
                     ))}
                   </tbody>

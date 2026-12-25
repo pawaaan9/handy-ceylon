@@ -19,6 +19,23 @@
   }
 }
 
+/*
+ * A table without room for its columns shows each row as a card instead. Counts
+ * the space the table really has beside the side menu, not the screen: its wrapper
+ * is named after the room its columns need.
+ */
+@custom-variant as-cards {
+  @container small-table (width < 32rem) {
+    @slot;
+  }
+  @container table (width < 40rem) {
+    @slot;
+  }
+  @container wide-table (width < 54rem) {
+    @slot;
+  }
+}
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -339,8 +356,8 @@ html:is(:lang(si), :lang(ta)) {
   }
 }
 
-/* iPhones zoom the page when a field below 16px gets the focus. */
-@media (max-width: 767px) {
+/* iPhones, upright or sideways, zoom the page when a field below 16px gets the focus. */
+@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) {
   input,
   select,
   textarea {

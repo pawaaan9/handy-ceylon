@@ -119,7 +119,7 @@ async function ApplicationDetailPageContent({
               {application.city}, {t(application.district)}
             </dd>
             <dt className="text-muted-foreground">{t("Travels to")}</dt>
-            <dd className="text-foreground">{application.serviceAreas.join(", ")}</dd>
+            <dd className="text-foreground">{application.serviceAreas.map((area) => t(area)).join(", ")}</dd>
           </dl>
         </Panel>
         <Panel title={t("Experience")}>

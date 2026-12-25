@@ -914,4 +914,5 @@ a browser would send, but don't run one: check pages by hand in a browser after 
 Flat brand colours only (no gradients): teal `primary`, orange `urgent`, `navy`, plus `sand`, `clay`,
 `leaf` and `sky` swatches for illustrations and tiles (`src/app/globals.css`). Text is set in Sora, with a Noto font for
 Sinhala and for Tamil. Illustrations are hand-built SVGs in `src/components/illustrations`. Styles that start with `local:`
-apply only in Sinhala and Tamil, whose words are longer.
+apply only in Sinhala and Tamil, whose words are longer. Tables use `as-cards:` styles: where
+the columns don't fit beside the side menu, each row becomes a card, so nothing hides off to the side.

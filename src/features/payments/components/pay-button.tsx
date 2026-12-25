@@ -56,7 +56,7 @@ export function PayButton({ bookingId, amountLkr }: { bookingId: string; amountL
   const busy = pending || leaving;
   return (
     <div className="space-y-3">
-      <Button size="lg" onClick={pay} disabled={busy}>
+      <Button size="lg" onClick={pay} disabled={busy} className="max-[22rem]:h-auto max-[22rem]:py-2 max-[22rem]:whitespace-normal">
         {busy ? <Spinner data-icon="inline-start" aria-hidden="true" /> : <Lock data-icon="inline-start" aria-hidden="true" />}
         {leaving ? t("Opening secure payment page…") : t("Pay {amount} online", { amount: formatLkr(amountLkr) })}
       </Button>

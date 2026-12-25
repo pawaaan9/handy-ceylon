@@ -139,10 +139,10 @@ async function CustomerDashboardPageContent() {
                 <li key={r.id}>
                   <Link
                     href={`${routes.customerRequests}/${r.id}`}
-                    className="flex items-center gap-x-3 gap-y-1.5 rounded-md py-3 outline-none hover:bg-muted/40 max-sm:flex-wrap focus-visible:ring-3 focus-visible:ring-ring/50"
+                    className="flex items-center gap-x-3 gap-y-1.5 rounded-md flex-wrap py-3 outline-none hover:bg-muted/40 focus-visible:ring-3 focus-visible:ring-ring/50"
                   >
                     <ModeTile mode={r.mode} />
-                    <span className="min-w-0 flex-1 max-sm:basis-[70%]">
+                    <span className="min-w-0 flex-1 basis-36 max-sm:basis-[70%]">
                       <span className="block truncate font-medium text-foreground">{r.title}</span>
                       <span className="block text-sm text-muted-foreground">
                         {requestTypeLabel(r.mode, t)} · {formatDate(r.createdAt, t.locale)}

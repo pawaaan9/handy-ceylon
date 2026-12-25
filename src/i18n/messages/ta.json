@@ -1450,7 +1450,7 @@
  "On a set date": "குறிப்பிட்ட தேதியில்",
  "On jobs": "வேலைகளில்",
  "On site": "இடத்தில் உள்ளார்",
- "On the way": "வந்துகொண்டிருக்கிறார்",
+ "On the way": "வழியில்",
  "On the way to your home": "உங்கள் வீட்டுக்கு வந்துகொண்டிருக்கிறார்",
  "On-site findings": "இடத்தில் கண்டறிந்தவை",
  "Once it's verified": "உறுதிப்படுத்திய பிறகு",
@@ -2700,7 +2700,7 @@
  "Waiting for uploads…": "பதிவேற்றங்களுக்காகக் காத்திருக்கிறது…",
  "Waiting for your answer": "உங்கள் பதிலுக்குக் காத்திருக்கிறது",
  "Waiting for your updated application": "உங்கள் புதுப்பித்த விண்ணப்பத்துக்குக் காத்திருக்கிறது",
- "Waiting on customers": "வாடிக்கையாளருக்குக் காத்திருப்பவை",
+ "Waiting on customers": "வாடிக்கையாளர் பதிலுக்கு",
  "Warranty, brands, earliest start": "உத்தரவாதம், பிராண்டுகள், தொடங்கக்கூடிய முதல் நாள்",
  "Warranty, brands, what's excluded": "உத்தரவாதம், பிராண்டுகள், உள்ளடங்காதவை",
  "Was suspended because": "இடைநிறுத்தப்பட்ட காரணம்",
@@ -3368,5 +3368,8 @@
  "{yearsOfExperience} years’ experience · {value}": "{yearsOfExperience} ஆண்டு அனுபவம் · {value}",
  "· Ref {reference}": "· குறிப்பு {reference}",
  "“Technician assigned” includes jobs that have since been completed. “Expired” means nobody took the request in time.": "“தொழில்நுட்பர் ஒதுக்கப்பட்டார்” என்பதில் பின்னர் முடிந்த வேலைகளும் அடங்கும். “காலாவதியானது” என்றால் உரிய நேரத்தில் யாரும் கோரிக்கையை ஏற்கவில்லை.",
- "“{title}” is at “{label}”.": "“{title}” இப்போது “{label}” நிலையில் உள்ளது."
+ "“{title}” is at “{label}”.": "“{title}” இப்போது “{label}” நிலையில் உள்ளது.",
+ "Morning": "காலை",
+ "Afternoon": "மதியம்",
+ "Evening": "மாலை"
 }

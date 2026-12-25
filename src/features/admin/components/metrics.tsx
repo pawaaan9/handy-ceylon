@@ -25,14 +25,14 @@ export function Metric({
 }) {
   return (
     <div className="relative rounded-lg border bg-card p-4 transition-colors has-[a]:hover:border-primary/50 has-[a]:hover:bg-brand-soft/50 has-[a:focus-visible]:ring-3 has-[a:focus-visible]:ring-ring/50">
-      <dt className="flex items-center gap-x-2.5 gap-y-1.5 local:flex-wrap text-sm font-medium text-muted-foreground">
+      <dt className="flex items-center gap-x-2.5 gap-y-1.5 max-[22rem]:flex-wrap local:flex-wrap text-sm font-medium text-muted-foreground">
         <IconTile icon={icon} tone={tone} />
         {href ? (
-          <Link href={href} className="local:beside-icon after:absolute after:inset-0 after:rounded-lg focus-visible:outline-none">
+          <Link href={href} className="max-[22rem]:beside-icon local:beside-icon after:absolute after:inset-0 after:rounded-lg focus-visible:outline-none">
             {label}
           </Link>
         ) : (
-          <span className="local:beside-icon">{label}</span>
+          <span className="max-[22rem]:beside-icon local:beside-icon">{label}</span>
         )}
       </dt>
       <dd>

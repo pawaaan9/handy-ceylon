@@ -35,8 +35,8 @@ export function PageHeader({
         {actions ? null : (
           <HeaderSkyline className="pointer-events-none absolute right-0 bottom-0 hidden h-20 text-[color-mix(in_oklab,var(--primary)_20%,var(--brand-soft))] md:block" />
         )}
-        <div className="relative flex flex-col gap-4 p-4 sm:p-5 md:flex-row md:items-center md:justify-between">
-          <div className={cn("flex min-w-0 items-start gap-4 sm:items-center", !actions && "md:pr-72")}>
+        <div className="relative flex flex-col gap-4 p-4 sm:p-5 md:flex-row md:flex-wrap md:items-center md:justify-between">
+          <div className={cn("flex min-w-0 items-start gap-4 sm:items-center", actions ? "md:flex-1 md:basis-72" : "md:pr-72")}>
             {media ?? <PageIcon icon={icon} />}
             <div className="min-w-0">
               <PageEyebrow>{eyebrow}</PageEyebrow>

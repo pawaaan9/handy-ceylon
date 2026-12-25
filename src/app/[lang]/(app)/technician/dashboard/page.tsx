@@ -226,10 +226,10 @@ async function TechnicianDashboardPageContent() {
                 <li key={r.id}>
                   <Link
                     href={r.mode === "urgent" ? "/technician/requests?type=urgent" : `/technician/requests/${r.id}`}
-                    className="flex items-start justify-between gap-x-3 gap-y-1.5 rounded-md py-3 hover:bg-muted/40 max-sm:flex-wrap focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+                    className="flex items-start justify-between gap-x-3 gap-y-1.5 rounded-md flex-wrap py-3 hover:bg-muted/40 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
                   >
                     <ModeTile mode={r.mode} />
-                    <span className="min-w-0 flex-1 max-sm:local:basis-[70%]">
+                    <span className="min-w-0 flex-1 sm:basis-36 max-sm:local:basis-[70%]">
                       <span className="block truncate font-medium text-foreground">{r.title}</span>
                       <span className="block text-sm text-muted-foreground">
                         {t(r.serviceName)} · {r.city}, {t(r.district)}
@@ -423,7 +423,7 @@ function WeekStrip({ visits, workingDays, daysOff }: { visits: UpcomingVisitView
               className={cn("anim-rise flex flex-col items-center rounded-md border px-1 pt-2.5 pb-2", off ? "bg-muted" : "bg-card", i === 0 && "border-primary ring-1 ring-primary")}
               style={{ animationDelay: `${i * 45}ms` }}
             >
-              <span className="text-xs font-medium text-muted-foreground">{t(shortWeekday(date))}</span>
+              <span className="text-xs font-medium text-muted-foreground max-[22rem]:text-[0.625rem]">{t(shortWeekday(date))}</span>
               <span className="text-lg font-semibold text-foreground tabular-nums">{Number(date.slice(8))}</span>
               <span className="mt-2 grid w-full max-w-16 flex-1 gap-1" aria-hidden="true">
                 {timeSlots.map((slot) => (
@@ -490,9 +490,9 @@ function JobList({ jobs }: { jobs: BookingSummaryView[] }) {
         <li key={j.id}>
           <Link
             href={`/technician/jobs/${j.id}`}
-            className="flex items-start justify-between gap-x-3 gap-y-1.5 rounded-md py-3 hover:bg-muted/40 max-sm:flex-wrap focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+            className="flex items-start justify-between gap-x-3 gap-y-1.5 rounded-md flex-wrap py-3 hover:bg-muted/40 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
           >
-            <span className="min-w-0">
+            <span className="min-w-0 sm:flex-1 sm:basis-36">
               <span className="block truncate font-medium text-foreground">{j.title}</span>
               <span className="block text-sm text-muted-foreground">
                 {j.city}, {t(j.district)}
@@ -512,9 +512,9 @@ function ActivityRow({ href, title, detail, badge }: { href: string; title: stri
     <li>
       <Link
         href={href}
-        className="flex items-start justify-between gap-x-3 gap-y-1.5 rounded-md py-3 hover:bg-muted/40 max-sm:flex-wrap focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+        className="flex items-start justify-between gap-x-3 gap-y-1.5 rounded-md flex-wrap py-3 hover:bg-muted/40 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
       >
-        <span className="min-w-0">
+        <span className="min-w-0 sm:flex-1 sm:basis-36">
           <span className="block truncate font-medium text-foreground">{title}</span>
           <span className="block text-sm text-muted-foreground">{detail}</span>
         </span>
@@ -539,9 +539,9 @@ function DecisionRow({ quotation: q }: { quotation: QuotationActivityView }) {
     <li>
       <Link
         href={q.bookingId ? `/technician/jobs/${q.bookingId}` : `/technician/requests/${q.requestId}`}
-        className="flex items-start justify-between gap-x-3 gap-y-1.5 rounded-md py-3 hover:bg-muted/40 max-sm:flex-wrap focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+        className="flex items-start justify-between gap-x-3 gap-y-1.5 rounded-md flex-wrap py-3 hover:bg-muted/40 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
       >
-        <span className="flex min-w-0 gap-2">
+        <span className="flex min-w-0 gap-2 sm:flex-1 sm:basis-40">
           <Icon className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
           <span className="min-w-0">
             <span className="block truncate font-medium text-foreground">{q.title}</span>

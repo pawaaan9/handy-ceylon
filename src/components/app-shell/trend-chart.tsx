@@ -68,7 +68,7 @@ export function TrendChart({ label, series, points }: { label: string; series: r
               ))}
             </div>
           </div>
-          <div className="mt-2 flex text-xs text-muted-foreground">
+          <div className="mt-2 flex text-xs text-muted-foreground max-[22rem]:text-[0.625rem]">
             {points.map((p, i) => (
               <span key={p.label} className="relative h-4 flex-1">
                 {i % every === 0 ? <span className={cn("absolute left-0 whitespace-nowrap", i % (every * 2) !== 0 && "max-sm:local:hidden")}>{p.label.split(" – ")[0]}</span> : null}

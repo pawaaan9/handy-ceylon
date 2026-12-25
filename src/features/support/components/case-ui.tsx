@@ -19,7 +19,7 @@ const tones: Record<CaseStatus, string> = {
 export function CaseStatusBadge({ status, forCustomer = false }: { status: CaseStatus; forCustomer?: boolean }) {
   const t = useT();
   return (
-    <span className={cn("inline-flex shrink-0 items-center rounded-sm px-2 py-0.5 text-xs font-semibold whitespace-nowrap", tones[status])}>
+    <span className={cn("inline-flex shrink-0 items-center rounded-sm px-2 py-0.5 text-xs font-semibold whitespace-nowrap as-cards:shrink as-cards:whitespace-normal", tones[status])}>
       {forCustomer && status === "waiting_for_customer" ? t("Waiting for your answer") : t(caseStatusLabels[status])}
     </span>
   );

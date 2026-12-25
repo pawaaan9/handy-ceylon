@@ -65,6 +65,9 @@ export const timeSlotLabels: Record<TimeSlot, string> = {
   evening: "Evening (4pm – 8pm)",
 };
 
+/** For places without room for the hours. */
+export const shortTimeSlotLabels: Record<TimeSlot, string> = { morning: "Morning", afternoon: "Afternoon", evening: "Evening" };
+
 /** How far ahead a customer can ask for a visit. */
 export const MAX_SCHEDULE_DAYS_AHEAD = 60;
 

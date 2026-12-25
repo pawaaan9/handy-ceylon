@@ -45,11 +45,18 @@ export function FilterTabs({
 }
 
 export type AdminColumn = { label: string; className?: string };
+
+/** Table rows and cells as cards (see `as-cards` in globals.css). A cell's `data-label` is its column's name. */
+export const cardRow = "as-cards:grid as-cards:grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] as-cards:gap-x-4 as-cards:gap-y-3";
+export const cardCell =
+  "as-cards:min-w-0 as-cards:p-0! as-cards:text-left! as-cards:break-words as-cards:first:col-span-full as-cards:data-label:before:mb-0.5 as-cards:data-label:before:block as-cards:data-label:before:text-xs as-cards:data-label:before:font-normal as-cards:data-label:before:text-muted-foreground as-cards:data-label:before:content-[attr(data-label)_/_'']";
+
 export type AdminRow = { key: string; href?: string; cells: React.ReactNode[] };
 
 /**
- * Scrollable table for admin lists. Rows with `href` get a link on their
- * first cell (keyboard- and screen-reader-friendly), and the whole row highlights.
+ * Table for admin lists; where it doesn't fit, each row becomes a card. Rows with
+ * `href` get a link on their first cell (keyboard- and screen-reader-friendly), and
+ * the whole row highlights. The roles keep it a table for screen readers as cards.
  */
 export function AdminTable({
   caption,
@@ -70,23 +77,28 @@ export function AdminTable({
     );
   }
   return (
-    <TableScroll label={caption} className="rounded-lg border bg-card">
-      <table className="w-full min-w-[44rem] text-left text-sm">
+    <TableScroll label={caption} className={cn("rounded-lg border bg-card", columns.length > 6 ? "@container/wide-table" : "@container/table")}>
+      <table role="table" className="w-full text-left text-sm as-cards:block">
         <caption className="sr-only">{caption}</caption>
-        <thead className="border-b bg-muted/40 text-xs text-muted-foreground">
-          <tr>
+        <thead role="rowgroup" className="border-b bg-muted/40 text-xs text-muted-foreground as-cards:sr-only">
+          <tr role="row">
             {columns.map((c) => (
-              <th key={c.label} scope="col" className={cn("px-3 py-3 font-medium first:pl-4 last:pr-4", c.className)}>
+              <th key={c.label} role="columnheader" scope="col" className={cn("px-3 py-3 font-medium first:pl-4 last:pr-4", c.className)}>
                 {c.label}
               </th>
             ))}
           </tr>
         </thead>
-        <tbody className="divide-y">
+        <tbody role="rowgroup" className="divide-y as-cards:block">
           {rows.map((row) => (
-            <tr key={row.key} className={cn("align-top", row.href && "transition-colors hover:bg-muted/40")}>
+            <tr key={row.key} role="row" className={cn("align-top as-cards:p-4", cardRow, row.href && "transition-colors hover:bg-muted/40")}>
               {row.cells.map((cell, i) => (
-                <td key={i} className={cn("px-3 py-3 first:pl-4 last:pr-4", columns[i]?.className)}>
+                <td
+                  key={i}
+                  role="cell"
+                  data-label={i > 0 ? columns[i]?.label : undefined}
+                  className={cn("px-3 py-3 first:pl-4 last:pr-4", cardCell, columns[i]?.className)}
+                >
                   {i === 0 && row.href ? (
                     <Link href={row.href} className="font-medium text-foreground hover:text-primary hover:underline">
                       {cell}
@@ -114,7 +126,7 @@ const pillTones = {
 
 export function Pill({ tone, children }: { tone: keyof typeof pillTones; children: React.ReactNode }) {
   return (
-    <span className={cn("inline-flex shrink-0 items-center rounded-sm px-2 py-0.5 text-xs font-semibold whitespace-nowrap", pillTones[tone])}>
+    <span className={cn("inline-flex shrink-0 items-center rounded-sm px-2 py-0.5 text-xs font-semibold whitespace-nowrap as-cards:shrink as-cards:whitespace-normal", pillTones[tone])}>
       {children}
     </span>
   );

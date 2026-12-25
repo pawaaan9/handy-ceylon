@@ -26,11 +26,11 @@ export function DateRangeFilter({ basePath, range, keep = {} }: { basePath: stri
         {Object.entries(kept).map(([name, value]) => (
           <input key={name} type="hidden" name={name} value={value} />
         ))}
-        <label className="min-w-0 flex-1 local:min-w-36 space-y-1 text-muted-foreground sm:flex-none">
+        <label className="min-w-0 flex-1 max-sm:min-w-36 local:min-w-36 space-y-1 text-muted-foreground sm:flex-none">
           <span>{t("From")}</span>
           <Input key={range.from} type="date" name="from" defaultValue={range.from} max={today} required />
         </label>
-        <label className="min-w-0 flex-1 local:min-w-36 space-y-1 text-muted-foreground sm:flex-none">
+        <label className="min-w-0 flex-1 max-sm:min-w-36 local:min-w-36 space-y-1 text-muted-foreground sm:flex-none">
           <span>{t("To")}</span>
           <Input key={range.to} type="date" name="to" defaultValue={range.to} max={today} required />
         </label>

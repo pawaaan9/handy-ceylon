@@ -9,7 +9,7 @@ import { FormAlert } from "@/components/forms/form-alert";
 import { requireRole } from "@/features/auth/server/dal";
 import { BookingStatusBadge } from "@/features/bookings/components/booking-display";
 import { AvailabilityToggle } from "@/features/bookings/components/technician-request-actions";
-import { timeSlotLabels } from "@/features/requests/types";
+import { shortTimeSlotLabels, timeSlotLabels } from "@/features/requests/types";
 import { weekdayOf } from "@/features/technicians/availability";
 import { EditSchedule } from "@/features/technicians/components/schedule-form";
 import { EmptyState, SectionError } from "@/features/technicians/components/workspace-ui";
@@ -90,7 +90,7 @@ async function TechnicianCalendarContent() {
         {visits === null ? (
           <SectionError>{t("Your booked visits couldn't load. Refresh to try again.")}</SectionError>
         ) : (
-          <ol className="grid gap-2 sm:grid-cols-2 lg:grid-cols-7">
+          <ol className="grid gap-2 sm:grid-cols-2 md:grid-cols-4 min-[70rem]:grid-cols-7">
             {days.map((date) => {
               const dayOff = profile.unavailableDates.includes(date);
               const working = !scheduleSet || profile.workingDays.includes(weekdayOf(date));
@@ -105,7 +105,7 @@ async function TechnicianCalendarContent() {
                   )}
                 >
                   <p className="max-sm:w-16 max-sm:shrink-0">
-                    <span className="flex items-baseline justify-between text-xs font-medium text-muted-foreground" aria-hidden="true">
+                    <span className="flex items-baseline justify-between text-xs local:flex-wrap local:gap-x-1 font-medium text-muted-foreground" aria-hidden="true">
                       {t(shortWeekdayLabels[weekdayOf(date)])}
                       <span>{monthName(date, t.locale)}</span>
                     </span>
@@ -129,9 +129,9 @@ async function TechnicianCalendarContent() {
                         <li key={v.timeSlot}>
                           <Link
                             href={`/technician/jobs/${v.bookingId}`}
-                            className="block rounded-sm bg-brand-soft px-1.5 py-1 text-xs font-medium text-primary hover:underline"
+                            className="block rounded-sm bg-brand-soft px-1.5 py-1 text-xs font-medium break-words text-primary hover:underline"
                           >
-                            {t(v.timeSlot[0].toUpperCase() + v.timeSlot.slice(1))} · {v.title}
+                            {t(shortTimeSlotLabels[v.timeSlot])} · {v.title}
                           </Link>
                         </li>
                       ))}

@@ -47,10 +47,10 @@ async function Content({ searchParams }: PageProps<"/[lang]/technician/earnings"
         description={t("Money customers pay online is held by Handy Ceylon. It becomes yours when it's marked settled.")}
       />
       <EnvironmentNotice environment={getPaymentConfig().environment} />
-      <div className="grid gap-4 lg:grid-cols-[1fr_1fr_1.6fr]">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1.6fr]">
         <StatTile icon={Wallet} tone="leaf" label={t("Your earnings")} value={settled ? formatLkr(settled.technicianShareLkr) : "—"} note={t("Your share of every settled job")} />
         <StatTile icon={CircleCheckBig} tone="primary" label={t("Settled jobs")} value={settled ? settled.jobs : "—"} note={t("Paid by the customer and closed")} />
-        <Panel title={t("How settled jobs were shared")}>
+        <Panel title={t("How settled jobs were shared")} className="sm:max-lg:col-span-2">
           {settled === null ? (
             <SectionError />
           ) : settled.jobs === 0 ? (

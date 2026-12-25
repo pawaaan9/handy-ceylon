@@ -106,14 +106,14 @@ async function Content({ searchParams }: PageProps<"/[lang]/customer/technicians
           </p>
         </EmptyState>
       ) : (
-        <TableScroll label={t("Technicians compared side by side")} className="rounded-lg border bg-card">
-          <table className="w-full min-w-[40rem] text-left text-sm">
+        <TableScroll label={t("Technicians compared side by side")} className="@container/table rounded-lg border bg-card">
+          <table role="table" className="w-full text-left text-sm as-cards:block" style={{ "--people": technicians.length } as React.CSSProperties}>
             <caption className="sr-only">{t("Technicians compared side by side")}</caption>
-            <thead>
-              <tr className="border-b align-top">
-                <td className="w-44 p-4" />
+            <thead role="rowgroup" className="as-cards:block">
+              <tr role="row" className="border-b align-top as-cards:grid as-cards:grid-cols-[repeat(var(--people),minmax(0,1fr))]">
+                <td role="cell" className="w-44 p-4 as-cards:hidden" />
                 {technicians.map((tech) => (
-                  <th key={tech.uid} scope="col" className="p-4 font-normal">
+                  <th key={tech.uid} role="columnheader" scope="col" className="p-4 font-normal as-cards:px-3 as-cards:break-words">
                     <div className="flex flex-col items-start gap-2">
                       <TechnicianAvatar tech={tech} />
                       <Link href={`/customer/technicians/${tech.uid}`} className="text-base font-semibold text-foreground hover:underline">
@@ -125,14 +125,14 @@ async function Content({ searchParams }: PageProps<"/[lang]/customer/technicians
                 ))}
               </tr>
             </thead>
-            <tbody>
+            <tbody role="rowgroup" className="as-cards:block">
               {rows.map((row, i) => (
-                <tr key={row.label} className={`border-b align-top last:border-0 ${i < fit.length ? "bg-brand-soft/40" : ""}`}>
-                  <th scope="row" className="p-4 font-medium text-foreground">
+                <tr key={row.label} role="row" className={`border-b align-top last:border-0 as-cards:grid as-cards:grid-cols-[repeat(var(--people),minmax(0,1fr))] ${i < fit.length ? "bg-brand-soft/40" : ""}`}>
+                  <th role="rowheader" scope="row" className="p-4 font-medium text-foreground as-cards:col-span-full as-cards:px-3 as-cards:pt-3 as-cards:pb-0">
                     {row.label}
                   </th>
                   {technicians.map((tech) => (
-                    <td key={tech.uid} className="p-4 text-muted-foreground">
+                    <td key={tech.uid} role="cell" className="p-4 text-muted-foreground as-cards:px-3 as-cards:pt-1 as-cards:pb-3 as-cards:break-words">
                       {row.value(tech)}
                     </td>
                   ))}

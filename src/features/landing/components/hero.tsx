@@ -28,15 +28,16 @@ const assurances = [
 ] as const;
 
 /**
- * Fills the first screen (viewport minus the floating header): search-led copy
- * on the left, a photo collage on the right and a trust bar along the bottom.
+ * Fills the first screen of a laptop: search-led copy on the left, a photo
+ * collage on the right and a trust bar along the bottom. On taller screens, such
+ * as an upright tablet, it stops at 60rem instead of spreading out.
  */
 export function Hero() {
   const t = useT();
   return (
     <section
       aria-labelledby="hero-title"
-      className="relative -mt-[5rem] flex flex-col overflow-hidden border-b pt-[5rem] lg:min-h-svh"
+      className="relative -mt-[5rem] flex flex-col overflow-hidden border-b pt-[5rem] lg:min-h-[min(100svh,60rem)]"
     >
       <div aria-hidden="true" className="absolute inset-y-0 right-0 hidden w-[40%] bg-sand lg:block" />
 
@@ -62,7 +63,7 @@ export function Hero() {
             action={routes.services}
             method="get"
             role="search"
-            className="mt-7 flex max-w-xl items-center gap-2 rounded-lg border bg-card p-2 focus-within:border-primary/50"
+            className="mt-7 flex max-w-xl items-center gap-2 rounded-lg border bg-card p-2 sm:max-lg:max-w-none focus-within:border-primary/50"
           >
             <label htmlFor="hero-search" className="sr-only">
               {t("What do you need help with?")}
@@ -102,8 +103,8 @@ export function Hero() {
           </div>
         </div>
 
-        <figure className="relative mx-auto w-full max-w-xl lg:max-w-none">
-          <div className="grid h-[26rem] grid-cols-[1.5fr_1fr] grid-rows-2 gap-3 sm:h-[32rem] sm:gap-4 lg:h-[min(36rem,calc(100svh-17rem))]">
+        <figure className="relative mx-auto w-full max-w-xl sm:max-w-none">
+          <div className="grid h-[26rem] grid-cols-[1.5fr_1fr] grid-rows-2 gap-3 sm:h-[min(32rem,85svh)] sm:gap-4 lg:h-[min(36rem,calc(100svh-17rem))]">
             <div className="relative row-span-2 overflow-hidden rounded-lg bg-muted">
               <Image
                 src={photos.electricianAtWork.src}
@@ -139,7 +140,7 @@ export function Hero() {
             </div>
           </div>
 
-          <div className="absolute top-6 -left-3 flex items-center gap-3 rounded-lg border bg-card p-3 pr-4 sm:-left-6">
+          <div className="absolute top-6 -left-3 flex items-center gap-3 rounded-lg border bg-card p-3 pr-4 lg:-left-6">
             <span className="flex size-9 items-center justify-center rounded-md bg-urgent-soft text-urgent">
               <Zap className="size-[1.1rem]" aria-hidden="true" />
             </span>
@@ -149,7 +150,7 @@ export function Hero() {
             </span>
           </div>
 
-          <figcaption className="absolute bottom-6 -left-3 flex items-center gap-3 rounded-lg border bg-card p-3 pr-4 sm:-left-6">
+          <figcaption className="absolute bottom-6 -left-3 flex items-center gap-3 rounded-lg border bg-card p-3 pr-4 lg:-left-6">
             <span className="flex size-9 items-center justify-center rounded-md bg-brand-soft text-primary">
               <FileCheck2 className="size-[1.1rem]" aria-hidden="true" />
             </span>
