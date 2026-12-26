@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import data from "../../../scripts/data/service-catalogue.json";
 
+import { categoryIconNames } from "./icons";
 import { searchCatalogue } from "./search";
 import type { Catalogue } from "./types";
 
@@ -21,6 +22,22 @@ describe("searching the services", () => {
     expect(found("Washing machine won't spin")).toContain("appliance-repair");
     expect(found("Paint the living room")).toContain("painting");
   });
+  it("finds the building, transport and other trades", () => {
+    const wanted = {
+      driver: "drivers",
+      "driver for agency": "drivers",
+      "broken gate": "welding",
+      "septic tank": "gully-bowser",
+      "well cleaning": "wells",
+      "bathroom tiles": "tiling",
+      mosquito: "pest-control",
+      "rent scaffolding": "tool-rental",
+      "car battery": "vehicle-repairs",
+      "sofa cover": "cushion-works",
+      architect: "professionals",
+    };
+    for (const [query, category] of Object.entries(wanted)) expect(found(query), query).toContain(category);
+  });
   it("finds nothing for words that mean nothing here", () => {
     expect(found("zebra")).toEqual([]);
     expect(found("zebra xylophone")).toEqual([]);
@@ -30,5 +47,17 @@ describe("searching the services", () => {
     expect(found("කරාම", sinhala)).toEqual(["plumbing"]);
     expect(found("ජලනල", sinhala)).toEqual(["plumbing"]);
     expect(found("කරාම")).toEqual([]);
+  });
+});
+
+describe("the starting catalogue", () => {
+  it("uses icons the website has", () => {
+    expect(data.categories.filter((c) => !categoryIconNames.includes(c.icon)).map((c) => c.id)).toEqual([]);
+  });
+  it("has at least two services in every category", () => {
+    expect(data.categories.filter((c) => data.services.filter((s) => s.categoryId === c.id).length < 2).map((c) => c.id)).toEqual([]);
+  });
+  it("gives every category its own name and place", () => {
+    for (const key of ["name", "sortOrder"] as const) expect(new Set(data.categories.map((c) => c[key])).size).toBe(data.categories.length);
   });
 });

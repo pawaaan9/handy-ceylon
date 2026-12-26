@@ -78,9 +78,6 @@ async function CategoryContent({ params }: PageProps<"/[lang]/services/[slug]">)
             <CategoryMedia
               category={category}
               size="lg"
-              index={result.catalogue.categories.findIndex(
-                (c) => c.id === category.id,
-              )}
               className="ring-4 ring-white/10"
             />
             {t(category.name)}
@@ -139,7 +136,7 @@ async function CategoryContent({ params }: PageProps<"/[lang]/services/[slug]">)
 
           <aside className="h-fit rounded-lg border bg-card p-6 lg:sticky lg:top-24">
             <h2 className="font-semibold text-foreground">
-              {t("Need {name} help?", { name: t.locale === "en" ? category.name.toLowerCase() : t(category.name) })}
+              {t("Need help with {name}?", { name: t(category.name) })}
             </h2>
             <p className="mt-1 text-sm text-muted-foreground">
               {t("Choose how you'd like to book. Prices are agreed in LKR before any work starts.")}

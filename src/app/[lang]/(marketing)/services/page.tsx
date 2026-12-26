@@ -71,9 +71,9 @@ function BrowserSkeleton() {
   return (
     <div role="status" aria-label={t("Loading services")} className="space-y-4">
       <div className="h-11 max-w-xl animate-pulse rounded-md bg-muted" />
-      <div className="flex gap-2">
-        {[0, 1, 2, 3].map((i) => (
-          <div key={i} className="h-8 w-24 animate-pulse rounded-md bg-muted" />
+      <div className="grid grid-cols-2 gap-2 min-[360px]:grid-cols-3 sm:grid-cols-[repeat(auto-fill,minmax(8rem,1fr))] sm:gap-2.5">
+        {Array.from({ length: 18 }, (_, i) => (
+          <div key={i} className="h-22 animate-pulse rounded-lg bg-muted" />
         ))}
       </div>
       {[0, 1, 2].map((i) => (

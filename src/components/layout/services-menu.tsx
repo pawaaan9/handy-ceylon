@@ -83,7 +83,7 @@ export function ServicesMenu({
               <div className="grid w-[46rem] grid-cols-[1fr_15rem] gap-2 p-2">
                 {categories.length > 0 ? (
                   <ul className="grid grid-cols-2 gap-1">
-                    {categories.slice(0, 8).map((category, index) => (
+                    {categories.slice(0, 8).map((category) => (
                       <li key={category.id}>
                         <NavigationMenuLink asChild>
                           <Link
@@ -92,7 +92,6 @@ export function ServicesMenu({
                           >
                             <CategoryMedia
                               category={category}
-                              index={index}
                               className="size-10"
                             />
                             <span className="min-w-0">

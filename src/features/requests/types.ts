@@ -115,6 +115,12 @@ export const MAX_OPEN_REQUESTS = 10;
 
 // ── Attachments ─────────────────────────────────────────────────────────────
 
+/** Work that is priced from its description, not from pictures. The customer app has the same list. */
+const photoOptionalCategories: readonly string[] = ["drivers"];
+export const isPhotoOptional = (categoryId: string) => photoOptionalCategories.includes(categoryId);
+/** Quote Online is priced from photos, so it needs one, except for the categories above. */
+export const isPhotoRequired = (mode: BookingMode, categoryId: string) => mode === "quote_online" && !isPhotoOptional(categoryId);
+
 export const MAX_ATTACHMENTS = 6;
 export const MAX_VIDEOS = 2;
 export const MAX_IMAGE_BYTES = 10 * 1024 * 1024;

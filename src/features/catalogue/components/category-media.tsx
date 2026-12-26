@@ -5,25 +5,14 @@ import { cn } from "@/lib/utils";
 import { renderCategoryIcon } from "../icons";
 import type { CategoryView } from "../types";
 
-/** Flat tile colours, rotated by position so neighbouring tiles differ. */
-const tones = [
-  "bg-brand-soft text-primary",
-  "bg-urgent-soft text-urgent",
-  "bg-navy text-navy-foreground",
-  "bg-sand text-clay",
-  "bg-leaf/15 text-leaf",
-] as const;
-
-/** Category image when one is set in Firestore, otherwise its icon on a coloured tile. */
+/** Category image when one is set in Firestore, otherwise its icon on a teal tile, the same for every category. */
 export function CategoryMedia({
   category,
   size = "md",
-  index = 0,
   className,
 }: {
   category: Pick<CategoryView, "name" | "icon" | "imageURL">;
   size?: "md" | "lg";
-  index?: number;
   className?: string;
 }) {
   const box = size === "lg" ? "size-16 rounded-lg" : "size-11 rounded-md";
@@ -39,7 +28,7 @@ export function CategoryMedia({
     );
   }
   return (
-    <span className={cn(box, "flex shrink-0 items-center justify-center", tones[index % tones.length], className)}>
+    <span className={cn(box, "flex shrink-0 items-center justify-center bg-brand-soft text-primary", className)}>
       {renderCategoryIcon(category.icon, { className: size === "lg" ? "size-7" : "size-5", "aria-hidden": true })}
     </span>
   );

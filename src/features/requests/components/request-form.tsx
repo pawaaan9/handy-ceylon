@@ -37,6 +37,8 @@ import {
 } from "../schemas";
 import { createServiceRequestAction } from "../server/actions";
 import {
+  isPhotoOptional,
+  isPhotoRequired,
   MAX_SCHEDULE_DAYS_AHEAD,
   requestTypeLabel,
   requestTypeOptions,
@@ -767,7 +769,7 @@ function RequestFormSteps(props: Props) {
               render={({ field, fieldState }) => (
                 <FieldSet data-invalid={fieldState.invalid}>
                   <FieldLegend variant="label">
-                    {mode === "quote_online" ? (
+                    {isPhotoRequired(mode, categoryId) ? (
                       t("Photos or videos of the job")
                     ) : (
                       <>
@@ -776,9 +778,11 @@ function RequestFormSteps(props: Props) {
                     )}
                   </FieldLegend>
                   <FieldDescription id="req-attachments-hint">
-                    {mode === "quote_online"
-                      ? t("Technicians price the job from these, so show the whole area and any damage clearly.")
-                      : t("A quick photo helps the technician bring the right tools and parts.")}
+                    {isPhotoOptional(categoryId)
+                      ? t("You can add a photo of the vehicle, but you don't need one.")
+                      : mode === "quote_online"
+                        ? t("Technicians price the job from these, so show the whole area and any damage clearly.")
+                        : t("A quick photo helps the technician bring the right tools and parts.")}
                   </FieldDescription>
                   <AttachmentUploader
                     uid={uid}

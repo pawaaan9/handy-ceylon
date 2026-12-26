@@ -87,12 +87,208 @@
     },
     {
       "id": "masonry-tiling",
-      "name": "Masonry & Tiling",
-      "description": "Tiling, plastering, small renovations and roof leaks.",
+      "name": "Masonry",
+      "description": "Brick and block work, plastering, small renovations and roof leaks.",
       "icon": "brick-wall",
-      "keywords": ["tile", "plaster", "cement", "roof", "renovation"],
+      "keywords": ["brick", "plaster", "cement", "roof", "renovation"],
       "sortOrder": 90,
       "subcategories": []
+    },
+    {
+      "id": "landscaping",
+      "name": "Landscaping",
+      "description": "Garden design, turfing, paving, ponds and planting.",
+      "icon": "sprout",
+      "keywords": ["turf", "paving", "pond", "plants"],
+      "sortOrder": 85
+    },
+    {
+      "id": "tiling",
+      "name": "Tiling",
+      "description": "Floor, wall and bathroom tiles, grouting and granite tops.",
+      "icon": "grid-2x2",
+      "keywords": ["tile", "granite", "bathroom", "floor"],
+      "sortOrder": 95
+    },
+    {
+      "id": "drivers",
+      "name": "Drivers",
+      "description": "Drivers for your own vehicle, and for agency and company vehicles.",
+      "icon": "steering-wheel",
+      "keywords": ["driver", "car", "van", "lorry", "bus", "trip", "airport"],
+      "sortOrder": 100,
+      "subcategories": [
+        { "id": "private-vehicles", "name": "Private vehicles", "sortOrder": 10 },
+        { "id": "agency-vehicles", "name": "Agency and company vehicles", "sortOrder": 20 }
+      ]
+    },
+    {
+      "id": "vehicle-repairs",
+      "name": "Vehicle Repairs",
+      "description": "Breakdowns, servicing and electrical faults of cars, vans and bikes.",
+      "icon": "car",
+      "keywords": ["vehicle", "car", "motorbike", "three-wheeler", "mechanic", "tyre", "battery"],
+      "sortOrder": 110
+    },
+    {
+      "id": "movers",
+      "name": "Movers",
+      "description": "House and office moves, single items, packing and loading.",
+      "icon": "truck",
+      "keywords": ["moving house", "transport", "packing", "lorry"],
+      "sortOrder": 120
+    },
+    {
+      "id": "welding",
+      "name": "Welding",
+      "description": "Gates, grills, railings, roof frames and steel repairs.",
+      "icon": "flame",
+      "keywords": ["steel", "iron", "gate", "grill", "railing"],
+      "sortOrder": 130
+    },
+    {
+      "id": "aluminium",
+      "name": "Aluminium",
+      "description": "Aluminium doors, windows, partitions and shop fronts.",
+      "icon": "door-closed",
+      "keywords": ["window", "glass", "partition", "sliding door"],
+      "sortOrder": 140
+    },
+    {
+      "id": "ceiling",
+      "name": "Ceiling",
+      "description": "New ceilings, designs, panels and ceiling repairs.",
+      "icon": "lamp-ceiling",
+      "keywords": ["gypsum", "panel", "eaves"],
+      "sortOrder": 150
+    },
+    {
+      "id": "contractors",
+      "name": "Contractors",
+      "description": "New houses, extensions, renovations and complete building work.",
+      "icon": "hard-hat",
+      "keywords": ["building", "construction", "renovation", "extension"],
+      "sortOrder": 160
+    },
+    {
+      "id": "professionals",
+      "name": "Professionals",
+      "description": "Architects, engineers, quantity surveyors, land surveyors and designers.",
+      "icon": "drafting-compass",
+      "keywords": ["architect", "engineer", "surveyor", "plan", "interior design"],
+      "sortOrder": 170
+    },
+    {
+      "id": "concrete-slab",
+      "name": "Concrete Slab",
+      "description": "Slabs, shuttering, bar bending and concrete pouring.",
+      "icon": "layers",
+      "keywords": ["concrete", "slab", "shuttering", "cement"],
+      "sortOrder": 180
+    },
+    {
+      "id": "wells",
+      "name": "Wells",
+      "description": "Digging, cleaning and repairing wells, and tube wells.",
+      "icon": "shovel",
+      "keywords": ["well", "tube well", "digging", "water"],
+      "sortOrder": 190
+    },
+    {
+      "id": "stones-sand-soil",
+      "name": "Stones, Sand & Soil",
+      "description": "Stones, sand, soil and gravel delivered to your site.",
+      "icon": "mountain",
+      "keywords": ["sand", "soil", "stone", "metal", "gravel", "tipper"],
+      "sortOrder": 200
+    },
+    {
+      "id": "gully-bowser",
+      "name": "Gully Bowser",
+      "description": "Emptying septic tanks, toilet pits and waste water.",
+      "icon": "toilet",
+      "keywords": ["septic tank", "sewage", "pit", "toilet"],
+      "sortOrder": 210
+    },
+    {
+      "id": "pest-control",
+      "name": "Pest Control",
+      "description": "Termites, cockroaches, rats, bed bugs and mosquitoes.",
+      "icon": "bug-off",
+      "keywords": ["termite", "cockroach", "rat", "ants", "mosquito", "bed bug"],
+      "sortOrder": 220
+    },
+    {
+      "id": "cctv",
+      "name": "CCTV",
+      "description": "Security cameras, alarms and door access, fitted and repaired.",
+      "icon": "cctv",
+      "keywords": ["camera", "security", "alarm", "surveillance"],
+      "sortOrder": 230
+    },
+    {
+      "id": "solar-panels",
+      "name": "Solar Panel Fixing",
+      "description": "Solar panels, inverters, batteries and solar water heaters.",
+      "icon": "solar-panel",
+      "keywords": ["solar", "inverter", "battery", "electricity bill"],
+      "sortOrder": 240
+    },
+    {
+      "id": "curtains",
+      "name": "Curtains",
+      "description": "Curtains, blinds and rails, made and fitted.",
+      "icon": "blinds",
+      "keywords": ["curtain", "blind", "rail", "window"],
+      "sortOrder": 250
+    },
+    {
+      "id": "cushion-works",
+      "name": "Cushion Works",
+      "description": "Sofas, chairs and vehicle seats, repaired and covered again.",
+      "icon": "sofa",
+      "keywords": ["cushion", "sofa", "upholstery", "seat", "foam"],
+      "sortOrder": 260
+    },
+    {
+      "id": "chair-weaving",
+      "name": "Chair Weaving",
+      "description": "Cane and rattan chairs, woven again and repaired.",
+      "icon": "rocking-chair",
+      "keywords": ["cane", "rattan", "weaving", "chair"],
+      "sortOrder": 270
+    },
+    {
+      "id": "equipment-repair",
+      "name": "Equipment Repairing",
+      "description": "Generators, power tools, garden machines and workshop equipment.",
+      "icon": "cog",
+      "keywords": ["generator", "machine", "power tool", "grass cutter", "motor"],
+      "sortOrder": 280
+    },
+    {
+      "id": "tool-rental",
+      "name": "Rent Tools",
+      "description": "Tools, scaffolding and machines to rent for your job.",
+      "icon": "toolbox",
+      "keywords": ["rent", "tools", "scaffolding", "ladder", "mixer"],
+      "sortOrder": 290
+    },
+    {
+      "id": "house-demolition",
+      "name": "House Demolition",
+      "description": "Taking down houses, walls and slabs, and clearing the rubble.",
+      "icon": "pickaxe",
+      "keywords": ["demolish", "breaking", "rubble", "wall"],
+      "sortOrder": 300
+    },
+    {
+      "id": "repairs-others",
+      "name": "Repairs & Others",
+      "description": "Small jobs, odd repairs and anything without a category of its own.",
+      "icon": "wrench",
+      "keywords": ["handyman", "odd jobs", "other", "fix"],
+      "sortOrder": 310
     }
   ],
   "services": [
@@ -133,8 +329,112 @@
     { "id": "gardening-tree-pruning", "categoryId": "gardening", "name": "Tree and hedge trimming", "description": "Prune trees and shape hedges safely.", "sortOrder": 20 },
     { "id": "gardening-clean-up", "categoryId": "gardening", "name": "Garden clean-up", "description": "Clear overgrowth, leaves and garden waste.", "sortOrder": 30 },
 
-    { "id": "masonry-tiling", "categoryId": "masonry-tiling", "name": "Floor and wall tiling", "description": "Lay new tiles or replace cracked ones.", "sortOrder": 10 },
+    { "id": "masonry-brickwork", "categoryId": "masonry-tiling", "name": "Brick and block work", "description": "Build house walls, boundary walls and pillars.", "sortOrder": 10 },
     { "id": "masonry-plastering", "categoryId": "masonry-tiling", "name": "Plastering and wall repair", "description": "Repair cracks and re-plaster damaged walls.", "sortOrder": 20 },
-    { "id": "masonry-roof-leak", "categoryId": "masonry-tiling", "name": "Roof leak repair", "description": "Fix leaking roofs, gutters and flashing.", "sortOrder": 30 }
+    { "id": "masonry-roof-leak", "categoryId": "masonry-tiling", "name": "Roof leak repair", "description": "Fix leaking roofs, gutters and flashing.", "sortOrder": 30 },
+
+    { "id": "landscaping-design", "categoryId": "landscaping", "name": "Garden design and planting", "description": "Plan a new garden and plant trees, flowers and shrubs.", "sortOrder": 10 },
+    { "id": "landscaping-turf", "categoryId": "landscaping", "name": "Turf laying", "description": "Prepare the ground and lay new grass.", "sortOrder": 20 },
+    { "id": "landscaping-paving", "categoryId": "landscaping", "name": "Paving and garden paths", "description": "Lay interlock blocks, stepping stones and edging.", "sortOrder": 30 },
+    { "id": "landscaping-pond", "categoryId": "landscaping", "name": "Ponds and water features", "description": "Build or repair garden ponds and fountains.", "sortOrder": 40 },
+
+    { "id": "masonry-tiling", "categoryId": "tiling", "name": "Floor and wall tiling", "description": "Lay new tiles or replace cracked ones.", "sortOrder": 10 },
+    { "id": "tiling-bathroom", "categoryId": "tiling", "name": "Bathroom tiling", "description": "Tile bathroom and shower floors and walls.", "sortOrder": 20 },
+    { "id": "tiling-grout", "categoryId": "tiling", "name": "Tile grouting and repair", "description": "Refill grout lines and fix loose or hollow tiles.", "sortOrder": 30 },
+    { "id": "tiling-granite", "categoryId": "tiling", "name": "Granite and marble work", "description": "Cut and fit pantry tops, steps and sills.", "sortOrder": 40 },
+
+    { "id": "drivers-private", "categoryId": "drivers", "subcategoryId": "private-vehicles", "name": "Private vehicle driver", "description": "A driver for your own car or van, for a few hours, a day or longer.", "sortOrder": 10 },
+    { "id": "drivers-long-distance", "categoryId": "drivers", "subcategoryId": "private-vehicles", "name": "Long-distance and tour driver", "description": "Trips between towns, pilgrimages and family tours in your own vehicle.", "sortOrder": 20 },
+    { "id": "drivers-airport-night", "categoryId": "drivers", "subcategoryId": "private-vehicles", "name": "Airport and night driver", "description": "Airport trips and late-night journeys home in your own vehicle.", "sortOrder": 30 },
+    { "id": "drivers-agency", "categoryId": "drivers", "subcategoryId": "agency-vehicles", "name": "Agency vehicle driver", "description": "A driver for the cars and vans of rental and travel agencies.", "sortOrder": 40 },
+    { "id": "drivers-company", "categoryId": "drivers", "subcategoryId": "agency-vehicles", "name": "Company and delivery driver", "description": "Staff transport, deliveries and other company trips.", "sortOrder": 50 },
+    { "id": "drivers-heavy", "categoryId": "drivers", "subcategoryId": "agency-vehicles", "name": "Lorry and bus driver", "description": "Lorries, buses and tippers that need a heavy vehicle licence.", "sortOrder": 60 },
+
+    { "id": "vehicle-repairs-breakdown", "categoryId": "vehicle-repairs", "name": "Roadside breakdown help", "description": "Flat tyres, dead batteries and vehicles that will not start.", "sortOrder": 10 },
+    { "id": "vehicle-repairs-service", "categoryId": "vehicle-repairs", "name": "Vehicle service", "description": "Oil and filter changes, brakes and general checks.", "sortOrder": 20 },
+    { "id": "vehicle-repairs-electrical", "categoryId": "vehicle-repairs", "name": "Vehicle electrical repair", "description": "Lights, starters, alternators, vehicle AC and wiring.", "sortOrder": 30 },
+    { "id": "vehicle-repairs-body", "categoryId": "vehicle-repairs", "name": "Dent repair and vehicle painting", "description": "Remove dents, repair scratches and repaint panels.", "sortOrder": 40 },
+
+    { "id": "movers-house", "categoryId": "movers", "name": "House moving", "description": "Load, carry and unload everything in your home.", "sortOrder": 10 },
+    { "id": "movers-office", "categoryId": "movers", "name": "Office moving", "description": "Move desks, computers and files to a new place.", "sortOrder": 20 },
+    { "id": "movers-items", "categoryId": "movers", "name": "Single item transport", "description": "Move a sofa, a fridge or another large item.", "sortOrder": 30 },
+    { "id": "movers-packing", "categoryId": "movers", "name": "Packing and unpacking", "description": "Wrap, box and label your things, and unpack them again.", "sortOrder": 40 },
+
+    { "id": "welding-gates", "categoryId": "welding", "name": "Gates and grills", "description": "Make and fit gates, window grills and railings.", "sortOrder": 10 },
+    { "id": "welding-frames", "categoryId": "welding", "name": "Steel roofs and frames", "description": "Build steel roof frames, canopies and stairs.", "sortOrder": 20 },
+    { "id": "welding-repair", "categoryId": "welding", "name": "Welding repairs", "description": "Fix broken hinges, gates and metal furniture.", "sortOrder": 30 },
+
+    { "id": "aluminium-doors", "categoryId": "aluminium", "name": "Aluminium doors and windows", "description": "Measure, make and fit doors and windows.", "sortOrder": 10 },
+    { "id": "aluminium-partitions", "categoryId": "aluminium", "name": "Partitions and shop fronts", "description": "Aluminium and glass partitions for homes, offices and shops.", "sortOrder": 20 },
+    { "id": "aluminium-repair", "categoryId": "aluminium", "name": "Aluminium repairs", "description": "Replace rollers, locks, glass and rubber seals.", "sortOrder": 30 },
+
+    { "id": "ceiling-new", "categoryId": "ceiling", "name": "Ceiling installation", "description": "Fit gypsum, PVC, timber or panel ceilings.", "sortOrder": 10 },
+    { "id": "ceiling-design", "categoryId": "ceiling", "name": "Ceiling designs with lighting", "description": "Box ceilings, levels and hidden light strips.", "sortOrder": 20 },
+    { "id": "ceiling-repair", "categoryId": "ceiling", "name": "Ceiling repair", "description": "Replace stained, sagging or broken sheets.", "sortOrder": 30 },
+
+    { "id": "contractors-new-house", "categoryId": "contractors", "name": "House construction", "description": "Build a new house from the foundation to the finish.", "sortOrder": 10 },
+    { "id": "contractors-extension", "categoryId": "contractors", "name": "House extension and upper floors", "description": "Add rooms, a garage or another floor.", "sortOrder": 20 },
+    { "id": "contractors-renovation", "categoryId": "contractors", "name": "Home renovation", "description": "Renew kitchens, bathrooms or the whole house.", "sortOrder": 30 },
+
+    { "id": "professionals-architect", "categoryId": "professionals", "name": "House plans and architecture", "description": "Drawings for new houses, extensions and approvals.", "sortOrder": 10 },
+    { "id": "professionals-engineer", "categoryId": "professionals", "name": "Structural engineer", "description": "Structural designs, inspections and reports.", "sortOrder": 20 },
+    { "id": "professionals-quantity-surveyor", "categoryId": "professionals", "name": "Quantity surveyor", "description": "Cost estimates and bills of quantities (BOQ).", "sortOrder": 30 },
+    { "id": "professionals-land-surveyor", "categoryId": "professionals", "name": "Land surveyor", "description": "Measure land, mark boundaries and draw survey plans.", "sortOrder": 40 },
+    { "id": "professionals-interior-designer", "categoryId": "professionals", "name": "Interior designer", "description": "Plan rooms, colours, lighting and furniture.", "sortOrder": 50 },
+
+    { "id": "concrete-slab-casting", "categoryId": "concrete-slab", "name": "Slab casting", "description": "Prepare, pour and level concrete slabs.", "sortOrder": 10 },
+    { "id": "concrete-slab-shuttering", "categoryId": "concrete-slab", "name": "Shuttering and bar bending", "description": "Set up formwork and steel for slabs, beams and columns.", "sortOrder": 20 },
+    { "id": "concrete-slab-ready-mix", "categoryId": "concrete-slab", "name": "Ready-mix and pump cars", "description": "Ready-mixed concrete with a pump to reach upper floors.", "sortOrder": 30 },
+
+    { "id": "wells-digging", "categoryId": "wells", "name": "Well digging", "description": "Dig a new well or make an old well deeper.", "sortOrder": 10 },
+    { "id": "wells-cleaning", "categoryId": "wells", "name": "Well cleaning", "description": "Pump out, clean and disinfect a well.", "sortOrder": 20 },
+    { "id": "wells-tube", "categoryId": "wells", "name": "Tube well drilling", "description": "Drill tube wells and fit the pump and pipes.", "sortOrder": 30 },
+
+    { "id": "stones-sand-soil-sand", "categoryId": "stones-sand-soil", "name": "Sand delivery", "description": "Sand for concrete, plastering and filling.", "sortOrder": 10 },
+    { "id": "stones-sand-soil-stones", "categoryId": "stones-sand-soil", "name": "Stones and metal delivery", "description": "Rubble, metal and gravel by the load.", "sortOrder": 20 },
+    { "id": "stones-sand-soil-soil", "categoryId": "stones-sand-soil", "name": "Soil and land filling", "description": "Bring soil, fill low land and take extra soil away.", "sortOrder": 30 },
+
+    { "id": "gully-bowser-septic", "categoryId": "gully-bowser", "name": "Septic tank emptying", "description": "Pump out full septic tanks and toilet pits.", "sortOrder": 10 },
+    { "id": "gully-bowser-waste-water", "categoryId": "gully-bowser", "name": "Waste water removal", "description": "Remove waste water from homes, hotels and work sites.", "sortOrder": 20 },
+
+    { "id": "pest-control-termite", "categoryId": "pest-control", "name": "Termite treatment", "description": "Treat timber, walls and soil against termites.", "sortOrder": 10 },
+    { "id": "pest-control-insects", "categoryId": "pest-control", "name": "Cockroach, ant and bed bug control", "description": "Treat kitchens, bedrooms and other rooms.", "sortOrder": 20 },
+    { "id": "pest-control-rodents", "categoryId": "pest-control", "name": "Rat and mouse control", "description": "Trap rats and close the holes they come in by.", "sortOrder": 30 },
+    { "id": "pest-control-mosquito", "categoryId": "pest-control", "name": "Mosquito treatment", "description": "Find breeding places and treat the house and garden.", "sortOrder": 40 },
+
+    { "id": "cctv-installation", "categoryId": "cctv", "name": "CCTV camera installation", "description": "Fit cameras and a recorder, and show them on your phone.", "sortOrder": 10 },
+    { "id": "cctv-repair", "categoryId": "cctv", "name": "CCTV repair", "description": "Fix cameras with no picture, recorders and cables.", "sortOrder": 20 },
+    { "id": "cctv-alarm", "categoryId": "cctv", "name": "Alarms and door access", "description": "Fit burglar alarms, video doorbells and door locks with cards.", "sortOrder": 30 },
+
+    { "id": "solar-panels-installation", "categoryId": "solar-panels", "name": "Solar panel installation", "description": "Plan and fit rooftop solar panels and the inverter.", "sortOrder": 10 },
+    { "id": "solar-panels-service", "categoryId": "solar-panels", "name": "Solar panel cleaning and service", "description": "Clean the panels and check the output.", "sortOrder": 20 },
+    { "id": "solar-panels-water-heater", "categoryId": "solar-panels", "name": "Solar water heater", "description": "Fit or repair solar hot water systems.", "sortOrder": 30 },
+
+    { "id": "curtains-making", "categoryId": "curtains", "name": "Curtain making and fitting", "description": "Measure, sew and hang curtains.", "sortOrder": 10 },
+    { "id": "curtains-blinds", "categoryId": "curtains", "name": "Blinds installation", "description": "Fit roller, vertical, wooden or bamboo blinds.", "sortOrder": 20 },
+    { "id": "curtains-rails", "categoryId": "curtains", "name": "Curtain rail fitting and repair", "description": "Put up new rails or fix loose rails.", "sortOrder": 30 },
+
+    { "id": "cushion-works-sofa", "categoryId": "cushion-works", "name": "Sofa repair and new covers", "description": "Replace fabric, foam and springs.", "sortOrder": 10 },
+    { "id": "cushion-works-chairs", "categoryId": "cushion-works", "name": "Chair cushions", "description": "New cushions for dining, office and lounge chairs.", "sortOrder": 20 },
+    { "id": "cushion-works-vehicle", "categoryId": "cushion-works", "name": "Vehicle seat covers", "description": "Repair and cover car, van and three-wheeler seats.", "sortOrder": 30 },
+
+    { "id": "chair-weaving-cane", "categoryId": "chair-weaving", "name": "Cane chair weaving", "description": "Weave new cane seats and backs.", "sortOrder": 10 },
+    { "id": "chair-weaving-repair", "categoryId": "chair-weaving", "name": "Cane furniture repair and polish", "description": "Fix loose joints and polish old cane furniture.", "sortOrder": 20 },
+
+    { "id": "equipment-repair-generator", "categoryId": "equipment-repair", "name": "Generator repair and service", "description": "Service generators and repair faults and failed starts.", "sortOrder": 10 },
+    { "id": "equipment-repair-power-tools", "categoryId": "equipment-repair", "name": "Power tool repair", "description": "Repair drills, grinders, saws and welding plants.", "sortOrder": 20 },
+    { "id": "equipment-repair-machines", "categoryId": "equipment-repair", "name": "Garden and workshop machine repair", "description": "Repair grass cutters, chainsaws, compressors and motors.", "sortOrder": 30 },
+
+    { "id": "tool-rental-power-tools", "categoryId": "tool-rental", "name": "Power tool rental", "description": "Rent drills, grinders, cutters and breakers.", "sortOrder": 10 },
+    { "id": "tool-rental-scaffolding", "categoryId": "tool-rental", "name": "Scaffolding and ladder rental", "description": "Rent scaffolding, supports and ladders.", "sortOrder": 20 },
+    { "id": "tool-rental-machines", "categoryId": "tool-rental", "name": "Building machine rental", "description": "Rent concrete mixers, vibrators, compactors and pumps.", "sortOrder": 30 },
+
+    { "id": "house-demolition-building", "categoryId": "house-demolition", "name": "Building demolition", "description": "Take down a whole house or building safely.", "sortOrder": 10 },
+    { "id": "house-demolition-part", "categoryId": "house-demolition", "name": "Wall and slab breaking", "description": "Remove walls, slabs, floors or old bathrooms.", "sortOrder": 20 },
+    { "id": "house-demolition-rubble", "categoryId": "house-demolition", "name": "Rubble removal", "description": "Load and take away rubble and building waste.", "sortOrder": 30 },
+
+    { "id": "repairs-others-handyman", "categoryId": "repairs-others", "name": "Handyman for small jobs", "description": "Hang shelves and pictures, fix handles and other small things.", "sortOrder": 10 },
+    { "id": "repairs-others-assembly", "categoryId": "repairs-others", "name": "Furniture assembly", "description": "Put together beds, cupboards, desks and shelves.", "sortOrder": 20 },
+    { "id": "repairs-others-other", "categoryId": "repairs-others", "name": "Something else", "description": "Tell us what you need and get a quotation.", "sortOrder": 30 }
   ]
 }

@@ -65,7 +65,7 @@ async function MobileServices() {
         {t("Popular services")}
       </h2>
       <ul className="grid grid-cols-3 gap-2">
-        {categories.map((category, index) => (
+        {categories.map((category) => (
           <li key={category.id}>
             <Link
               href={`/services/${category.id}`}
@@ -73,7 +73,6 @@ async function MobileServices() {
             >
               <CategoryMedia
                 category={category}
-                index={index}
                 className="size-9 rounded-lg"
               />
               <span className="leading-tight">{t(category.name)}</span>

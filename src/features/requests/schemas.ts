@@ -8,6 +8,7 @@ import { addDays, colomboToday, isRealDate } from "@/lib/dates";
 import {
   cancellationReasons,
   IMAGE_TYPES,
+  isPhotoRequired,
   MAX_ATTACHMENTS,
   MAX_IMAGE_BYTES,
   MAX_SCHEDULE_DAYS_AHEAD,
@@ -164,8 +165,8 @@ function checkDetails(v: DetailsValues, ctx: z.RefinementCtx) {
   }
 }
 
-function checkAttachments(v: { mode: BookingMode; attachments: AttachmentInput[] }, ctx: z.RefinementCtx) {
-  if (v.mode === "quote_online" && v.attachments.length === 0) {
+function checkAttachments(v: { mode: BookingMode; categoryId: string; attachments: AttachmentInput[] }, ctx: z.RefinementCtx) {
+  if (isPhotoRequired(v.mode, v.categoryId) && v.attachments.length === 0) {
     ctx.addIssue({
       code: "custom",
       path: ["attachments"],
@@ -187,7 +188,7 @@ export const requestStepSchemas = {
   service: z.object(serviceShape),
   address: z.object(addressShape),
   details: z.object({ mode: modeSchema, ...detailsShape }).superRefine(checkDetails),
-  attachments: z.object({ mode: modeSchema, ...attachmentsShape }).superRefine(checkAttachments),
+  attachments: z.object({ mode: modeSchema, categoryId: z.string(), ...attachmentsShape }).superRefine(checkAttachments),
 };
 export type RequestStep = keyof typeof requestStepSchemas;
 

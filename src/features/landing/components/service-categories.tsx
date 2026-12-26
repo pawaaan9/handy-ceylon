@@ -55,13 +55,13 @@ async function CategoryGrid() {
   }
   return (
     <ul className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-      {categories.map((category, index) => (
+      {categories.map((category) => (
         <li key={category.id}>
           <Link
             href={`/services/${category.id}`}
             className="group flex h-full flex-col rounded-lg border bg-card p-6 transition-colors hover:border-primary/40 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
           >
-            <CategoryMedia category={category} index={index} />
+            <CategoryMedia category={category} />
             <h3 className="mt-5 text-base font-semibold text-foreground">{t(category.name)}</h3>
             <p className="mt-1.5 flex-1 text-sm leading-relaxed text-muted-foreground">{t(category.description)}</p>
             <span className="mt-5 inline-flex items-center gap-1 text-sm font-semibold text-primary">

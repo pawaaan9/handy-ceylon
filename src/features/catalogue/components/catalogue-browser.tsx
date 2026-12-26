@@ -1,13 +1,12 @@
 "use client";
 
-import { ArrowRight, Search, SearchX, X } from "lucide-react";
+import { ArrowRight, LayoutGrid, Search, SearchX, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useDeferredValue, useEffect, useId, useMemo, useState } from "react";
+import { useDeferredValue, useEffect, useId, useMemo, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { SlidingGroup, slidingItem } from "@/components/ui/sliding-group";
 import { usePathname } from "@/i18n/navigation";
 import { cn } from "@/lib/utils";
 import { useT } from "#i18n";
@@ -32,12 +31,19 @@ export function CatalogueBrowser({ catalogue }: { catalogue: Catalogue }) {
     catalogue.categories.some((c) => c.id === initialCategory) ? initialCategory : null,
   );
   const deferredQuery = useDeferredValue(query);
+  const resultsRef = useRef<HTMLParagraphElement>(null);
 
   const results = useMemo(
     () => searchCatalogue(catalogue, deferredQuery, category, t),
     [catalogue, deferredQuery, category, t],
   );
   const serviceCount = results.reduce((n, r) => n + r.services.length, 0);
+  // While searching, only the categories with a match keep their tile, so the results stay close to the search box.
+  const tiles = useMemo(() => {
+    if (!deferredQuery.trim()) return catalogue.categories;
+    const found = new Set(searchCatalogue(catalogue, deferredQuery, null, t).map((r) => r.category.id));
+    return catalogue.categories.filter((c) => found.has(c.id) || c.id === category);
+  }, [catalogue, deferredQuery, category, t]);
 
   useEffect(() => {
     const next = new URLSearchParams();
@@ -47,6 +53,12 @@ export function CatalogueBrowser({ catalogue }: { catalogue: Catalogue }) {
     if (qs === window.location.search.replace(/^\?/, "")) return;
     router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
   }, [deferredQuery, category, pathname, router]);
+
+  /** The results are below all the tiles, so a choice also brings them into view. */
+  const choose = (id: string | null) => {
+    setCategory(id);
+    requestAnimationFrame(() => resultsRef.current?.scrollIntoView({ block: "start", behavior: "smooth" }));
+  };
 
   const clear = () => {
     setQuery("");
@@ -82,25 +94,27 @@ export function CatalogueBrowser({ catalogue }: { catalogue: Catalogue }) {
           ) : null}
         </div>
 
-        <div className="-mx-1 overflow-x-auto px-1">
-          <SlidingGroup active={category ?? "all"} role="group" aria-label={t("Filter by category")}>
-            {[{ id: null, name: "All services" }, ...catalogue.categories].map((c) => (
-              <button
-                key={c.id ?? "all"}
-                type="button"
-                aria-pressed={category === c.id}
-                data-active={category === c.id}
-                onClick={() => setCategory(c.id)}
-                className={cn(slidingItem(category === c.id), "h-9 px-3.5 text-sm")}
-              >
-                {t(c.name)}
-              </button>
+        {tiles.length > 0 ? (
+          <div
+            role="group"
+            aria-label={t("Filter by category")}
+            className="grid grid-cols-2 gap-2 min-[360px]:grid-cols-3 sm:grid-cols-[repeat(auto-fill,minmax(8rem,1fr))] sm:gap-2.5"
+          >
+            <CategoryTile name={t("All services")} active={category === null} onSelect={() => choose(null)}>
+              <span className={cn(tileIcon(category === null), "flex shrink-0 items-center justify-center")}>
+                <LayoutGrid className="size-5" aria-hidden="true" />
+              </span>
+            </CategoryTile>
+            {tiles.map((c) => (
+              <CategoryTile key={c.id} name={t(c.name)} active={category === c.id} onSelect={() => choose(c.id)}>
+                <CategoryMedia category={c} className={tileIcon(category === c.id)} />
+              </CategoryTile>
             ))}
-          </SlidingGroup>
-        </div>
+          </div>
+        ) : null}
       </div>
 
-      <p className="text-sm text-muted-foreground" aria-live="polite">
+      <p ref={resultsRef} className="scroll-mt-4 text-sm text-muted-foreground" aria-live="polite">
         {results.length === 0
           ? t("No matching services")
           : t("{services} in {categories}", {
@@ -123,7 +137,7 @@ export function CatalogueBrowser({ catalogue }: { catalogue: Catalogue }) {
           {results.map(({ category: c, services }) => (
             <li key={c.id} className="rounded-lg border bg-card p-5 sm:p-6">
               <div className="flex items-start gap-4">
-                <CategoryMedia category={c} index={catalogue.categories.findIndex((x) => x.id === c.id)} />
+                <CategoryMedia category={c} />
                 <div className="min-w-0 flex-1">
                   <h2 className="text-base font-semibold text-foreground">
                     <Link href={`/services/${c.id}`} className="hover:text-primary">
@@ -155,5 +169,31 @@ export function CatalogueBrowser({ catalogue }: { catalogue: Catalogue }) {
         </ul>
       )}
     </div>
+  );
+}
+
+/** The icon of a tile: soft teal, and solid teal under the pointer. */
+const tileIcon = (active: boolean) =>
+  cn(
+    "size-10 rounded-lg transition-colors duration-200",
+    active ? "bg-white/15 text-primary-foreground" : "bg-brand-soft text-primary group-hover:bg-primary group-hover:text-primary-foreground",
+  );
+
+function CategoryTile({ name, active, onSelect, children }: { name: string; active: boolean; onSelect: () => void; children: React.ReactNode }) {
+  return (
+    <button
+      type="button"
+      aria-pressed={active}
+      onClick={onSelect}
+      className={cn(
+        "group flex min-w-0 flex-col items-center gap-2 rounded-lg border px-1 py-3 text-center text-xs leading-snug font-medium transition duration-200 outline-none focus-visible:ring-3 focus-visible:ring-ring/50 sm:px-0.5 sm:text-[0.8125rem] sm:tracking-tight",
+        active
+          ? "border-primary bg-primary text-primary-foreground shadow-md"
+          : "bg-card text-foreground shadow-xs hover:-translate-y-0.5 hover:border-primary/50 hover:shadow-md motion-reduce:hover:translate-y-0",
+      )}
+    >
+      {children}
+      <span className="w-full break-words">{name}</span>
+    </button>
   );
 }

@@ -107,6 +107,13 @@ describe("createServiceRequestSchema", () => {
     expect(result.measurements).toBe("Wall 4 m × 2.7 m");
   });
 
+  it("asks for a driver online without a photo, but still checks the ones that are added", () => {
+    const driver = { mode: "quote_online", categoryId: "drivers", serviceId: "drivers-private" };
+    expect(errorPaths(valid(driver))).toEqual([]);
+    expect(errorPaths(valid({ ...driver, attachments: [photo(1), photo(1)] }))).toEqual(["attachments"]);
+    expect(requestStepSchemas.attachments.safeParse(valid(driver)).success).toBe(true);
+  });
+
   it("limits attachments", () => {
     const many = Array.from({ length: MAX_ATTACHMENTS + 1 }, (_, i) => photo(i));
     expect(errorPaths(valid({ attachments: many }))).toContain("attachments");

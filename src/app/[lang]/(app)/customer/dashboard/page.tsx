@@ -121,7 +121,7 @@ async function CustomerDashboardPageContent() {
                   href={`${routes.services}/${c.id}`}
                   className="group flex h-full items-center gap-3 rounded-md border p-3 text-sm font-semibold text-foreground transition-colors outline-none hover:border-primary/50 hover:bg-brand-soft/60 focus-visible:ring-3 focus-visible:ring-ring/50 max-sm:flex-col max-sm:items-start"
                 >
-                  <CategoryMedia category={c} index={i} className="transition-transform duration-300 ease-spring group-hover:-rotate-6" />
+                  <CategoryMedia category={c} className="transition-transform duration-300 ease-spring group-hover:-rotate-6" />
                   <span className="min-w-0 break-words">{t(c.name)}</span>
                 </Link>
               </li>
